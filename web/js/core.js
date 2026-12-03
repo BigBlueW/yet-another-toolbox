@@ -567,6 +567,12 @@ function optionsPanel(schema, opts, onChange) {
       const c = el("input", { type: "checkbox", checked: !!opts[o.key], onchange: () => set(o, c.checked) });
       return el("label", { class: "switch" }, c, el("span"));
     }
+    if (o.type === "file") {
+      const f = opts[o.key];
+      return el("div", { class: "inp filepick" },
+        btn("folder", f instanceof Blob ? L({ zh: "換一張", en: "Change" }) : L({ zh: "選檔案…", en: "Choose…" }), async () => { const [x] = await pickFiles(o.accept, false); if (x) set(o, x); }, "ghost small"),
+        el("span", { class: "fname" }, f instanceof Blob ? f.name : ""));
+    }
     if (o.type === "color") {
       // while the picker is open only o.live (if any) sees the colour; it is set when the picker is closed
       const c = el("input", { type: "color", value: opts[o.key] || "#000000",
@@ -605,6 +611,16 @@ function progressBar() {
  */
 function showResults(box, outs, inputSize) {
   box.innerHTML = "";
+  if (outs.length > 1) {
+    // several files: one button for all of them (the browser may ask once whether to allow several downloads)
+    box.append(el("div", { class: "res-all" }, el("span", { class: "count" }, outs.length + L({ zh: " 個檔案", en: " files" })),
+      btn("download", L({ zh: "全部下載", en: "Download all" }), async () => {
+        for (const o of outs) {
+          saveBlob(o.blob || await (await fetch(API.fileUrl(o.id))).blob(), o.name);
+          await new Promise(r => setTimeout(r, 250));
+        }
+      }, "primary")));
+  }
   outs.forEach((o, i) => {
     const size = o.blob ? o.blob.size : o.size;
     const href = o.blob ? URL.createObjectURL(o.blob) : API.fileUrl(o.id);

@@ -43,8 +43,8 @@ page that way on your own computer.
 - Printer flip: turn even pages 180° as soon as a file is dropped (for duplex printers that print the back upside down)
 - Split: select pages on the top strip (Shift / Ctrl) and drag them into output files below; quick splits
 - Crop: drag the box (Shift keeps the centre) or type the margins; lock to A4, Letter, 16:9 …; trim white margins
-- Booklet, pages per sheet, page numbers, watermark (any language), each with a live preview
-- Images to PDF, PDF to images, flatten (every page becomes an image), compress, add / remove password
+- Booklet, pages per sheet, page numbers, watermark (text or image), each with a live preview
+- Images to PDF; to images or flatten (separate images, a zip, or a flattened PDF); compress; add / remove password
 - Every PDF result can be passed straight on to another tool ("Continue with")
 
 **Images and video**
@@ -88,7 +88,7 @@ page that way on your own computer.
 
 **網頁版**：<https://bigbluew.github.io/yet-another-toolbox/>（每次推上 GitHub 會自動更新）。在瀏覽器裡跑的功能都能用（PDF 工具除了壓縮和密碼、影片剪輯的編輯但不能輸出），要 ffmpeg 或 Ghostscript 的功能會劃掉。在自己電腦上用 `python3 yatb.py --static` 可以看網頁版的樣子。
 
-**PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、影印機翻面（放進來就轉好偶數頁）、拆分（上面選頁拖到下面的檔案）、裁切（拖框，按住 Shift 以中心縮放，可鎖 A4 等比例、自動切白邊）、小冊子、一張印多頁、頁碼、浮水印（都有即時預覽）、圖片轉 PDF、PDF 轉圖片、平面化（每頁變成圖片，不能再改）、壓縮、加／移除密碼。結果可以「接著用」另一個工具。
+**PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、影印機翻面（放進來就轉好偶數頁）、拆分（上面選頁拖到下面的檔案）、裁切（拖框，按住 Shift 以中心縮放，可鎖 A4 等比例、自動切白邊）、小冊子、一張印多頁、頁碼、浮水印（都有即時預覽）、圖片轉 PDF、轉圖片・平面化（下載圖片、zip 或平面化 PDF）、壓縮、加／移除密碼。浮水印可以用文字或圖片。結果可以「接著用」另一個工具。
 
 **圖片・影片**：批次轉檔縮圖（可讀 HEIC）、多張圖轉 GIF、影片轉 GIF、影片壓縮、轉音訊、加速／慢動作。修單張圖用 Photopea。
 

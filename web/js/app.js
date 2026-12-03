@@ -2,7 +2,7 @@
 
 const SECTIONS = { pdf: PDF_TOOLS, media: MEDIA_TOOLS };
 const EDITOR_CARD = { id: "editor", icon: "film", title: { zh: "影片剪輯", en: "Video editor" },
-  desc: { zh: "剪片、調音量、上字幕（拖時間軸、匯入匯出 srt），輸出 MP4。", en: "Cut, set volumes and add subtitles (drag on the timeline, srt in and out); export MP4." } };
+  desc: { zh: "多軌剪輯：字幕、貼圖、變速，輸出 MP4。", en: "Multi-track editing: subtitles, stickers, speed; export MP4." } };
 /** What kind of files each tool takes (for the home page's drop suggestions). */
 const ACCEPTS = { img2pdf: IMG, imgconvert: IMG, gifimages: IMG, gifvideo: VIDEO, vcompress: VIDEO, vaudio: VIDEO + ",audio/*", vspeed: VIDEO, editor: VIDEO + ",audio/*" };
 const acceptOf = id => ACCEPTS[id] || PDF;

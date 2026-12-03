@@ -777,7 +777,10 @@ function previewTool(tool, cfg) {
     body.append(toolHead(tool));
     const work = el("div", { class: "work" });
     const opts = Prefs.get(tool.id, cfg.defaults);
-    let file = null, srcBytes = null, last = null, timer = 0, gen = 0;
+    const fileKeys = cfg.schema.filter(s => s.type === "file").map(s => s.key);
+    fileKeys.forEach(k => { opts[k] = null; }); // files are not remembered between visits
+    const persist = () => Prefs.set(tool.id, Object.fromEntries(Object.entries(opts).filter(([k]) => !fileKeys.includes(k))));
+    let file = null, srcBytes = null, last = null, timer = 0, gen = 0, optBox = null;
     const pv = el("div", { class: "pvgrid" });
     const results = el("div", { class: "results" });
     const info = el("span", { class: "count" });
@@ -822,13 +825,23 @@ function previewTool(tool, cfg) {
         el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline" }, icon("file", 16), file.name), el("span", { class: "grow" }), el("span", { class: "tag" }, t("preview")), info), results, pv),
         el("div", { class: "side note-paper" },
           el("div", { class: "side-title" }, icon("sliders", 16), t("options")),
-          optionsPanel(cfg.schema, opts, () => { Prefs.set(tool.id, opts); refresh(); }),
+          optBox = el("div", {}, optionsPanel(cfg.schema, opts, () => { persist(); refresh(); })),
           cfg.note ? el("p", { class: "aside" }, L(cfg.note)) : null,
           btn("folder", t("change"), async () => load(await pickFiles(PDF, false)), "ghost"),
           btn("download", L({ zh: "存檔", en: "Save" }), save, "primary big"))));
     };
     body.append(work);
-    setPageDrop(PDF, load);
+    // a tool with an image option also takes images dropped on the page (once a PDF is open)
+    setPageDrop(PDF + (cfg.imageKey ? ",image/*" : ""), fs => {
+      const img = cfg.imageKey && fs.find(f => f.type.startsWith("image/"));
+      if (img && file) {
+        opts[cfg.imageKey] = img;
+        if (cfg.onImage) cfg.onImage(opts);
+        optBox.replaceChildren(optionsPanel(cfg.schema, opts, () => { persist(); refresh(); }));
+        refresh();
+      }
+      if (fs.some(f => accepts(PDF, f))) load(fs);
+    });
     draw();
     if (incoming) load(incoming);
   };
@@ -912,15 +925,35 @@ async function textImage(text, size, angle, color) {
   return { bytes: new Uint8Array(await blob.arrayBuffer()), w: W / k, h: H / k };
 }
 
+/** An image file turned by angle degrees (on a transparent background): PNG bytes and width / height. */
+async function imageMark(file, angle) {
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+  catch (e) { throw new Error(L({ zh: "打不開這張圖片", en: "Cannot open this image" })); }
+  const a = angle * Math.PI / 180, s = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  const w = bmp.width * s, h = bmp.height * s;
+  const W = Math.ceil(Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))), H = Math.ceil(Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)));
+  const c = el("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  g.translate(W / 2, H / 2); g.rotate(-a);
+  g.drawImage(bmp, -w / 2, -h / 2, w, h);
+  const blob = await new Promise(r => c.toBlob(r, "image/png"));
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), aspect: W / H, frac: w / W }; // frac: the image's own width within the turned box
+}
+
 async function buildWatermark(bytes, o) {
-  if (!String(o.text).trim()) throw new Error(L({ zh: "請輸入文字", en: "Enter some text" }));
   const clamp = (v, lo, hi, d) => (isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
   const size = clamp(+o.size, 4, 400, 60), angle = clamp(+o.angle, -360, 360, 45), opacity = clamp(+o.opacity, 0.02, 1, 0.15);
+  const isImage = o.kind === "image";
+  if (isImage && !(o.image instanceof Blob)) throw new Error(L({ zh: "選一張圖片，或把圖片拖進來", en: "Choose an image, or drop one here" }));
+  if (!isImage && !String(o.text).trim()) throw new Error(L({ zh: "請輸入文字", en: "Enter some text" }));
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
-  const png = await textImage(o.text, size, angle, o.color);
-  const img = await doc.embedPng(png.bytes);
+  const mark = isImage ? await imageMark(o.image, angle) : await textImage(o.text, size, angle, o.color);
+  const img = await doc.embedPng(mark.bytes);
   for (const page of doc.getPages()) {
     const [W, H] = shownSize(page);
+    // a text mark has a fixed size in points; an image mark is a share of the page width (of the image itself, before turning)
+    const png = isImage ? (() => { const w = clamp(+o.width, 2, 100, 40) / 100 * W / mark.frac; return { w, h: w / mark.aspect }; })() : mark;
     const spots = [];
     if (o.tile) {
       // at least 24 pt apart and at most 400 copies per page, however small the text is
@@ -942,26 +975,24 @@ async function buildWatermark(bytes, o) {
 
 const PDF_TOOLS = [
   { id: "pages", icon: "layers", group: { zh: "整理", en: "Arrange" }, title: { zh: "合併・整理頁面", en: "Merge & arrange" },
-    desc: { zh: "放一個或好幾個 PDF。拖拉換順序，選頁面來轉向、刪除、複製，或只存選的頁。", en: "Drop one or more PDFs. Drag to reorder; select pages to rotate, delete, duplicate, or save only those." } },
+    desc: { zh: "", en: "" } },
   { id: "flip", icon: "printer", title: { zh: "影印機翻面", en: "Printer flip" },
-    desc: { zh: "雙面列印背面上下顛倒的時候用：偶數頁轉 180°。檔案放進來就處理好。", en: "For duplex printers that print the back upside down: turn even pages 180°. Runs as soon as you drop the file." } },
+    desc: { zh: "雙面列印的背面預先轉 180°。", en: "Pre-rotate the back sides for duplex printing." } },
   { id: "split", icon: "scissors", title: { zh: "拆分", en: "Split" },
     desc: { zh: "在上面選頁（Shift 多選、Ctrl 加選），拖到下面的檔案裡。每一列存成一個 PDF。", en: "Select pages above (Shift for a range, Ctrl to add) and drag them into the files below. Each row becomes a PDF." } },
   { id: "crop", icon: "crop", title: { zh: "裁切", en: "Crop" },
-    desc: { zh: "拖框或輸入數字決定要留的範圍。可以鎖定 A4、Letter 等比例。", en: "Drag the box or type the margins. Lock to A4, Letter and other ratios if you like." } },
+    desc: { zh: "拖框或輸入邊界，可鎖定 A4、Letter 等比例；按住 Shift 以中心縮放。", en: "Drag the box or type the margins; lock to A4, Letter and more. Hold Shift to resize from the centre." } },
   { id: "booklet", icon: "book", group: { zh: "排版", en: "Layout" }, title: { zh: "小冊子", en: "Booklet" },
-    desc: { zh: "排成對折裝訂的小冊子。雙面列印選「短邊翻頁」，印完對折。", en: "Lay out pages for a folded booklet. Print duplex, flip on the short edge, then fold." } },
-  { id: "nup", icon: "grid", title: { zh: "一張印多頁", en: "Pages per sheet" }, desc: { zh: "把好幾頁縮小排在同一張紙上。", en: "Shrink several pages onto one sheet." } },
-  { id: "pagenum", icon: "hash", title: { zh: "頁碼", en: "Page numbers" }, desc: { zh: "在頁面上加頁碼。", en: "Put page numbers on the pages." } },
-  { id: "watermark", icon: "stamp", title: { zh: "浮水印", en: "Watermark" }, desc: { zh: "在每頁加半透明的文字，中文也可以。", en: "Put semi-transparent text on every page, in any language." } },
+    desc: { zh: "排成對折裝訂的小冊子，雙面列印選「短邊翻頁」。", en: "Lay out pages for a folded booklet; print duplex, flipping on the short edge." } },
+  { id: "nup", icon: "grid", title: { zh: "一張印多頁", en: "Pages per sheet" }, desc: { zh: "多頁縮印在同一張紙上。", en: "Several pages on one sheet." } },
+  { id: "pagenum", icon: "hash", title: { zh: "頁碼", en: "Page numbers" }, desc: { zh: "加上頁碼。", en: "Add page numbers." } },
+  { id: "watermark", icon: "stamp", title: { zh: "浮水印", en: "Watermark" }, desc: { zh: "加上文字或圖片浮水印。", en: "Add a text or image watermark." } },
   { id: "img2pdf", icon: "imagesToPdf", group: { zh: "轉換", en: "Convert" }, title: { zh: "圖片轉 PDF", en: "Images to PDF" }, chain: false,
-    desc: { zh: "一張圖一頁，拖拉決定順序。手機照片會自動轉正。", en: "One image per page; drag to set the order. Phone photos are turned upright." } },
-  { id: "pdf2img", icon: "pdfToImage", title: { zh: "PDF 轉圖片", en: "PDF to images" }, desc: { zh: "每頁存成一張圖片。", en: "Save every page as an image." } },
-  { id: "flatten", icon: "flatten", title: { zh: "平面化", en: "Flatten" },
-    desc: { zh: "把每一頁變成圖片再存回 PDF：文字不能選取、複製或修改，表單和註解也會固定在頁面上。", en: "Turn every page into an image and save it as a PDF again: text can no longer be selected, copied or edited, and forms and comments become part of the page." } },
-  { id: "compress", icon: "compress", needs: ["gs"], title: { zh: "壓縮", en: "Compress" }, desc: { zh: "把 PDF 變小（主要是降低圖片解析度）。壓不下來就保留原檔。", en: "Make a PDF smaller (mostly by lowering image resolution). Keeps the original if it cannot shrink." } },
-  { id: "protect", icon: "lock", needs: ["gs"], group: { zh: "密碼", en: "Password" }, title: { zh: "加密碼", en: "Add password" }, desc: { zh: "打開時要輸入密碼。", en: "Ask for a password when opening." } },
-  { id: "unlock", icon: "unlock", needs: ["gs"], title: { zh: "移除密碼", en: "Remove password" }, desc: { zh: "輸入密碼，存一份不用密碼的。", en: "Enter the password and save a copy without it." } },
+    desc: { zh: "多張圖片合成 PDF，一張一頁。", en: "Images into one PDF, one per page." } },
+  { id: "pdfimg", icon: "pdfToImage", title: { zh: "轉圖片・平面化", en: "To images / flatten" }, desc: { zh: "每頁轉成圖片下載，或存回 PDF：將文字、元件與多層圖層合併到不可編輯的單一圖層（平面化）。", en: "Turn pages into images, or save them back as a PDF that merges text, form fields and layers into a single uneditable layer (flatten)." } },
+  { id: "compress", icon: "compress", needs: ["gs"], title: { zh: "壓縮", en: "Compress" }, desc: { zh: "降低圖片解析度，讓 PDF 變小。", en: "Make a PDF smaller by lowering image resolution." } },
+  { id: "protect", icon: "lock", needs: ["gs"], group: { zh: "密碼", en: "Password" }, title: { zh: "加密碼", en: "Add password" }, desc: { zh: "設定開啟密碼。", en: "Set a password to open the PDF." } },
+  { id: "unlock", icon: "unlock", needs: ["gs"], title: { zh: "移除密碼", en: "Remove password" }, desc: { zh: "移除開啟密碼。", en: "Remove the password." } },
 ];
 
 const T = id => PDF_TOOLS.find(x => x.id === id);
@@ -989,7 +1020,7 @@ T("flip").mount = simpleTool(T("flip"), {
 T("booklet").mount = previewTool(T("booklet"), {
   defaults: { paper: "A4", rtl: false, guide: false }, suffix: "_booklet.pdf", build: buildBooklet, previewPages: 8,
   caption: (i) => L({ zh: `第 ${Math.floor(i / 2) + 1} 張・${i % 2 ? "背面" : "正面"}`, en: `Sheet ${Math.floor(i / 2) + 1} · ${i % 2 ? "back" : "front"}` }),
-  note: { zh: "頁數不是 4 的倍數會自動補空白頁。如果影印機背面會顛倒，存好後按「接著用 → 影印機翻面」。", en: "Blank pages are added up to a multiple of 4. If your printer flips the back side, use \"Continue with → Printer flip\" after saving." },
+  note: { zh: "不足 4 的倍數會補空白頁。", en: "Blank pages fill up to a multiple of 4." },
   schema: [
     { key: "paper", type: "select", label: { zh: "紙張", en: "Sheet" }, choices: [["A4", "A4"], ["A3", "A3"], ["Letter", "Letter"], ["auto", { zh: "自動", en: "Auto" }]] },
     { key: "rtl", type: "check", label: { zh: "右翻（直排書）", en: "Right-to-left" } },
@@ -1022,13 +1053,19 @@ T("pagenum").mount = previewTool(T("pagenum"), {
 });
 
 T("watermark").mount = previewTool(T("watermark"), {
-  defaults: { text: "CONFIDENTIAL", size: 60, angle: 45, opacity: 0.15, color: "#b23a2a", tile: false }, suffix: "_watermark.pdf", build: buildWatermark, previewPages: 2,
+  defaults: { kind: "text", text: "CONFIDENTIAL", size: 60, image: null, width: 40, angle: 45, opacity: 0.15, color: "#b23a2a", tile: false },
+  suffix: "_watermark.pdf", build: buildWatermark, previewPages: 2,
+  imageKey: "image", onImage: o => { o.kind = "image"; },
   schema: [
-    { key: "text", type: "text", label: { zh: "文字", en: "Text" } },
-    { key: "size", type: "number", label: { zh: "大小", en: "Size" }, min: 6, max: 400, unit: "pt" },
+    { key: "kind", type: "select", label: { zh: "浮水印", en: "Watermark" }, choices: [["text", { zh: "文字", en: "Text" }], ["image", { zh: "圖片", en: "Image" }]] },
+    { key: "text", type: "text", label: { zh: "文字", en: "Text" }, show: o => o.kind !== "image" },
+    { key: "size", type: "number", label: { zh: "大小", en: "Size" }, min: 6, max: 400, unit: "pt", show: o => o.kind !== "image" },
+    { key: "color", type: "color", label: { zh: "顏色", en: "Colour" }, show: o => o.kind !== "image" },
+    { key: "image", type: "file", accept: "image/*", label: { zh: "圖片", en: "Image" }, show: o => o.kind === "image",
+      hint: { zh: "也可以直接把圖片拖進來", en: "You can also drop an image here" } },
+    { key: "width", type: "number", label: { zh: "寬度", en: "Width" }, min: 2, max: 100, unit: { zh: "% 頁寬", en: "% of page" }, show: o => o.kind === "image" },
     { key: "angle", type: "number", label: { zh: "角度", en: "Angle" }, min: -180, max: 180, unit: "°" },
     { key: "opacity", type: "number", label: { zh: "不透明度", en: "Opacity" }, min: 0.02, max: 1, step: 0.05 },
-    { key: "color", type: "color", label: { zh: "顏色", en: "Colour" } },
     { key: "tile", type: "check", label: { zh: "鋪滿整頁", en: "Tile" } },
   ],
 });
@@ -1070,48 +1107,23 @@ T("img2pdf").mount = simpleTool(T("img2pdf"), {
   },
 });
 
-T("pdf2img").mount = simpleTool(T("pdf2img"), {
-  accept: PDF, multiple: true, stageIcon: "pdfToImage",
-  defaults: { format: "png", dpi: 150 }, runLabel: { zh: "轉成圖片", en: "Convert" },
+T("pdfimg").mount = simpleTool(T("pdfimg"), {
+  accept: PDF, multiple: true, stageIcon: "pdfToImage", defaults: { out: "zip", dpi: "150", format: "png", quality: 85 }, runLabel: { zh: "開始", en: "Run" },
   schema: [
-    { key: "format", type: "select", label: { zh: "格式", en: "Format" }, choices: [["png", "PNG"], ["jpg", "JPG"]] },
-    { key: "dpi", type: "select", label: { zh: "解析度", en: "Resolution" }, choices: [["96", "96 dpi"], ["150", "150 dpi"], ["300", "300 dpi"]], hint: { zh: "150 看螢幕，300 印刷", en: "150 for screens, 300 for print" } },
-  ],
-  async run(files, o, progress) {
-    const outs = [];
-    let done = 0, total = 0;
-    for (const f of files) total += await PDFJS.pageCount(f);
-    for (const f of files) {
-      const doc = await PDFJS.doc(f);
-      for (let i = 0; i < doc.numPages; i++) {
-        const page = await doc.getPage(i + 1);
-        const vp = page.getViewport({ scale: +o.dpi / 72 });
-        const c = el("canvas"); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
-        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-        await page.render({ canvasContext: g, viewport: vp }).promise;
-        const blob = await new Promise(r => c.toBlob(r, o.format === "jpg" ? "image/jpeg" : "image/png", 0.92));
-        outs.push({ name: `${baseName(f.name)}_${String(i + 1).padStart(3, "0")}.${o.format}`, bytes: new Uint8Array(await blob.arrayBuffer()) });
-        progress(++done / total);
-      }
-    }
-    return bundle(outs, (files.length === 1 ? baseName(files[0].name) : "pages") + "_images.zip", o.format === "jpg" ? "image/jpeg" : "image/png");
-  },
-});
-
-T("flatten").mount = simpleTool(T("flatten"), {
-  accept: PDF, multiple: true, stageIcon: "flatten", defaults: { dpi: "200", format: "jpg", quality: 85 }, runLabel: { zh: "平面化", en: "Flatten" },
-  schema: [
-    { key: "dpi", type: "select", label: { zh: "解析度", en: "Resolution" }, choices: [["150", "150 dpi"], ["200", "200 dpi"], ["300", "300 dpi"]],
-      hint: { zh: "越高越清楚，檔案也越大", en: "Higher is sharper and bigger" } },
-    { key: "format", type: "select", label: { zh: "圖片格式", en: "Image format" }, choices: [["jpg", { zh: "JPEG（檔案小）", en: "JPEG (smaller)" }], ["png", { zh: "PNG（不失真）", en: "PNG (lossless)" }]] },
+    { key: "out", type: "select", label: { zh: "得到", en: "Output" }, choices: [
+      ["files", { zh: "圖片（一張一個檔）", en: "Images (one file each)" }], ["zip", { zh: "圖片打包 zip", en: "Images in a zip" }], ["pdf", { zh: "平面化 PDF", en: "Flattened PDF" }]] },
+    { key: "dpi", type: "select", label: { zh: "解析度", en: "Resolution" }, choices: [["96", "96 dpi"], ["150", "150 dpi"], ["200", "200 dpi"], ["300", "300 dpi"]],
+      hint: { zh: "150 看螢幕，300 印刷", en: "150 for screens, 300 for print" } },
+    { key: "format", type: "select", label: { zh: "圖片格式", en: "Image format" }, choices: [["png", { zh: "PNG（不失真）", en: "PNG (lossless)" }], ["jpg", { zh: "JPEG（檔案小）", en: "JPEG (smaller)" }]] },
     { key: "quality", type: "number", label: { zh: "JPEG 品質", en: "JPEG quality" }, min: 30, max: 100, show: o => o.format === "jpg" },
   ],
   async run(files, o, progress) {
-    const outs = [];
+    const jpg = o.format === "jpg", ext = jpg ? "jpg" : "png", mime = jpg ? "image/jpeg" : "image/png";
+    const images = [], pdfs = [];
     let done = 0, totalPages = 0;
     for (const f of files) totalPages += await PDFJS.pageCount(f);
     for (const f of files) {
-      const src = await PDFJS.doc(f), out = await PDFDocument.create();
+      const src = await PDFJS.doc(f), out = o.out === "pdf" ? await PDFDocument.create() : null;
       for (let i = 0; i < src.numPages; i++) {
         const page = await src.getPage(i + 1);
         const size = page.getViewport({ scale: 1 }); // page size in points, already turned by its rotation
@@ -1120,15 +1132,18 @@ T("flatten").mount = simpleTool(T("flatten"), {
         const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
         // annotations and form fields are drawn into the image too
         await page.render({ canvasContext: g, viewport: vp, annotationMode: PDFJS.lib.AnnotationMode.ENABLE_FORMS }).promise;
-        const jpg = o.format !== "png";
-        const bytes = new Uint8Array(await (await new Promise(r => c.toBlob(r, jpg ? "image/jpeg" : "image/png", (o.quality || 85) / 100))).arrayBuffer());
-        const img = jpg ? await out.embedJpg(bytes) : await out.embedPng(bytes);
-        out.addPage([size.width, size.height]).drawImage(img, { x: 0, y: 0, width: size.width, height: size.height });
+        const bytes = new Uint8Array(await (await new Promise(r => c.toBlob(r, mime, (o.quality || 85) / 100))).arrayBuffer());
+        if (out) {
+          const img = jpg ? await out.embedJpg(bytes) : await out.embedPng(bytes);
+          out.addPage([size.width, size.height]).drawImage(img, { x: 0, y: 0, width: size.width, height: size.height });
+        } else images.push({ name: `${baseName(f.name)}_${String(i + 1).padStart(3, "0")}.${ext}`, bytes });
         progress(++done / totalPages);
       }
-      outs.push({ name: baseName(f.name) + "_flat.pdf", bytes: await out.save() });
+      if (out) pdfs.push({ name: baseName(f.name) + "_flat.pdf", bytes: await out.save() });
     }
-    return bundle(outs, "flattened.zip", "application/pdf");
+    if (o.out === "pdf") return bundle(pdfs, "flattened.zip", "application/pdf");
+    if (o.out === "files") return images.map(x => ({ name: x.name, blob: new Blob([x.bytes], { type: mime }) }));
+    return [{ name: (files.length === 1 ? baseName(files[0].name) : "pages") + "_images.zip", blob: makeZip(images) }];
   },
 });
 
