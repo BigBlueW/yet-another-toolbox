@@ -54,6 +54,11 @@ kept in this browser.
   software, comment authors in PDFs, video tags) and removes it; JPEG / PNG / WebP / GIF are cleaned without
   re-encoding (a photo keeps only which way is up), PDFs are rewritten without their information and XMP, videos are
   copied without their tags (local version)
+- Send to device: add files to get a 6-digit code (and a QR code); type it on the other device (or scan the QR code)
+  and the files go straight from one browser to the other, with progress, per-file download and a zip of them all.
+  Works on the web version too (a phone can open the page). The two pages find each other through public relays
+  (Nostr or WebTorrent trackers, via Trystero) and Google / Cloudflare STUN servers, never through a server of ours;
+  the code expires after 10 minutes or once a device has connected, and its owner must allow that device
 - Clipboard inspector: press Ctrl+V or drop something to see every format it carries (plain text, HTML shown and as
   source, links, images, files)
 
@@ -104,7 +109,7 @@ kept in this browser.
 | `web/js/core.js` | shared parts: server calls, page thumbnails, drag-and-drop lists, results |
 | `web/js/general.js`, `pdf-tools.js`, `pdf-edit.js`, `media.js`, `editor.js` | the tools |
 | `web/js/app.js` | home page and switching between tools |
-| `web/vendor/` | pdf-lib 1.17.1 (MIT), pdf.js 4.10.38 (Apache 2.0) |
+| `web/vendor/` | pdf-lib 1.17.1 (MIT), pdf.js 4.10.38 (Apache 2.0), Trystero 0.27 (MIT, bundled with noble-secp256k1), qrcode-generator (MIT) |
 
 ---
 
@@ -122,7 +127,7 @@ kept in this browser.
 
 **我的最愛**：首頁卡片右上角的星星可以加到最上面的「我的最愛」，拖動排順序（存在這個瀏覽器）。
 
-**通用**：格式轉換（任何圖片、影片、聲音、PDF，只列出全部檔案都能轉的格式；ICO 可選尺寸）、查看・移除隱藏資訊（列出拍攝地點、相機、時間、作者等，再一鍵刪掉，畫質不變）、剪貼簿檢視（Ctrl+V 或拖進來，列出每一種格式的內容）。
+**通用**：格式轉換（任何圖片、影片、聲音、PDF，只列出全部檔案都能轉的格式；ICO 可選尺寸）、查看・移除隱藏資訊（列出拍攝地點、相機、時間、作者等，再一鍵刪掉，畫質不變）、剪貼簿檢視（Ctrl+V 或拖進來，列出每一種格式的內容）、裝置互傳（加檔案拿到 6 位數代碼和 QR code，另一台裝置輸入代碼或掃描就能收，檔案在兩個瀏覽器之間直接傳，手機開網頁版也行；代碼 10 分鐘內有效、一台裝置連上就失效，還要代碼的主人按允許）。
 
 **PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、壓縮、圖片轉 PDF、轉圖片・平面化、拆分（上面選頁拖到下面的檔案）、編輯 PDF（加文字、圖片、簽名，可拖動縮放）、塗黑遮蔽（選文字、拉框或搜尋；有 MuPDF 只刪框裡的內容，沒有的話有塗黑的頁面轉成圖片）、頁碼、浮水印（都有即時預覽）、加／移除密碼（密碼打錯會提示）、裁切、一張印多頁、小冊子、影印機翻面。結果可以「接著用」另一個工具。
 
@@ -136,4 +141,4 @@ kept in this browser.
 
 ## License
 
-MIT. pdf-lib is MIT licensed (`web/vendor/pdf-lib.LICENSE.md`); pdf.js is Apache 2.0 (`web/vendor/pdfjs/LICENSE`).
+MIT. pdf-lib is MIT licensed (`web/vendor/pdf-lib.LICENSE.md`); pdf.js is Apache 2.0 (`web/vendor/pdfjs/LICENSE`); Trystero and qrcode-generator are MIT (`web/vendor/trystero.LICENSE.md`, `web/vendor/qrcode.LICENSE.md`).
