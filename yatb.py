@@ -131,6 +131,31 @@ def grab(src):
     return register(path, name)
 
 
+PAGE_MAX = 30 << 20  # largest web page /api/page reads (30 MB)
+
+
+def fetch_page(src):
+    """A web page link -> {url, html}: downloaded here (other sites' CORS rules do not matter) and decoded with its own charset."""
+    src = src.strip().strip('"').strip("'")
+    if not re.match(r"https?://", src, re.I):
+        raise ValueError("not a web link: " + src)
+    req = urllib.request.Request(src, headers={"User-Agent": "Mozilla/5.0 (yet-another-toolbox)", "Accept": "text/html,*/*;q=0.8"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        raw = r.read(PAGE_MAX + 1)
+        if len(raw) > PAGE_MAX:
+            raise ValueError("page too large")
+        charset = r.headers.get_content_charset()
+        final = r.geturl()
+    if not charset:
+        m = re.search(rb"<meta[^>]+charset=[\"']?\s*([\w-]+)", raw[:4096], re.I)
+        charset = m.group(1).decode("ascii") if m else "utf-8"
+    try:
+        html = raw.decode(charset, "replace")
+    except LookupError:
+        html = raw.decode("utf-8", "replace")
+    return {"url": final, "html": html}
+
+
 # ---------------------------------------------------------------- helpers
 
 def run(cmd, cwd=None):
@@ -972,6 +997,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                                                         body.get("options", {}))})
             if url.path == "/api/grab":
                 return self.send_json(grab(str(body.get("src", ""))))
+            if url.path == "/api/page":
+                return self.send_json(fetch_page(str(body.get("src", ""))))
             if url.path == "/api/probe":
                 return self.send_json(probe(file_path(body["id"])))
             if url.path == "/api/tags":

@@ -56,6 +56,13 @@ kept in this browser.
   copied without their tags (local version)
 - Clipboard inspector: press Ctrl+V or drop something to see every format it carries (plain text, HTML shown and as
   source, links, images, files)
+- Markdown editor (Vditor, instant rendering): one view that is both reader and editor, like Typora. Open a file
+  (button, drop, paste), save back to the same file with Ctrl+S (Chrome; elsewhere it downloads), pasted images are
+  embedded in the file, maths (KaTeX) and code colouring work offline, the draft survives a reload. Diagrams
+  (Mermaid etc.) are not included. Other tools can send `.md` results to it ("Continue with")
+- Web page to Markdown (Turndown + Readability): an `.html` file, pasted page content (Ctrl+V) or a link; tables and
+  code are kept, "Main content only" keeps just the article; preview, copy, download or open in the editor. The local
+  version downloads links itself; the web version only reads sites that allow it
 
 **PDF** (pdf-lib writes the files, pdf.js draws the pages; both run in the browser)
 - Merge & arrange: thumbnails of every page; drag to reorder (several at once), rotate, delete, duplicate,
@@ -102,9 +109,9 @@ kept in this browser.
 |---|---|
 | `yatb.py` | the local server (serves the page, runs Ghostscript / ffmpeg jobs) |
 | `web/js/core.js` | shared parts: server calls, page thumbnails, drag-and-drop lists, results |
-| `web/js/general.js`, `pdf-tools.js`, `pdf-edit.js`, `media.js`, `editor.js` | the tools |
+| `web/js/general.js`, `markdown.js`, `pdf-tools.js`, `pdf-edit.js`, `media.js`, `editor.js` | the tools |
 | `web/js/app.js` | home page and switching between tools |
-| `web/vendor/` | pdf-lib 1.17.1 (MIT), pdf.js 4.10.38 (Apache 2.0) |
+| `web/vendor/` | pdf-lib 1.17.1 (MIT), pdf.js 4.10.38 (Apache 2.0), Vditor 4.0.1 (MIT; with Lute, KaTeX, highlight.js), Turndown 7.2.5 and turndown-plugin-gfm 1.0.2 (MIT), Readability 0.6.0 (Apache 2.0) |
 
 ---
 
@@ -116,13 +123,13 @@ kept in this browser.
 
 **需要**：Python 3（不用另外裝套件）、Ghostscript、ffmpeg。有裝 MuPDF（`mutool`）的話，塗黑只會刪掉框裡的內容。Ubuntu：`sudo apt install ghostscript ffmpeg imagemagick mupdf-tools`。
 
-**網頁版**：<https://bigbluew.github.io/yet-another-toolbox/>（每次推上 GitHub 會自動更新）。在瀏覽器裡跑的功能都能用（PDF 工具除了壓縮和密碼；圖片和 PDF 的格式轉換、隱藏資訊、剪貼簿檢視；改尺寸、拼圖、去背、影片截圖；影片剪輯的編輯但不能輸出），要 ffmpeg 或 Ghostscript 的功能會劃掉。在自己電腦上用 `python3 yatb.py --static` 可以看網頁版的樣子。
+**網頁版**：<https://bigbluew.github.io/yet-another-toolbox/>（每次推上 GitHub 會自動更新）。在瀏覽器裡跑的功能都能用（PDF 工具除了壓縮和密碼；圖片和 PDF 的格式轉換、隱藏資訊、剪貼簿檢視、Markdown 編輯器、網頁轉 Markdown；改尺寸、拼圖、去背、影片截圖；影片剪輯的編輯但不能輸出），要 ffmpeg 或 Ghostscript 的功能會劃掉。在自己電腦上用 `python3 yatb.py --static` 可以看網頁版的樣子。
 
 **放檔案**：拖到頁面任何地方、點一下選，或 Ctrl+V 貼上（複製的檔案、截圖、檔案連結、檔案路徑都可以；本機版會自己下載連結、讀路徑，網頁版只能抓允許的網站）。
 
 **我的最愛**：首頁卡片右上角的星星可以加到最上面的「我的最愛」，拖動排順序（存在這個瀏覽器）。
 
-**通用**：格式轉換（任何圖片、影片、聲音、PDF，只列出全部檔案都能轉的格式；ICO 可選尺寸）、查看・移除隱藏資訊（列出拍攝地點、相機、時間、作者等，再一鍵刪掉，畫質不變）、剪貼簿檢視（Ctrl+V 或拖進來，列出每一種格式的內容）。
+**通用**：格式轉換（任何圖片、影片、聲音、PDF，只列出全部檔案都能轉的格式；ICO 可選尺寸）、查看・移除隱藏資訊（列出拍攝地點、相機、時間、作者等，再一鍵刪掉，畫質不變）、剪貼簿檢視（Ctrl+V 或拖進來，列出每一種格式的內容）、Markdown 編輯器（Vditor；看和改在同一個畫面，像 Typora；可開啟、拖進來、Ctrl+S 存回原檔（Chrome，其他瀏覽器是下載）、貼圖片會嵌進檔案、數學式和程式碼上色可離線用、草稿重新整理不會不見；不含流程圖等圖表；別的工具產生的 .md 可以「接著用」）、網頁轉 Markdown（Turndown + Readability；.html 檔、貼上網頁內容或網址，表格和程式碼會保留，可只留文章主體；可預覽、複製、下載或在編輯器開啟；本機版自己下載網址，網頁版只能讀允許的網站）。
 
 **PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、壓縮、圖片轉 PDF、轉圖片・平面化、拆分（上面選頁拖到下面的檔案）、編輯 PDF（加文字、圖片、簽名，可拖動縮放）、塗黑遮蔽（選文字、拉框或搜尋；有 MuPDF 只刪框裡的內容，沒有的話有塗黑的頁面轉成圖片）、頁碼、浮水印（都有即時預覽）、加／移除密碼（密碼打錯會提示）、裁切、一張印多頁、小冊子、影印機翻面。結果可以「接著用」另一個工具。
 
@@ -136,4 +143,4 @@ kept in this browser.
 
 ## License
 
-MIT. pdf-lib is MIT licensed (`web/vendor/pdf-lib.LICENSE.md`); pdf.js is Apache 2.0 (`web/vendor/pdfjs/LICENSE`).
+MIT. pdf-lib is MIT licensed (`web/vendor/pdf-lib.LICENSE.md`); pdf.js is Apache 2.0 (`web/vendor/pdfjs/LICENSE`). Vditor (`web/vendor/vditor/LICENSE`), Turndown and turndown-plugin-gfm are MIT; Readability is Apache 2.0 (`web/vendor/readability.LICENSE.md`); the licences sit next to each library.
