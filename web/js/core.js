@@ -171,7 +171,7 @@ async function serverTool(tool, files, opts, progress) {
     ids.push(f._srv.id);
   }
   progress(0, t("running"));
-  return API.job(tool, ids, opts, (p, s) => progress(p, (s && s.label) || t("running")));
+  return API.job(tool, ids, opts, (p, s) => progress(p, (s && s.label && L(s.label)) || t("running")));
 }
 
 /** A server output -> a File in the browser (for previews and for passing on to another tool). */

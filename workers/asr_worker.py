@@ -25,6 +25,61 @@ def emit(**kw):
     print(json.dumps(kw, ensure_ascii=False), flush=True)
 
 
+def gb(n):
+    return "%.1f GB" % (n / 1e9) if n >= 1e8 else "%d MB" % (n / 1e6)
+
+
+class DownloadWatch:
+    """The first use of a model downloads it (0.5-3 GB) before anything else happens: show how far that has got by
+    watching the size of the model's folder in the Hugging Face cache."""
+
+    def __init__(self, repo):
+        import threading
+        self.done = threading.Event()
+        self.total = 0
+        try:
+            from huggingface_hub import constants
+            self.dir = os.path.join(constants.HF_HUB_CACHE, "models--" + repo.replace("/", "--"))
+        except Exception:
+            self.dir = None
+        emit(type="progress", p=0, msg={"zh": "載入模型", "en": "Loading the model"})
+        if self.dir:
+            threading.Thread(target=self.run, args=(repo,), daemon=True).start()
+
+    def size(self):
+        n = 0
+        for root, _, names in os.walk(self.dir):
+            for f in names:
+                fp = os.path.join(root, f)
+                if not os.path.islink(fp):
+                    try:
+                        n += os.path.getsize(fp)
+                    except OSError:
+                        pass
+        return n
+
+    def run(self, repo):
+        start = self.size() if os.path.isdir(self.dir) else 0
+        try:  # the expected size, so the message can say "x of y"; skipped when offline
+            from huggingface_hub import HfApi
+            info = HfApi().model_info(repo, files_metadata=True)
+            sub = "float16/" if repo.startswith("shdennlin/breeze") else ""
+            self.total = sum(f.size or 0 for f in info.siblings if f.rfilename.startswith(sub))
+        except Exception:
+            pass
+        last = start
+        while not self.done.wait(1.5):
+            n = self.size() if os.path.isdir(self.dir) else 0
+            if n > last and n - start > 5e6:  # something is being downloaded
+                last = n
+                of = (" / " + gb(self.total)) if self.total else ""
+                emit(type="progress", p=0, msg={"zh": "第一次使用，下載模型中 %s%s" % (gb(n), of),
+                                                "en": "First use: downloading the model %s%s" % (gb(n), of)})
+
+    def stop(self):
+        self.done.set()
+
+
 def fmt_time(t, sep):
     ms = int(round(max(0, t) * 1000))
     return "%02d:%02d:%02d%s%03d" % (ms // 3600000, ms // 60000 % 60, ms // 1000 % 60, sep, ms % 1000)
@@ -83,9 +138,10 @@ def main():
     spec = json.load(open(sys.argv[1], encoding="utf-8"))
     engine, repo = MODELS[spec.get("model") or "large-v3-turbo"]
     load, segments = ENGINES[engine]
-    emit(type="progress", p=0, msg="loading the model")
+    watch = DownloadWatch(repo)
     model, dev = load(repo, spec.get("device") or "auto", os.environ.get("YATB_MODELS", ""))
-    emit(type="progress", p=0.01, msg="model ready (%s)" % dev)
+    watch.stop()
+    emit(type="progress", p=0.01, msg={"zh": "模型準備好了（%s）" % dev, "en": "Model ready (%s)" % dev})
     files, n = [], len(spec["inputs"])
     for i, inp in enumerate(spec["inputs"]):
         segs, dur = [], [0.0]
