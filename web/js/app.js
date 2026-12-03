@@ -16,6 +16,22 @@ const App = {
   /** Shows a page (and a tool in it); incoming: files handed over from another tool or the home page. */
   open(tab, toolId, incoming) {
     if (!SECTIONS[tab] && tab !== "editor" && tab !== "home") tab = "home";
+    // tools that cannot run here are not opened: explain instead (and stay where we are)
+    if (SECTIONS[tab]) {
+      const want = SECTIONS[tab].find(x => x.id === (toolId || this.tool[tab]));
+      const usable = SECTIONS[tab].filter(x => !isLocked(x));
+      let popup = null;
+      if (want && isLocked(want)) {
+        if (toolId || !usable.length) popup = toolId ? want.title : { zh: t("media.locked"), en: t("media.locked") };
+        else toolId = usable[0].id;
+      }
+      if (popup) {
+        lockedPopup(popup);
+        if (!this.shown) this.open("home");
+        return;
+      }
+    }
+    this.shown = true;
     if (toolId && SECTIONS[tab] && SECTIONS[tab].some(x => x.id === toolId)) this.tool[tab] = toolId;
     this.tab = tab;
     const hash = "#" + tab + (SECTIONS[tab] ? "/" + this.tool[tab] : "");
@@ -31,6 +47,12 @@ const App = {
       if (!this.editorReady) { editorInit($("#tab-editor")); this.editorReady = true; }
       editorActivate();
       if (incoming && incoming.length) tlAddFiles(incoming);
+      // the web version cannot export: say so once per visit
+      if (!LOCAL && !sessionStorage.getItem("yatb.edweb")) {
+        sessionStorage.setItem("yatb.edweb", "1");
+        const d = modal(el("div", { class: "modal-icon" }, icon("film", 28)), el("h3", {}, t("ed.web.title")), el("p", {}, t("ed.web.body")),
+          el("div", { class: "ed-pane-actions", style: { marginTop: "16px" } }, btn(null, t("ok"), () => d.close(), "primary")));
+      }
       return;
     }
     this.drawToc();
@@ -74,16 +96,19 @@ function home() {
     const c = el("button", { class: "hcard" + (locked ? " locked" : ""), title: locked ? t("locked") : null, style: { animationDelay: Math.min(n * 30, 500) + "ms" }, onclick: () => {
       const files = pending && pending.filter(f => accepts(acceptOf(tool.id), f));
       App.open(tab, tool.id, files && files.length ? files : null);
-    } }, el("span", { class: "hicon" }, icon(tool.icon, 24)), el("span", { class: "htitle" }, L(tool.title), locked ? icon("lock", 14) : null), el("span", { class: "hdesc" }, L(tool.desc)));
+    } }, el("span", { class: "hicon" }, icon(tool.icon, 24)),
+      el("span", { class: "htitle" }, L(tool.title), locked ? icon("lock", 14) : null, tool.id === "editor" && !LOCAL ? el("span", { class: "partial" }, t("partial")) : null),
+      el("span", { class: "hdesc" }, L(tool.desc)));
     c._locked = locked;
     c._text = [L(tool.title), L(tool.desc), tool.title.zh, tool.title.en, tool.desc.zh, tool.desc.en, tool.id].join(" ").toLowerCase();
     c._id = tool.id;
     cards.push(c);
     return c;
   };
-  const section = (title, tab, tools, start) => el("section", { class: "hsec" },
+  const section = (title, tab, tools, start, extra) => el("section", { class: "hsec" },
     el("h3", {}, el("i", {}, String(start).padStart(2, "0")), title),
-    el("div", { class: "hgrid" }, tools.map((tool, i) => card(tab, tool, start * 6 + i))));
+    el("div", { class: "hgrid" }, tools.map((tool, i) => card(tab, tool, start * 6 + i))),
+    extra || null);
 
   const filter = () => {
     const q = search.value.trim().toLowerCase();
@@ -117,11 +142,11 @@ function home() {
       el("div", { class: "home-searchwrap" }, icon("zoomIn", 20), search),
       dropped),
     section(L({ zh: "PDF", en: "PDF" }), "pdf", PDF_TOOLS, 1),
-    section(L({ zh: "圖片・影片", en: "Images & video" }), "media", MEDIA_TOOLS, 2),
+    section(L({ zh: "圖片・影片", en: "Images & video" }), "media", MEDIA_TOOLS, 2,
+      el("p", { class: "home-foot" }, L({ zh: "要修單張圖片，可以用 ", en: "To edit a single image, try " }),
+        el("a", { href: "https://www.photopea.com/", target: "_blank", rel: "noopener" }, "Photopea ↗"), L({ zh: "（外部網站）。", en: " (an outside website)." }))),
     section(L({ zh: "剪輯", en: "Editing" }), "editor", [EDITOR_CARD], 3),
     empty,
-    el("p", { class: "home-foot" }, L({ zh: "要修單張圖片，可以用 ", en: "To edit a single image, try " }),
-      el("a", { href: "https://www.photopea.com/", target: "_blank", rel: "noopener" }, "Photopea ↗"), L({ zh: "（外部網站）。", en: " (an outside website)." })),
     credits()));
   // tools of the editor section open the editor itself
   $$(".hsec:nth-of-type(3) .hcard", root).forEach(c => { c.onclick = () => App.open("editor", null, pending && pending.filter(f => accepts(acceptOf("editor"), f))); });

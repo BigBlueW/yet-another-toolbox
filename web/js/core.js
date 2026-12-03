@@ -709,6 +709,34 @@ function isLocked(tool) {
   return needs.length > 0 && (!LOCAL || needs.some(n => !CAPS[n]));
 }
 
+/** A pop-up window; it closes with its buttons, Esc, or a click beside it. Returns the <dialog>. */
+function modal(...kids) {
+  const d = el("dialog", { class: "modal" }, ...kids);
+  d.addEventListener("close", () => d.remove());
+  document.body.append(d);
+  d.showModal();
+  return d;
+}
+// a click on the dimmed area around any open dialog closes it
+document.addEventListener("click", e => {
+  const d = e.target;
+  if (d.tagName !== "DIALOG" || !d.open) return;
+  const r = d.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
+});
+
+/** Explains why a tool (or a whole section) cannot be used on the web version. */
+function lockedPopup(title) {
+  const d = modal(
+    el("div", { class: "modal-icon" }, icon("lock", 28)),
+    el("h3", {}, L(title)),
+    el("p", {}, t(LOCAL ? "missing.short" : "local.how")),
+    el("div", { class: "ed-pane-actions", style: { marginTop: "16px" } },
+      LOCAL ? null : el("a", { class: "btn primary", href: "https://github.com/BigBlueW/yet-another-toolbox", target: "_blank", rel: "noopener" }, icon("external"), el("span", {}, t("local.get"))),
+      btn(null, t("ok"), () => d.close(), "ghost")));
+  return d;
+}
+
 /** Notice for tools that need the local server or a missing program; returns null when the tool can run. */
 function needsNotice(needs) {
   if (!needs || !needs.length) return null;
