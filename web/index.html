@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yet Another Toolbox</title>
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%232f6fde%22/%3E%3Cpath d=%22M4 4h8v2H4zM4 7h8v2H4zM4 10h5v2H4z%22 fill=%22white%22/%3E%3C/svg%3E">
+<script>window.YATB_TOKEN = "__TOKEN__";</script>
+</head>
+<body>
+<header>
+  <div class="brand">Yet Another Toolbox</div>
+  <nav id="tabs">
+    <button data-tab="pdf" data-i18n="tab.pdf"></button>
+    <button data-tab="media" data-i18n="tab.media"></button>
+    <button data-tab="editor" data-i18n="tab.editor"></button>
+  </nav>
+  <div class="spacer"></div>
+  <a class="ext" href="https://www.photopea.com/" target="_blank" rel="noopener" data-i18n="link.photopea"></a>
+  <button id="lang" class="ghost"></button>
+  <button id="quit" class="ghost" data-i18n="quit"></button>
+</header>
+
+<main>
+  <section id="tab-pdf" class="tab toolpage">
+    <aside class="toollist"></aside>
+    <div class="toolbody"></div>
+  </section>
+  <section id="tab-media" class="tab toolpage">
+    <aside class="toollist"></aside>
+    <div class="toolbody"></div>
+  </section>
+  <section id="tab-editor" class="tab"></section>
+</main>
+
+<div id="toast"></div>
+
+<script src="vendor/pdf-lib.min.js"></script>
+<script src="i18n.js"></script>
+<script src="common.js"></script>
+<script src="tools-pdf.js"></script>
+<script src="tools-media.js"></script>
+<script src="editor.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
