@@ -114,13 +114,31 @@ function home() {
     section(L({ zh: "圖片・影片", en: "Images & video" }), "media", MEDIA_TOOLS, 2),
     section(L({ zh: "剪輯", en: "Editing" }), "editor", [EDITOR_CARD], 3),
     empty,
-    el("p", { class: "home-foot" }, el("a", { href: "https://www.photopea.com/", target: "_blank", rel: "noopener" }, "Photopea ↗"), " ",
-      L({ zh: "可以修單張圖片。", en: "is there for editing single images." }))));
+    el("p", { class: "home-foot" }, L({ zh: "要修單張圖片，可以用 ", en: "To edit a single image, try " }),
+      el("a", { href: "https://www.photopea.com/", target: "_blank", rel: "noopener" }, "Photopea ↗"), L({ zh: "（外部網站）。", en: " (an outside website)." })),
+    credits()));
   // tools of the editor section open the editor itself
   $$(".hsec:nth-of-type(3) .hcard", root).forEach(c => { c.onclick = () => App.open("editor", null, pending && pending.filter(f => accepts(acceptOf("editor"), f))); });
   setPageDrop("", fs => setPending(fs));
   filter();
   search.focus({ preventScroll: true });
+}
+
+/** Thanks to the projects this toolbox is built on. */
+function credits() {
+  const a = (name, href, note) => el("li", {}, el("a", { href, target: "_blank", rel: "noopener" }, name), el("span", {}, " · " + note));
+  return el("footer", { class: "credits" },
+    el("h4", {}, L({ zh: "致謝", en: "Credits" })),
+    el("ul", {},
+      a("pdf-lib", "https://github.com/Hopding/pdf-lib", L({ zh: "寫 PDF（MIT）", en: "writing PDFs (MIT)" })),
+      a("PDF.js", "https://github.com/mozilla/pdf.js", L({ zh: "畫 PDF 頁面（Apache 2.0）", en: "drawing PDF pages (Apache 2.0)" })),
+      a("FFmpeg", "https://ffmpeg.org/", L({ zh: "影片、聲音、GIF（本機版）", en: "video, audio, GIF (local version)" })),
+      a("Ghostscript", "https://www.ghostscript.com/", L({ zh: "壓縮 PDF、密碼（本機版）", en: "PDF compression, passwords (local version)" })),
+      a("ImageMagick", "https://imagemagick.org/", L({ zh: "圖片轉檔（本機版，有裝才用）", en: "image conversion (local version, if installed)" })),
+      a("Noto Serif TC", "https://fonts.google.com/noto/specimen/Noto+Serif+TC", L({ zh: "字型（OFL）", en: "font (OFL)" })),
+      a("LXGW WenKai TC", "https://github.com/lxgw/LxgwWenkaiTC", L({ zh: "字型（OFL）", en: "font (OFL)" })),
+      a("JetBrains Mono", "https://www.jetbrains.com/lp/mono/", L({ zh: "字型（OFL）", en: "font (OFL)" }))),
+    el("p", {}, "Yet Another Toolbox · MIT · ", el("a", { href: "https://github.com/BigBlueW/yet-another-toolbox", target: "_blank", rel: "noopener" }, "GitHub")));
 }
 
 // ---------------------------------------------------------------- language, start
