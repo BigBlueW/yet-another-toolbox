@@ -537,3 +537,36 @@ dialog.signmodal { max-width: 640px; }
 .hgroup.hide { display: none; }
 .hgroup-title { font-family: var(--kai); font-size: 17px; font-weight: 700; color: var(--ink-2); margin: 0 0 10px 2px; }
 .metaval { max-height: 260px; overflow: auto; white-space: pre-wrap; }
+/* markdown editor (Vditor) and web page -> Markdown */
+.toolbody.mdfull { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 22px; }
+.md-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; flex: none; }
+.md-bar > .ic { color: var(--red); }
+.md-name { font-family: var(--kai); font-size: 22px; font-weight: 700; background: none; border: 0; border-bottom: 2px dashed var(--rule); width: min(320px, 40vw); padding: 0 2px; outline: none; }
+.md-name:focus { border-bottom-color: var(--red); }
+.md-dot { color: var(--red); font-size: 13px; visibility: hidden; }
+.md-host { flex: 1; min-height: 0; position: relative; background: var(--white); border: 1.5px solid var(--rule); border-radius: 8px; box-shadow: 3px 4px 0 var(--shade); overflow: hidden; }
+.md-host .vditor { position: absolute; inset: 0; height: auto !important; border: 0; border-radius: 0; background: transparent;
+  --toolbar-background-color: var(--card); --textarea-background-color: var(--white); --textarea-text-color: var(--ink); --panel-background-color: var(--card);
+  --border-color: var(--rule); --second-color: rgba(139, 130, 114, .3); --toolbar-icon-color: var(--ink-2); --toolbar-icon-hover-color: var(--red);
+  --blockquote-color: var(--ink-2); --heading-border-color: var(--rule); --ir-heading-color: var(--red); --ir-link-color: var(--blue); --ir-bracket-color: var(--ink-3); --ir-paren-color: var(--ink-3); --ir-title-color: var(--ink-3); --ir-bi-color: var(--ink-3); }
+.md-host .vditor-toolbar { border-bottom: 1.5px solid var(--rule); padding-left: 10px !important; }
+.md-host .vditor-reset, .md-preview.vditor-reset, .md-preview { font-family: var(--serif); font-size: 16px; line-height: 1.8; color: var(--ink); }
+.md-host .vditor-ir .vditor-reset { padding: 18px 40px 40px !important; }
+.md-host .vditor-reset h1, .md-host .vditor-reset h2, .md-preview h1, .md-preview h2 { font-weight: 900; border-bottom: 2px solid var(--rule); }
+.md-host .vditor-reset a, .md-preview a { color: var(--blue); }
+.md-host .vditor-reset blockquote, .md-preview blockquote { border-left: 3px solid var(--mark-2); color: var(--ink-2); background: rgba(243, 217, 122, .15); padding: 2px 14px; }
+.md-host .vditor-reset code:not(.hljs):not([class*="language-"]), .md-preview code:not(.hljs):not([class*="language-"]) { font-family: var(--mono); background: rgba(243, 217, 122, .35); color: var(--ink); border-radius: 4px; }
+.md-host .vditor-reset pre > code, .md-preview pre > code { font-family: var(--mono); font-size: 13.5px; }
+.md-host .vditor-reset pre, .md-preview pre { background: #faf6ec; border-radius: 6px; }
+.md-host .vditor-reset table th, .md-preview table th { background: rgba(214, 202, 179, .35); }
+.md-host .vditor-reset table td, .md-host .vditor-reset table th, .md-preview table td, .md-preview table th { border-color: var(--rule); }
+.md-host .vditor-counter { color: var(--ink-3); font-family: var(--mono); }
+.md-host .vditor-outline { background: var(--card); border-right: 1.5px solid var(--rule); }
+.md-urlrow { display: flex; gap: 10px; max-width: 1100px; margin-bottom: 14px; }
+.md-url { flex: 1; font-family: var(--mono); font-size: 14px; padding: 7px 12px; border: 1.5px solid var(--rule); border-radius: 8px; background: var(--white); outline: none; }
+.md-url:focus { border-color: var(--blue); }
+.md-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-family: var(--kai); font-size: 15px; color: var(--ink-2); }
+.md-cardbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.md-preview { max-height: 520px; overflow: auto; padding: 8px 16px; background: var(--white); border: 1px solid var(--rule); border-radius: 6px; }
+.md-preview img { max-width: 100%; }
+.md-src { max-height: 520px; }

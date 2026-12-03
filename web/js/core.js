@@ -696,7 +696,7 @@ function showResults(box, outs, inputSize) {
     const size = o.blob ? o.blob.size : o.size;
     const href = o.blob ? URL.createObjectURL(o.blob) : API.fileUrl(o.id);
     const dl = o.blob ? href : API.fileUrl(o.id, true);
-    const isPdf = /\.pdf$/i.test(o.name), isImg = /\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(o.name), isVid = /\.(mp4|webm|mov)$/i.test(o.name);
+    const isPdf = /\.pdf$/i.test(o.name), isImg = /\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(o.name), isVid = /\.(mp4|webm|mov)$/i.test(o.name), isMd = /\.(md|markdown)$/i.test(o.name);
     const prev = el("div", { class: "res-thumb" });
     if (isPdf) (o.blob ? Promise.resolve(new File([o.blob], o.name, { type: "application/pdf" })) : serverFile(o)).then(f => { o._file = f; prev.append(pageThumb(f, 0, 90)); });
     else if (isImg) prev.append(el("img", { class: "thumbimg", src: href }));
@@ -712,6 +712,7 @@ function showResults(box, outs, inputSize) {
       el("div", { class: "res-info" }, el("div", { class: "res-name" }, o.name), el("div", { class: "res-size" }, sizeText), o.note ? el("div", { class: "res-note" }, o.note) : null),
       el("div", { class: "res-actions" },
         isPdf && thenMenu(o),
+        isMd && MarkdownEditor.thenButton(o),
         el("a", { href, target: "_blank", class: "btn ghost", title: t("open") }, icon("external")),
         el("a", { href: dl, download: o.name, class: "btn primary" }, icon("download"), el("span", {}, t("download")))));
     box.append(card);
