@@ -238,6 +238,7 @@ function credits() {
       a("Ghostscript", "https://www.ghostscript.com/", L({ zh: "壓縮 PDF、密碼（本機版）", en: "PDF compression, passwords (local version)" })),
       a("MuPDF", "https://mupdf.com/", L({ zh: "塗黑時刪掉文字（本機版，有裝才用）", en: "removing text when redacting (local version, if installed)" })),
       a("ImageMagick", "https://imagemagick.org/", L({ zh: "圖片轉檔（本機版，有裝才用）", en: "image conversion (local version, if installed)" })),
+      a("faster-whisper", "https://github.com/SYSTRAN/faster-whisper", L({ zh: "語音轉文字（本機版，要另外安裝，MIT）", en: "speech to text (local version, installed separately, MIT)" })),
       a("Noto Serif TC", "https://fonts.google.com/noto/specimen/Noto+Serif+TC", L({ zh: "字型（OFL）", en: "font (OFL)" })),
       a("LXGW WenKai TC", "https://github.com/lxgw/LxgwWenkaiTC", L({ zh: "字型（OFL）", en: "font (OFL)" })),
       a("JetBrains Mono", "https://www.jetbrains.com/lp/mono/", L({ zh: "字型（OFL）", en: "font (OFL)" }))),

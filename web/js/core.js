@@ -150,12 +150,14 @@ const API = {
   },
   async job(tool, inputs, options, onProgress) {
     const { job } = await API.post("/api/job", { tool, inputs, options });
+    API.lastJob = job;
     for (;;) {
       await new Promise(r => setTimeout(r, 300));
       const s = await API.get("/api/job/" + job);
-      onProgress && onProgress(s.progress);
+      onProgress && onProgress(s.progress, s);
       if (s.state === "done") return s.outputs;
       if (s.state === "error") throw new Error(s.error);
+      if (s.state === "cancelled") throw new Error(L({ zh: "已取消", en: "Cancelled" }));
     }
   },
 };
@@ -169,7 +171,7 @@ async function serverTool(tool, files, opts, progress) {
     ids.push(f._srv.id);
   }
   progress(0, t("running"));
-  return API.job(tool, ids, opts, p => progress(p, t("running")));
+  return API.job(tool, ids, opts, (p, s) => progress(p, (s && s.label) || t("running")));
 }
 
 /** A server output -> a File in the browser (for previews and for passing on to another tool). */
@@ -715,6 +717,12 @@ function showResults(box, outs, inputSize) {
         el("a", { href, target: "_blank", class: "btn ghost", title: t("open") }, icon("external")),
         el("a", { href: dl, download: o.name, class: "btn primary" }, icon("download"), el("span", {}, t("download")))));
     box.append(card);
+    // transcripts and Markdown: show the start of the text
+    if (!o.blob && /\.(txt|md|srt|vtt)$/i.test(o.name) && size < 2e6) {
+      const pre = el("pre", { class: "res-text" });
+      box.append(pre);
+      fetch(href).then(r => r.text()).then(x => { pre.textContent = x.length > 6000 ? x.slice(0, 6000) + "\n…" : x; });
+    }
   });
 }
 
@@ -791,9 +799,10 @@ function onCardMenu(list, fn) {
 }
 
 /** Whether a tool cannot run here: it needs a program and there is no local server, or the program is missing. */
+const INSTALLABLE = ["asr"]; // optional components the settings panel can install: a missing one does not lock a tool
 function isLocked(tool) {
   const needs = tool.needs || [];
-  return needs.length > 0 && (!LOCAL || needs.some(n => !CAPS[n]));
+  return needs.length > 0 && (!LOCAL || needs.some(n => !CAPS[n] && !INSTALLABLE.includes(n)));
 }
 
 /** A pop-up window; it closes with its buttons, Esc, or a click beside it. Returns the <dialog>. */
@@ -825,12 +834,16 @@ function lockedPopup(title) {
 }
 
 /** Notice for tools that need the local server or a missing program; returns null when the tool can run. */
+const COMPONENT_NAME = { asr: { zh: "語音辨識", en: "Speech recognition" } };
 function needsNotice(needs) {
   if (!needs || !needs.length) return null;
   if (!LOCAL) return el("div", { class: "notice locked-note" }, icon("lock", 22), el("div", {}, el("b", {}, t("local.only")), el("div", {}, t("local.how")),
     el("a", { href: "https://github.com/BigBlueW/yet-another-toolbox", target: "_blank", rel: "noopener" }, t("local.get"))));
   const missing = needs.filter(n => !CAPS[n]);
   if (!missing.length) return null;
+  const parts = missing.filter(n => INSTALLABLE.includes(n));
+  if (parts.length) return el("div", { class: "notice" }, icon("sliders", 22), el("div", {}, el("b", {}, L({ zh: "需要先安裝：", en: "Needs to be installed first: " }) + parts.map(n => L(COMPONENT_NAME[n])).join("、")),
+    el("div", {}, btn("sliders", L({ zh: "開啟設定", en: "Open settings" }), () => openSettings(), "primary small"))));
   return el("div", { class: "notice" }, icon("x", 22), el("div", {}, t("missing", { x: missing.map(n => ({ gs: "Ghostscript", ffmpeg: "ffmpeg", pdfcrypt: "qpdf / MuPDF / Ghostscript" })[n] || n).join(", ") })));
 }
 

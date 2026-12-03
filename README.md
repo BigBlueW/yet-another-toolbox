@@ -22,6 +22,7 @@ Needs:
 - **Ghostscript** for compressing PDFs, and for PDF passwords when neither qpdf nor MuPDF is installed (those two change
   only the encryption; Ghostscript writes the whole file anew, so its size changes).
 - **ffmpeg** (with ffprobe) for the image and video tools and for exporting from the editor.
+- Optional AI part (installed from the gear in the page header, see **Settings** below): speech to text. They need `python -m venv` and pip; `yatb.py` itself still needs no packages.
 - Optional: **ImageMagick** (better image conversion, HEIC), **qpdf** (stronger PDF passwords), **MuPDF** (`mutool`:
   redaction removes only what is under the boxes instead of turning those pages into pictures).
 
@@ -83,6 +84,16 @@ kept in this browser.
 **Video**
 - Compress a video (to a target size), grab a frame at full size, video to GIF, speed up / slow down
 
+- Speech to text: audio or video to a transcript (`.txt`) and subtitles (`.srt`, `.vtt`) with faster-whisper; models
+  large-v3-turbo (default), large-v3, medium, small and Breeze-ASR-25 (Taiwanese Mandarin); language detected or
+  chosen; Chinese comes out in Traditional characters; silence is skipped (local version, needs the speech component)
+
+
+**Settings** (the gear in the header, local version): installs the optional components, each into its own virtual
+environment under `~/.local/share/yatb/` (`%LOCALAPPDATA%\yatb` on Windows; `YATB_DATA` overrides), shows their size,
+removes them, or points to a Python you already have (a field per component, saved in `config.json` there). Workers
+in `workers/` run in that environment and report progress to the page.
+
 **Video editor** (in the Video section; multi-track, like a small CapCut)
 - Several videos, music and images in a media bin; drag them onto the timeline
 - Tracks for video, audio (any number), stickers (any number) and subtitles
@@ -92,7 +103,7 @@ kept in this browser.
 - Right-click a clip: speed (0.25×–3×), detach / link audio, mute, duplicate, split, delete
 - Stickers: drag, resize and rotate them on the preview; set how long they show on the timeline
 - Subtitles: one style for all (font, size, colour, outline or background box, position — drag it on the preview);
-  import / export `.srt`
+  import / export `.srt`; **Auto subtitles** fills the subtitle track from the selected clip's speech (local version)
 - Wheel scrolls the timeline, Shift+wheel scrolls the tracks, Ctrl+wheel zooms, Alt+wheel over a clip changes its length
 - Export MP4 (choose the frame size) or MP3; save and open the project as a `.json` file; undo / redo
 
@@ -101,6 +112,7 @@ kept in this browser.
 | File | What |
 |---|---|
 | `yatb.py` | the local server (serves the page, runs Ghostscript / ffmpeg jobs) |
+| `yatb_ai.py`, `workers/` | optional AI components: virtual environments, installer, speech worker |
 | `web/js/core.js` | shared parts: server calls, page thumbnails, drag-and-drop lists, results |
 | `web/js/general.js`, `pdf-tools.js`, `pdf-edit.js`, `media.js`, `editor.js` | the tools |
 | `web/js/app.js` | home page and switching between tools |
@@ -129,6 +141,10 @@ kept in this browser.
 **圖片**：批次改尺寸（限制大小、百分比、裁成 1:1、16:9 等比例）、去背（純色背景）、拼圖（直、橫、格子，有預覽）、多張圖轉 GIF。修單張圖用 Photopea。
 
 **影片**：影片壓縮、影片截圖（原尺寸）、影片轉 GIF、加速／慢動作。
+
+**語音轉文字**（影片區）：聲音或影片轉成文字稿（.txt）和字幕（.srt、.vtt），用 faster-whisper；模型有 large-v3-turbo（預設）、large-v3、medium、small、Breeze-ASR-25（台灣華語）；中文輸出繁體、可跳過靜音（本機版，要先在設定裝語音元件）。
+
+**設定**（右上角齒輪，本機版）：安裝可選的元件（各自放在 `~/.local/share/yatb/` 底下的獨立 venv，Windows 在 `%LOCALAPPDATA%\yatb`）、看大小、移除，或指定自己已有的 Python。影片剪輯的字幕軌有「自動字幕」。
 
 **影片剪輯**（在「影片」裡，多軌）：多個影片、音樂、圖片；影片、音訊、貼圖、字幕軌；片段可以拖、裁頭尾、切開、刪除，會貼齊；「自動靠攏」；影片的聲音是獨立的音訊片段（可分離）；右鍵可以調速度、分離音訊、複製；貼圖在預覽畫面上拖、縮放、旋轉；字幕統一樣式（字型、大小、顏色、外框或底色、位置）；Alt+滾輪調長度、Shift+滾輪上下捲；輸出 MP4 或 MP3；存專案。
 

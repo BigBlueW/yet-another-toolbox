@@ -100,6 +100,8 @@ function simpleTool(tool, cfg) {
     const prog = progressBar();
     const results = el("div", { class: "results" });
     const runBtn = btn("sparkle", L(cfg.runLabel) || t("run"), () => run(), "primary big");
+    const stopBtn = cfg.cancellable ? btn("x", L({ zh: "取消", en: "Cancel" }), () => API.lastJob && API.post("/api/cancel", { job: API.lastJob }), "ghost small") : null;
+    if (stopBtn) stopBtn.style.display = "none";
     const optBox = el("div", {}), asideBox = el("div", {});
     const changed = () => { persist(); refreshPreview(); drawAside(); };
     const drawAside = () => { asideBox.replaceChildren(cfg.aside ? cfg.aside(list.keys.map(k => files.get(k)), opts) || "" : ""); };
@@ -113,7 +115,7 @@ function simpleTool(tool, cfg) {
     };
     const side = el("div", { class: "side note-paper" },
       el("div", { class: "side-title" }, icon("sliders", 16), t("options")),
-      optBox, asideBox, runBtn, prog);
+      optBox, asideBox, runBtn, prog, stopBtn);
     const clearBtn = btn("x", t("clear"), () => { files.clear(); list.set([]); results.innerHTML = ""; draw(); }, "ghost small");
     const add = fs => {
       fs = fs.filter(f => accepts(cfg.accept, f));
@@ -128,6 +130,7 @@ function simpleTool(tool, cfg) {
       const fs = list.keys.map(k => files.get(k));
       if (!fs.length) return toast(L({ zh: "先加檔案", en: "Add files first" }));
       runBtn.disabled = true;
+      if (stopBtn) stopBtn.style.display = "";
       results.innerHTML = "";
       prog.set(0, t("running"));
       try {
@@ -142,6 +145,7 @@ function simpleTool(tool, cfg) {
         results.append(el("div", { class: "error" }, String(e.message || e)));
       }
       runBtn.disabled = false;
+      if (stopBtn) stopBtn.style.display = "none";
     };
     const draw = () => {
       work.innerHTML = "";

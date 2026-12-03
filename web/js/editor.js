@@ -4,7 +4,7 @@
 
 Object.assign(STRINGS.zh, {
   "ed.add": "加素材", "ed.play": "播放／暫停", "ed.split": "切開", "ed.delete": "刪除", "ed.addsub": "字幕", "ed.importsrt": "匯入字幕",
-  "ed.exportsrt": "匯出字幕", "ed.saveproj": "存專案", "ed.openproj": "開專案", "ed.export": "輸出", "ed.magnet": "自動靠攏",
+  "ed.exportsrt": "匯出字幕", "ed.autosub": "自動字幕", "ed.saveproj": "存專案", "ed.openproj": "開專案", "ed.export": "輸出", "ed.magnet": "自動靠攏",
   "ed.bin": "素材", "ed.empty": "把影片、音樂、圖片拖進來或貼上", "ed.tab.props": "屬性", "ed.tab.subs": "字幕", "ed.tab.style": "字幕樣式", "ed.tab.keys": "快捷鍵",
   "ed.track.video": "影片", "ed.track.audio": "音訊", "ed.track.sticker": "貼圖", "ed.track.sub": "字幕",
   "ed.addaudio": "＋音訊軌", "ed.addsticker": "＋貼圖軌", "ed.nosel": "沒有選取。點時間軸上的片段來編輯它。",
@@ -19,7 +19,7 @@ Object.assign(STRINGS.zh, {
 });
 Object.assign(STRINGS.en, {
   "ed.add": "Add media", "ed.play": "Play / pause", "ed.split": "Split", "ed.delete": "Delete", "ed.addsub": "Subtitle", "ed.importsrt": "Import subtitles",
-  "ed.exportsrt": "Export subtitles", "ed.saveproj": "Save project", "ed.openproj": "Open project", "ed.export": "Export", "ed.magnet": "Close gaps",
+  "ed.exportsrt": "Export subtitles", "ed.autosub": "Auto subtitles", "ed.saveproj": "Save project", "ed.openproj": "Open project", "ed.export": "Export", "ed.magnet": "Close gaps",
   "ed.bin": "Media", "ed.empty": "Drop or paste videos, music and images here", "ed.tab.props": "Properties", "ed.tab.subs": "Subtitles", "ed.tab.style": "Subtitle style", "ed.tab.keys": "Keys",
   "ed.track.video": "Video", "ed.track.audio": "Audio", "ed.track.sticker": "Sticker", "ed.track.sub": "Subtitles",
   "ed.addaudio": "+ Audio track", "ed.addsticker": "+ Sticker track", "ed.nosel": "Nothing selected. Click a clip on the timeline to edit it.",
@@ -119,6 +119,7 @@ function edToolbar() {
     el("span", { class: "tsep" }),
     btn("subtitle", t("ed.addsub"), () => tlAddSub(TL.t), "ghost"),
     btn("filePlus", t("ed.importsrt"), () => edImportSubs(), "ghost"), btn("download", t("ed.exportsrt"), edExportSrt, "ghost"),
+    LOCAL ? btn("mic", t("ed.autosub"), edAutoSubs, "ghost") : null,
     el("span", { class: "tsep" }),
     btn("save", t("ed.saveproj"), edSaveProject, "ghost"), btn("folder", t("ed.openproj"), () => edOpenProject(), "ghost"),
     el("span", { class: "grow" }),
@@ -1301,6 +1302,33 @@ async function edImportSubs(file) {
   edSide("subs");
   edChanged();
   toast((LANG === "zh" ? "匯入 " : "Imported ") + subs.length);
+}
+
+/** Auto subtitles: speech recognition (the "Speech to text" tool's settings) on the selected clip, or the first video / audio clip. */
+async function edAutoSubs() {
+  if (!CAPS.asr) return openSettings();
+  const clips = TL.clips.filter(c => ["video", "audio"].includes(kindOf(c)) && c.media);
+  const c = clips.find(x => TL.sel.has(x.id)) || clips.find(x => kindOf(x) === "video") || clips[0];
+  const m = c && TL.media.find(x => x.id === c.media);
+  if (!m || !m.file) return toast(L({ zh: "先把影片或音樂放上時間軸", en: "Put a video or music on the timeline first" }));
+  const o = { ...Prefs.get("asr", { model: "large-v3-turbo", language: "auto", traditional: true, vad: true }), srt: true, txt: false, vtt: false };
+  try {
+    const outs = await serverTool("asr", [m.file], o, (p, label) => toast((LANG === "zh" ? "辨識中 " : "Transcribing ") + Math.round(p * 100) + "%  " + (label || ""), 4000));
+    const srt = outs.find(x => /\.srt$/i.test(x.name));
+    const subs = parseSubs(await (await fetch(API.fileUrl(srt.id))).text());
+    const sp = spd(c), end = clipEnd(c), tr = subTrack(), mapped = [];
+    for (const x of subs) {   // file time -> timeline time, only what this clip shows
+      const a = Math.max(c.start, c.start + (x.start - c.in) / sp), b = Math.min(end, c.start + (x.end - c.in) / sp);
+      if (b - a > 0.05) mapped.push({ start: a, end: b, text: x.text });
+    }
+    if (!mapped.length) return toast(L({ zh: "沒有辨識到說話", en: "No speech found" }));
+    pushUndo();
+    TL.clips = TL.clips.filter(x => !(x.track === tr.id && x.start < end && clipEnd(x) > c.start));
+    for (const x of mapped) TL.clips.push({ id: uid(), track: tr.id, start: x.start, in: 0, out: x.end - x.start, text: x.text });
+    edSide("subs");
+    edChanged();
+    toast((LANG === "zh" ? "加入 " : "Added ") + mapped.length);
+  } catch (e) { toast(e.message, 6000); }
 }
 
 function subsList() {
