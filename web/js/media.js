@@ -234,7 +234,7 @@ function frameGrabber(tool) {
       if (!file) { work.append(dropStage({ accept: VIDEO, multiple: false, onFiles: load, iconName: "camera" })); return; }
       work.append(el("div", { class: "split2" },
         el("div", { class: "main-col" },
-          el("div", { class: "bar" }, el("span", { class: "fileline" }, icon("film", 16), file.name), el("span", { class: "grow" }), timeLbl),
+          el("div", { class: "bar" }, el("span", { class: "fileline", title: file.name }, icon("film", 16), file.name), el("span", { class: "grow" }), timeLbl),
           video,
           el("div", { class: "vfbar" },
             btn("chevLeft", L({ zh: "上一格", en: "Back a frame" }), () => step(-1 / 30), "ghost small"),

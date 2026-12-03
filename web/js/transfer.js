@@ -310,7 +310,7 @@ G("transfer").mount = (body, incoming) => {
     if (n) return n;
     const sub = el("div", { class: "res-size" }), fill = el("div", { class: "xf-fill" }), bar = el("div", { class: "xf-bar" }, fill);
     const act = el("div", { class: "res-actions" });
-    n = el("div", { class: "xf-row" }, icon("file", 22), el("div", { class: "res-info" }, el("div", { class: "res-name" }, side === "out" ? f.file.name : f.name), sub, bar), act);
+    n = el("div", { class: "xf-row" }, icon("file", 22), el("div", { class: "res-info" }, el("div", { class: "res-name", title: side === "out" ? f.file.name : f.name }, side === "out" ? f.file.name : f.name), sub, bar), act);
     const size = side === "out" ? f.file.size : f.size;
     f.refresh = () => {
       const st = f.state, pct = Math.round((f.p || 0) * 100);

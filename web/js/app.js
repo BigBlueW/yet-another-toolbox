@@ -86,6 +86,9 @@ const App = {
       toc.append(el("button", { class: (tool.id === this.tool[this.tab] ? "active " : "") + (locked ? "locked" : ""), title: locked ? t("locked") : L(tool.title), onclick: () => this.open(this.tab, tool.id) },
         icon(tool.icon, 18), el("span", {}, L(tool.title)), locked ? icon("lock", 13) : null));
     }
+    // on a phone the table of contents is a sideways strip: bring the open tool into view
+    const on = toc.querySelector(".active");
+    if (on && toc.scrollWidth > toc.clientWidth && toc.scrollHeight <= toc.clientHeight + 2) toc.scrollLeft = on.offsetLeft - (toc.clientWidth - on.offsetWidth) / 2;
   },
 };
 

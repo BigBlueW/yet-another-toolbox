@@ -572,7 +572,7 @@ function splitter(tool) {
       work.append(
         el("div", { class: "sticky" },
           el("div", { class: "toolbar" },
-            el("span", { class: "fileline" }, icon("file", 16), file.name, " · ", t("pages", { n })), selCount,
+            el("span", { class: "fileline", title: file.name }, icon("file", 16), file.name, " · ", t("pages", { n })), selCount,
             el("span", { class: "grow" }),
             btn("rows", L({ zh: "選的頁變一個檔", en: "Selection to a new file" }), () => { const s = stripList.selected(); if (!s.length) return toast(L({ zh: "先在上面選頁", en: "Select pages above first" })); addRow(s.map(cloneKey)); stripList.select([]); }, "ghost"),
             btn("folder", t("change"), async () => load(await pickFiles(PDF, false)), "ghost")),
@@ -856,7 +856,7 @@ function previewTool(tool, cfg) {
       work.innerHTML = "";
       if (!file) { work.append(dropStage({ accept: PDF, multiple: false, onFiles: load, iconName: tool.icon })); return; }
       work.append(el("div", { class: "split2" },
-        el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline" }, icon("file", 16), file.name), el("span", { class: "grow" }), el("span", { class: "tag" }, t("preview")), info), results, pv),
+        el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline", title: file.name }, icon("file", 16), file.name), el("span", { class: "grow" }), el("span", { class: "tag" }, t("preview")), info), results, pv),
         el("div", { class: "side note-paper" },
           el("div", { class: "side-title" }, icon("sliders", 16), t("options")),
           optBox = el("div", {}, optionsPanel(cfg.schema, opts, () => { persist(); refresh(); })),

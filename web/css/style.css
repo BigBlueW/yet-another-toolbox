@@ -638,3 +638,109 @@ dialog.settings h3 .ic { color: var(--red); }
 .settool { display: inline-flex; align-items: center; gap: 3px; color: var(--ink-3); text-decoration: line-through; }
 .settool.ok { color: var(--blue); text-decoration: none; }
 .res-text { max-width: 900px; margin: -4px 0 14px; padding: 10px 14px; max-height: 260px; overflow: auto; white-space: pre-wrap; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; background: var(--white); border: 1.5px solid var(--rule); border-radius: 4px; color: var(--ink-2); }
+
+/* ---------------------------------------------------------------- layout polish: long names, English text, phones */
+/* long text never pushes a box wider than its parent */
+.hcard > *, .notice > div, .metafile, .cbcard, .xf-panel, .xf-box, .xf-status, .xf-allow, .home-dropped > span, .qgroup { min-width: 0; }
+.hdesc, .notice, .xf-status, .home-dropped span, .error, .res-note, .xf-empty, .setnote, .home-foot, .aside, .opt .hint { overflow-wrap: anywhere; }
+code { overflow-wrap: anywhere; }
+.htitle { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; overflow-wrap: anywhere; }
+.htitle .partial { margin-left: 0; white-space: normal; }
+.fname { display: block; }
+.fname .dot { margin-right: 5px; }
+.fileline { display: inline-block; vertical-align: middle; max-width: min(420px, 100%); min-width: 0; }
+.fileline .ic { vertical-align: -3px; margin-right: 6px; }
+.bar { flex-wrap: wrap; }
+.metafile h4 { overflow-wrap: anywhere; min-width: 0; }
+.metarow { grid-template-columns: 92px minmax(120px, 200px) minmax(0, 1fr); }
+.cbhead code, .cbsum code { max-width: 100%; }
+.hgrid { grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); }
+.credits ul { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
+.credits li { overflow-wrap: anywhere; }
+#toast { width: max-content; max-width: calc(100vw - 28px); text-align: center; overflow-wrap: anywhere; }
+dialog { min-width: min(400px, calc(100vw - 24px)); max-width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; }
+dialog.signmodal { max-width: min(640px, calc(100vw - 24px)); }
+.home-search { text-overflow: ellipsis; }
+.res-name, .xf-row .res-name { min-width: 0; }
+.rhead { flex-wrap: wrap; }
+
+@media (max-width: 1000px) { .split2 { grid-template-columns: minmax(0, 1fr); } .side { position: static; } }
+
+@media (max-width: 1000px) {
+  .ed-bin { width: 150px; margin-right: 10px; }
+  .ed-side { width: 250px; margin-left: 12px; }
+  .ed-toolbar, .ed-main { padding-left: 12px; padding-right: 12px; }
+  .ed-timeline { margin-left: 12px; margin-right: 12px; }
+}
+@media (max-width: 760px) {
+  /* header: name + buttons on one line, the tabs below it */
+  header.top { gap: 6px 12px; padding: 10px 14px 8px; }
+  header.top::after { left: 12px; right: 12px; }
+  .brand { font-size: 19px; }
+  header.top > .grow { flex: 1; }
+  nav#tabs { order: 1; width: 100%; overflow-x: auto; scrollbar-width: none; gap: 0; font-size: 13px; letter-spacing: .02em; margin: 0 -6px; }
+  nav#tabs::-webkit-scrollbar { display: none; }
+  nav#tabs button { white-space: nowrap; flex: none; padding: 4px 10px 6px; }
+  #lang { font-size: 15px; padding: 2px 11px 3px; }
+  /* the table of contents becomes a strip of tools above the page */
+  #tab-tools { flex-direction: column; }
+  .toc, #tab-tools.ed .toc { display: flex; align-items: center; gap: 2px; width: auto; flex: none; overflow-x: auto; overflow-y: hidden; padding: 6px 10px 8px; scrollbar-width: thin; }
+  .toc::after { display: none; }
+  .toc h4, #tab-tools.ed .toc h4 { display: none; }
+  .toc button, #tab-tools.ed .toc button { width: auto; flex: none; white-space: nowrap; padding: 5px 9px; font-size: 14px; gap: 6px; justify-content: flex-start; }
+  .toc button::before, #tab-tools.ed .toc button::before { display: block; left: 8px; right: 8px; }
+  #tab-tools.ed .toc button > span:not(.ic) { display: inline; }
+  #tab-tools.ed .toc button .ic ~ .ic { display: inline-flex; }
+  #tab-tools.ed .toc button.active { background: none; color: var(--ink); }
+  .toolbody { padding: 14px 14px 40px; }
+  .tool-head { margin-bottom: 14px; }
+  .tool-head h2 { font-size: 25px; gap: 9px; padding-right: 12px; }
+  .stage { min-height: 220px; }
+  .stage-title { font-size: 24px; }
+  .xf-stage .stage-title { font-size: 22px; }
+  #dropveil > div { font-size: 22px; padding: 32px 36px; }
+  .sticky { position: static; margin: 0 0 8px; padding: 0; box-shadow: none; }
+  .home { padding: 22px 16px 0; }
+  .home-hero { margin-bottom: 24px; }
+  .home-search { font-size: 18px; }
+  .hsec h3 { font-size: 21px; }
+  .qgroup { flex-wrap: wrap; }
+  .home-banner > span:not(.ic) { flex: 1 1 200px; min-width: 0; }
+  .res { flex-wrap: wrap; gap: 8px 12px; padding: 10px 12px; }
+  .res-thumb { width: 44px; height: 52px; }
+  .res-thumb img, .res-thumb video { max-width: 44px; max-height: 52px; }
+  .res > .res-actions { flex-basis: 100%; flex-wrap: wrap; justify-content: flex-end; }
+  .res-all { flex-wrap: wrap; }
+  .row .rname { width: auto; flex: 1; min-width: 0; }
+  .metarow { grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; }
+  .metarow .metaval { grid-column: 1 / -1; }
+  .margins { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .md-urlrow { flex-wrap: wrap; }
+  .md-url { min-width: 0; }
+  .md-host .vditor-ir .vditor-reset { padding: 14px 16px 30px !important; }
+  .xf-box { padding: 16px; }
+  .xf-allow { flex-wrap: wrap; }
+  .xf-codecard { margin-right: 0; }
+  dialog { padding: 22px 16px 16px; }
+  #toast { bottom: 18px; font-size: 16px; padding: 9px 16px; }
+  /* the video editor needs room: ask for a wider screen instead of showing a broken layout */
+  #tab-tools.ed #tab-editor.active { display: none; }
+  #tab-tools.ed .toolbody { display: block; }
+  #tab-tools.ed .toolbody::before { content: "影片剪輯需要比較寬的畫面。請用電腦、平板，或把手機橫過來。"; display: block; padding: 14px 18px; border-left: 3px solid var(--blue); background: rgba(36, 80, 140, .07); color: var(--blue); border-radius: 4px; }
+  html[lang="en"] #tab-tools.ed .toolbody::before { content: "The video editor needs a wider screen. Use a computer or tablet, or turn your phone sideways."; }
+}
+@media (max-width: 480px) {
+  .fgrid { gap: 12px; }
+  .fcard { width: calc(50% - 6px); }
+  .fthumb { height: 120px; }
+  .xf-bigcode { font-size: 34px; }
+  .xf-input { font-size: 26px; letter-spacing: .24em; }
+  .xf-qr { width: min(190px, 100%); height: auto; aspect-ratio: 1; }
+  .home-hero h1 { font-size: 32px; }
+}
+dialog .btn { white-space: normal; text-align: center; }
+dialog h3, dialog p { overflow-wrap: anywhere; }
+dialog.modal { max-width: min(460px, calc(100vw - 24px)); }
+.xf-row { flex-wrap: wrap; }
+.xf-row .res-info { flex: 1 1 140px; }
+@media (max-width: 1000px) { .xf-panels { grid-template-columns: minmax(0, 1fr); } }

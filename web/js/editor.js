@@ -313,7 +313,7 @@ function edRenderBin() {
     else th = icon(KIND_ICON[m.kind === "image" ? "sticker" : m.kind], 26);
     const card = el("div", { class: "bin-card" + (m.missing ? " missing" : ""), title: m.missing ? t("ed.missing") : m.name },
       el("div", { class: "bin-thumb" }, th),
-      el("div", { class: "bin-name" }, m.name),
+      el("div", { class: "bin-name", title: m.name }, m.name),
       el("div", { class: "bin-meta" }, m.missing ? t("ed.missing") : m.kind === "image" ? `${m.w}×${m.h}` : fmtTime(m.duration, 1)));
     card.addEventListener("pointerdown", e => binDrag(e, m));
     card.addEventListener("contextmenu", e => {
