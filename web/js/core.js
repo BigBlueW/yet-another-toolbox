@@ -533,6 +533,63 @@ function setPageDrop(accept, fn) { PAGE_DROP = fn ? { accept, fn } : null; }
   });
 })();
 
+/** Hands files to the current tool, like a drop. */
+function giveFiles(files) {
+  if (!PAGE_DROP || !files.length) return;
+  const fs = files.filter(f => accepts(PAGE_DROP.accept, f));
+  if (fs.length) PAGE_DROP.fn(fs);
+  else toast(L({ zh: "這個工具不收這種檔案", en: "This tool does not take that kind of file" }));
+}
+
+/** Pasted links and file paths (one per line); null if the text is something else. */
+function pastedSources(text) {
+  const lines = (text || "").split(/\r?\n/).map(x => x.trim().replace(/^["']|["']$/g, "")).filter(x => x && !x.startsWith("#"));
+  const ok = x => /^(https?|file):\/\/\S+$/i.test(x) || /^(\/|~\/|[A-Za-z]:\\)[^\n]*[^\/\\]$/.test(x);
+  return lines.length && lines.length <= 50 && lines.every(ok) ? lines : null;
+}
+
+/** A pasted link or path -> a File (the local server fetches it; the web version can only fetch links that allow it). */
+async function fetchSource(src) {
+  if (LOCAL) {
+    let r;
+    try { r = await API.post("/api/grab", { src }); }
+    catch (e) { throw new Error(L({ zh: "讀不到這個檔案或連結", en: "Could not get that file or link" }) + "（" + e.message + "）"); }
+    const blob = await (await fetch(API.fileUrl(r.id))).blob();
+    return new File([blob], r.name, { type: blob.type });
+  }
+  if (!/^https?:/i.test(src)) throw new Error(L({ zh: "網頁版讀不到電腦裡的路徑，請把檔案拖進來", en: "The web version cannot read paths on your computer; drop the file instead" }));
+  let r;
+  try { r = await fetch(src); } catch (e) { throw new Error(L({ zh: "這個網站不讓網頁版直接下載（本機版可以）", en: "That site does not allow the web version to download it (the local version can)" })); }
+  if (!r.ok) throw new Error(r.status + " " + r.statusText);
+  const blob = await r.blob();
+  let name = decodeURIComponent(new URL(r.url || src).pathname.split("/").pop() || "") || "download";
+  if (!/\.\w+$/.test(name) && blob.type) name += "." + blob.type.split("/")[1].split(/[+;]/)[0];
+  return new File([blob], name, { type: blob.type });
+}
+
+/** Ctrl+V: pasted files, screenshots, links and file paths go to the current tool, like a drop. */
+window.addEventListener("paste", async e => {
+  if (!PAGE_DROP || !e.clipboardData) return;
+  const t = e.target;
+  const typing = t && (t.isContentEditable || t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && !["checkbox", "radio", "range", "button", "color", "file"].includes(t.type)));
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
+  const files = [...e.clipboardData.files].map(f =>
+    // a screenshot arrives as "image.png": give it a name that will not clash
+    /^image\.\w+$/.test(f.name) ? new File([f], "paste-" + stamp + "." + f.name.split(".")[1], { type: f.type }) : f);
+  if (files.length) { e.preventDefault(); return giveFiles(files); }
+  const srcs = pastedSources(e.clipboardData.getData("text/uri-list") || e.clipboardData.getData("text/plain"));
+  // in a text box a pasted link is just text (the home page search box is the exception)
+  if (!srcs || (typing && !t.classList.contains("home-search"))) return;
+  e.preventDefault();
+  toast(L({ zh: "讀取中…", en: "Fetching…" }), 60000);
+  const got = [];
+  for (const src of srcs) {
+    try { got.push(await fetchSource(src)); }
+    catch (err) { toast((srcs.length > 1 ? src.split(/[\/\\]/).pop() + ": " : "") + err.message, 5000); }
+  }
+  if (got.length) { toast(L({ zh: "已貼上 ", en: "Pasted " }) + got.map(f => f.name).join("、")); giveFiles(got); }
+});
+
 // ---------------------------------------------------------------- option panels
 
 /**

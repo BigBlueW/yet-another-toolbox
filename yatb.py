@@ -21,6 +21,7 @@ import tempfile
 import threading
 import time
 import urllib.parse
+import urllib.request
 import uuid
 import webbrowser
 import zipfile
@@ -84,6 +85,49 @@ def file_path(fid):
 
 def stem(fid):
     return os.path.splitext(FILES[fid]["name"])[0]
+
+
+GRAB_MAX = 4 << 30  # largest file a pasted link may download (4 GB)
+
+
+def grab(src):
+    """A pasted link or file path -> a registered file (links are downloaded here, so other sites' rules do not matter)."""
+    src = src.strip().strip('"').strip("'")
+    if src.startswith("file://"):
+        src = urllib.parse.unquote(urllib.parse.urlparse(src).path)
+        if os.name == "nt" and re.match(r"/[A-Za-z]:", src):
+            src = src[1:]
+    if not re.match(r"https?://", src, re.I):
+        path = os.path.expanduser(src)
+        if not os.path.isfile(path):
+            raise ValueError("not a file: " + src)
+        return register(os.path.abspath(path), os.path.basename(path))
+    req = urllib.request.Request(src, headers={"User-Agent": "Mozilla/5.0 (yet-another-toolbox)"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        name = ""
+        m = re.search(r"filename\*=UTF-8''([^;]+)|filename=\"?([^\";]+)", r.headers.get("Content-Disposition") or "", re.I)
+        if m:
+            name = urllib.parse.unquote(m.group(1) or m.group(2))
+        if not name:
+            name = urllib.parse.unquote(os.path.basename(urllib.parse.urlparse(r.geturl()).path))
+        ctype = (r.headers.get("Content-Type") or "").split(";")[0].strip()
+        name = safe_name(name or "download")
+        if not os.path.splitext(name)[1] and ctype:
+            name += mimetypes.guess_extension(ctype) or ""
+        if ctype == "text/html":
+            raise ValueError("this link is a web page, not a file")
+        path = os.path.join(new_dir(), name)
+        got = 0
+        with open(path, "wb") as f:
+            while True:
+                chunk = r.read(1 << 20)
+                if not chunk:
+                    break
+                got += len(chunk)
+                if got > GRAB_MAX:
+                    raise ValueError("file too large")
+                f.write(chunk)
+    return register(path, name)
 
 
 # ---------------------------------------------------------------- helpers
@@ -739,6 +783,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     file_path(fid)
                 return self.send_json({"job": start_job(body["tool"], body.get("inputs", []),
                                                         body.get("options", {}))})
+            if url.path == "/api/grab":
+                return self.send_json(grab(str(body.get("src", ""))))
             if url.path == "/api/probe":
                 return self.send_json(probe(file_path(body["id"])))
             if url.path == "/api/peaks":

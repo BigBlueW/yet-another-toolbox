@@ -5,7 +5,7 @@
 Object.assign(STRINGS.zh, {
   "ed.add": "加素材", "ed.play": "播放／暫停", "ed.split": "切開", "ed.delete": "刪除", "ed.addsub": "字幕", "ed.importsrt": "匯入字幕",
   "ed.exportsrt": "匯出字幕", "ed.saveproj": "存專案", "ed.openproj": "開專案", "ed.export": "輸出", "ed.magnet": "自動靠攏",
-  "ed.bin": "素材", "ed.empty": "把影片、音樂、圖片拖進來", "ed.tab.props": "屬性", "ed.tab.subs": "字幕", "ed.tab.style": "字幕樣式", "ed.tab.keys": "快捷鍵",
+  "ed.bin": "素材", "ed.empty": "把影片、音樂、圖片拖進來或貼上", "ed.tab.props": "屬性", "ed.tab.subs": "字幕", "ed.tab.style": "字幕樣式", "ed.tab.keys": "快捷鍵",
   "ed.track.video": "影片", "ed.track.audio": "音訊", "ed.track.sticker": "貼圖", "ed.track.sub": "字幕",
   "ed.addaudio": "＋音訊軌", "ed.addsticker": "＋貼圖軌", "ed.nosel": "沒有選取。點時間軸上的片段來編輯它。",
   "ed.unlink": "分離音訊", "ed.relink": "連結影片和音訊", "ed.volume": "音量", "ed.start": "開始", "ed.len": "長度",
@@ -20,7 +20,7 @@ Object.assign(STRINGS.zh, {
 Object.assign(STRINGS.en, {
   "ed.add": "Add media", "ed.play": "Play / pause", "ed.split": "Split", "ed.delete": "Delete", "ed.addsub": "Subtitle", "ed.importsrt": "Import subtitles",
   "ed.exportsrt": "Export subtitles", "ed.saveproj": "Save project", "ed.openproj": "Open project", "ed.export": "Export", "ed.magnet": "Close gaps",
-  "ed.bin": "Media", "ed.empty": "Drop videos, music and images here", "ed.tab.props": "Properties", "ed.tab.subs": "Subtitles", "ed.tab.style": "Subtitle style", "ed.tab.keys": "Keys",
+  "ed.bin": "Media", "ed.empty": "Drop or paste videos, music and images here", "ed.tab.props": "Properties", "ed.tab.subs": "Subtitles", "ed.tab.style": "Subtitle style", "ed.tab.keys": "Keys",
   "ed.track.video": "Video", "ed.track.audio": "Audio", "ed.track.sticker": "Sticker", "ed.track.sub": "Subtitles",
   "ed.addaudio": "+ Audio track", "ed.addsticker": "+ Sticker track", "ed.nosel": "Nothing selected. Click a clip on the timeline to edit it.",
   "ed.unlink": "Detach audio", "ed.relink": "Link video and audio", "ed.volume": "Volume", "ed.start": "Start", "ed.len": "Length",

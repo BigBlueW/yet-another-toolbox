@@ -348,7 +348,7 @@ function workbench(tool) {
 
     const draw = () => {
       work.innerHTML = "";
-      if (!st.files.length) { work.append(dropStage({ accept: PDF, multiple: true, onFiles: add, iconName: "layers", hint: L({ zh: "可以一次放好幾個 PDF", en: "Several PDFs at once is fine" }) })); return; }
+      if (!st.files.length) { work.append(dropStage({ accept: PDF, multiple: true, onFiles: add, iconName: "layers", hint: L({ zh: "可以一次放好幾個 PDF，也可以 Ctrl+V 貼上", en: "Several PDFs at once is fine; Ctrl+V pastes too" }) })); return; }
       const tb = toolbar();
       // tooltips for the icon-only buttons
       const tips = [["rotateCcw", "↺ R"], ["rotateCw", "↻ Shift+R"], ["flip180", "180°"], ["copy", L({ zh: "複製（Ctrl+D）", en: "Duplicate (Ctrl+D)" })],
@@ -1062,7 +1062,7 @@ T("watermark").mount = previewTool(T("watermark"), {
     { key: "size", type: "number", label: { zh: "大小", en: "Size" }, min: 6, max: 400, unit: "pt", show: o => o.kind !== "image" },
     { key: "color", type: "color", label: { zh: "顏色", en: "Colour" }, show: o => o.kind !== "image" },
     { key: "image", type: "file", accept: "image/*", label: { zh: "圖片", en: "Image" }, show: o => o.kind === "image",
-      hint: { zh: "也可以直接把圖片拖進來", en: "You can also drop an image here" } },
+      hint: { zh: "也可以直接把圖片拖進來或貼上", en: "You can also drop or paste an image here" } },
     { key: "width", type: "number", label: { zh: "寬度", en: "Width" }, min: 2, max: 100, unit: { zh: "% 頁寬", en: "% of page" }, show: o => o.kind === "image" },
     { key: "angle", type: "number", label: { zh: "角度", en: "Angle" }, min: -180, max: 180, unit: "°" },
     { key: "opacity", type: "number", label: { zh: "不透明度", en: "Opacity" }, min: 0.02, max: 1, step: 0.05 },

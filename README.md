@@ -37,6 +37,10 @@ page that way on your own computer.
 
 ## Tools
 
+Files can be dropped anywhere on the page, chosen with a click, or pasted with Ctrl+V: copied files, screenshots,
+links to files and file paths (the local version downloads links and reads paths itself; the web version can only
+fetch links from sites that allow it).
+
 **PDF** (pdf-lib writes the files, pdf.js draws the pages; both run in the browser)
 - Merge & arrange: thumbnails of every page; drag to reorder (several at once), rotate, delete, duplicate,
   insert blank pages, save only the selected pages; a file view to reorder whole files; undo
@@ -88,6 +92,8 @@ page that way on your own computer.
 **需要**：Python 3（不用另外裝套件）、Ghostscript、ffmpeg。Ubuntu：`sudo apt install ghostscript ffmpeg imagemagick`。
 
 **網頁版**：<https://bigbluew.github.io/yet-another-toolbox/>（每次推上 GitHub 會自動更新）。在瀏覽器裡跑的功能都能用（PDF 工具除了壓縮和密碼、影片剪輯的編輯但不能輸出），要 ffmpeg 或 Ghostscript 的功能會劃掉。在自己電腦上用 `python3 yatb.py --static` 可以看網頁版的樣子。
+
+**放檔案**：拖到頁面任何地方、點一下選，或 Ctrl+V 貼上（複製的檔案、截圖、檔案連結、檔案路徑都可以；本機版會自己下載連結、讀路徑，網頁版只能抓允許的網站）。
 
 **PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、影印機翻面（放進來就轉好偶數頁）、拆分（上面選頁拖到下面的檔案）、裁切（拖框，按住 Shift 以中心縮放，可鎖 A4 等比例、自動切白邊）、小冊子、一張印多頁、頁碼、浮水印（都有即時預覽）、圖片轉 PDF、轉圖片・平面化（下載圖片、zip 或平面化 PDF）、壓縮、加／移除密碼。浮水印可以用文字或圖片。結果可以「接著用」另一個工具。
 
