@@ -667,6 +667,10 @@ dialog.signmodal { max-width: min(640px, calc(100vw - 24px)); }
 @media (max-width: 1000px) { .split2 { grid-template-columns: minmax(0, 1fr); } .side { position: static; } }
 
 @media (max-width: 1000px) {
+  header.top { gap: 14px; padding-left: 20px; padding-right: 20px; }
+  nav#tabs { gap: 0; }
+  nav#tabs button { padding-left: 8px; padding-right: 8px; }
+  nav#tabs button::after { left: 8px; right: 8px; }
   .ed-bin { width: 150px; margin-right: 10px; }
   .ed-side { width: 250px; margin-left: 12px; }
   .ed-toolbar, .ed-main { padding-left: 12px; padding-right: 12px; }
@@ -744,3 +748,7 @@ dialog.modal { max-width: min(460px, calc(100vw - 24px)); }
 .xf-row { flex-wrap: wrap; }
 .xf-row .res-info { flex: 1 1 140px; }
 @media (max-width: 1000px) { .xf-panels { grid-template-columns: minmax(0, 1fr); } }
+nav#tabs button, #lang, .brand { white-space: nowrap; }
+#lang, #settings { flex: none; }
+@media (max-width: 360px) { .brand { font-size: 17px; } header.top { gap: 6px 8px; } #settings { margin-right: -6px; } }
+.metafile h4 .count { white-space: nowrap; flex: none; }
