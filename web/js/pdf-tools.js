@@ -58,7 +58,7 @@ function simpleTool(tool, cfg) {
   return (body, incoming) => {
     body.append(toolHead(tool));
     const notice = needsNotice(cfg.needs);
-    if (notice) body.append(notice);
+    if (notice) { body.append(notice); return; } // locked: nothing to drop files on
     const opts = Prefs.get(tool.id, cfg.defaults || {});
     const secret = new Set((cfg.schema || []).filter(s => s.type === "password").map(s => s.key));
     secret.forEach(k => { opts[k] = ""; });
@@ -122,6 +122,16 @@ function simpleTool(tool, cfg) {
       grid.classList.toggle("ordered", !!cfg.ordered);
       work.append(el("div", { class: "split2" }, el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "count" }, list.keys.length + " " + L({ zh: "個檔案", en: "files" })), el("span", { class: "grow" }), clearBtn), grid, results), side));
     };
+    onCardMenu(list, e => {
+      const sel = list.selected();
+      const rest = list.keys.filter(k => !sel.includes(k));
+      contextMenu(e.clientX, e.clientY, [
+        cfg.ordered && { icon: "chevLeft", label: L({ zh: "移到最前面", en: "Move to the front" }), fn: () => list.set([...sel, ...rest]) },
+        cfg.ordered && { icon: "chevRight", label: L({ zh: "移到最後面", en: "Move to the end" }), fn: () => list.set([...rest, ...sel]) },
+        cfg.ordered && "-",
+        { icon: "x", label: t("remove"), fn: () => { sel.forEach(k => files.delete(k)); list.set(rest); draw(); } },
+      ]);
+    });
     body.append(work);
     setPageDrop(cfg.accept, add);
     draw();
@@ -364,6 +374,31 @@ function workbench(tool) {
       else if (!ctrl && (k === "delete" || k === "backspace")) { e.preventDefault(); remove(list.selected()); }
       else if (!ctrl && k === "r") rotate(targets(), e.shiftKey ? 90 : -90);
     };
+    onCardMenu(list, e => {
+      const sel = list.selected(), many = sel.length > 1;
+      const insertBlank = after => {
+        pushUndo();
+        const ks = list.keys.slice(), at = after ? ks.indexOf(sel[sel.length - 1]) + 1 : ks.indexOf(sel[0]);
+        const nk = uid();
+        st.items.set(nk, { blank: true, size: [595.28, 841.89], rot: 0, view: 0 });
+        ks.splice(at, 0, nk);
+        list.keys = ks; list.sel = new Set([nk]);
+        list.render(true);
+        updateStatus();
+      };
+      contextMenu(e.clientX, e.clientY, [
+        { icon: "rotateCcw", label: L({ zh: "向左轉", en: "Rotate left" }), key: "R", fn: () => rotate(sel, -90) },
+        { icon: "rotateCw", label: L({ zh: "向右轉", en: "Rotate right" }), key: "⇧R", fn: () => rotate(sel, 90) },
+        { icon: "flip180", label: L({ zh: "轉 180°", en: "Rotate 180°" }), fn: () => rotate(sel, 180) },
+        "-",
+        { icon: "copy", label: L({ zh: "複製", en: "Duplicate" }), key: "Ctrl+D", fn: duplicate },
+        { icon: "filePlus", label: L({ zh: "在前面插入空白頁", en: "Blank page before" }), fn: () => insertBlank(false) },
+        { icon: "filePlus", label: L({ zh: "在後面插入空白頁", en: "Blank page after" }), fn: () => insertBlank(true) },
+        "-",
+        { icon: "download", label: many ? L({ zh: `只存這 ${sel.length} 頁`, en: `Save these ${sel.length} pages` }) : L({ zh: "只存這一頁", en: "Save this page" }), fn: () => save(sel) },
+        { icon: "trash", label: t("ed.delete"), key: "Del", fn: () => remove(sel) },
+      ]);
+    });
     window.addEventListener("keydown", keys);
     body.append(work);
     setPageDrop(PDF, add);
@@ -414,6 +449,16 @@ function splitter(tool) {
       const count = el("span", { class: "rcount" });
       const nameIn = el("input", { type: "text", class: "rname", placeholder: baseName(file.name) + "_" + (rows.length + 1), value: r.name, oninput: e => { r.name = e.target.value; } });
       r.list = new SortList(box, { group, node, cloneKey, keys: keys || [], onChange: () => { updateBadges(); }, onSelect: () => updateBadges() });
+      onCardMenu(r.list, e => {
+        const sel = r.list.selected();
+        const moveTo = dst => { r.list.set(r.list.keys.filter(k => !sel.includes(k))); if (dst) dst.list.set([...dst.list.keys, ...sel]); else addRow(sel); updateBadges(); };
+        contextMenu(e.clientX, e.clientY, [
+          { icon: "rows", label: L({ zh: "移到新的檔案", en: "Move to a new file" }), fn: () => moveTo(null) },
+          ...rows.filter(o => o !== r).slice(0, 8).map(o => ({ icon: "arrowRight", label: L({ zh: "移到「", en: "Move to \"" }) + (o.name || o.el.querySelector(".rname").placeholder) + L({ zh: "」", en: "\"" }), fn: () => moveTo(o) })),
+          "-",
+          { icon: "x", label: L({ zh: "從這個檔案拿掉", en: "Remove from this file" }), fn: () => { r.list.set(r.list.keys.filter(k => !sel.includes(k))); updateBadges(); } },
+        ]);
+      });
       r.el = el("div", { class: "row pop", style: { "--rc": color } },
         el("div", { class: "rhead" }, el("i", { class: "dot", style: { background: color } }), nameIn, count, el("span", { class: "grow" }),
           btn("download", null, () => saveRows([r]), "icon"), btn("x", null, () => { rows.splice(rows.indexOf(r), 1); r.el.remove(); SortList.all.delete(r.list); updateBadges(); }, "icon")),
@@ -438,6 +483,16 @@ function splitter(tool) {
       selCount.textContent = stripList.selected().length ? t("selected", { n: stripList.selected().length }) : "";
     };
     const selCount = el("span", { class: "count" });
+    onCardMenu(stripList, e => {
+      const sel = stripList.selected();
+      contextMenu(e.clientX, e.clientY, [
+        { icon: "rows", label: L({ zh: "做成新的檔案", en: "Make a new file" }), fn: () => { addRow(sel.map(cloneKey)); stripList.select([]); } },
+        ...rows.slice(0, 8).map(r => ({ icon: "arrowRight", label: L({ zh: "加到「", en: "Add to \"" }) + (r.name || r.el.querySelector(".rname").placeholder) + L({ zh: "」", en: "\"" }),
+          fn: () => { r.list.set([...r.list.keys, ...sel.map(cloneKey)]); updateBadges(); } })),
+        "-",
+        { icon: "selectAll", label: L({ zh: "全選", en: "Select all" }), fn: () => stripList.select(stripList.keys) },
+      ]);
+    });
 
     const fill = mode => {
       let groups;
@@ -904,9 +959,9 @@ const PDF_TOOLS = [
   { id: "pdf2img", icon: "pdfToImage", title: { zh: "PDF 轉圖片", en: "PDF to images" }, desc: { zh: "每頁存成一張圖片。", en: "Save every page as an image." } },
   { id: "flatten", icon: "flatten", title: { zh: "平面化", en: "Flatten" },
     desc: { zh: "把每一頁變成圖片再存回 PDF：文字不能選取、複製或修改，表單和註解也會固定在頁面上。", en: "Turn every page into an image and save it as a PDF again: text can no longer be selected, copied or edited, and forms and comments become part of the page." } },
-  { id: "compress", icon: "compress", title: { zh: "壓縮", en: "Compress" }, desc: { zh: "把 PDF 變小（主要是降低圖片解析度）。壓不下來就保留原檔。", en: "Make a PDF smaller (mostly by lowering image resolution). Keeps the original if it cannot shrink." } },
-  { id: "protect", icon: "lock", group: { zh: "密碼", en: "Password" }, title: { zh: "加密碼", en: "Add password" }, desc: { zh: "打開時要輸入密碼。", en: "Ask for a password when opening." } },
-  { id: "unlock", icon: "unlock", title: { zh: "移除密碼", en: "Remove password" }, desc: { zh: "輸入密碼，存一份不用密碼的。", en: "Enter the password and save a copy without it." } },
+  { id: "compress", icon: "compress", needs: ["gs"], title: { zh: "壓縮", en: "Compress" }, desc: { zh: "把 PDF 變小（主要是降低圖片解析度）。壓不下來就保留原檔。", en: "Make a PDF smaller (mostly by lowering image resolution). Keeps the original if it cannot shrink." } },
+  { id: "protect", icon: "lock", needs: ["gs"], group: { zh: "密碼", en: "Password" }, title: { zh: "加密碼", en: "Add password" }, desc: { zh: "打開時要輸入密碼。", en: "Ask for a password when opening." } },
+  { id: "unlock", icon: "unlock", needs: ["gs"], title: { zh: "移除密碼", en: "Remove password" }, desc: { zh: "輸入密碼，存一份不用密碼的。", en: "Enter the password and save a copy without it." } },
 ];
 
 const T = id => PDF_TOOLS.find(x => x.id === id);

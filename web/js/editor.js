@@ -122,7 +122,7 @@ function edToolbar() {
     el("span", { class: "tsep" }),
     btn("save", t("ed.saveproj"), edSaveProject, "ghost"), btn("folder", t("ed.openproj"), () => edOpenProject(), "ghost"),
     el("span", { class: "grow" }),
-    btn("sparkle", t("ed.export"), edExportDialog, "primary"));
+    LOCAL ? btn("sparkle", t("ed.export"), edExportDialog, "primary") : btn("lock", t("ed.export"), edExportDialog, "locked-btn"));
 }
 
 function editorActivate() {
@@ -498,24 +498,6 @@ function tlRelink(c) {
   if (same) { same.link = c.link; same.out = c.out; if (c.speed) same.speed = c.speed; else delete same.speed; }
   else TL.clips.push({ id: uid(), track: freeTrack("audio", c.start, clipEnd(c)).id, media: c.media, start: c.start, in: c.in, out: c.out, volume: 1, link: c.link, ...(c.speed ? { speed: c.speed } : {}) });
   edChanged();
-}
-
-/** A right-click menu at a screen point; items: {icon, label, fn} | {row: element} | "-". */
-function contextMenu(x, y, items) {
-  closeMenu();
-  const menu = el("div", { class: "menu floating ctx" });
-  for (const it of items) {
-    if (!it) continue;
-    if (it === "-") { menu.append(el("hr")); continue; }
-    if (it.row) { menu.append(it.row); continue; }
-    menu.append(el("button", { onclick: () => { closeMenu(); it.fn(); } }, icon(it.icon, 16), el("span", {}, it.label), it.key ? el("kbd", {}, it.key) : null));
-  }
-  document.body.append(menu);
-  const w = menu.offsetWidth, h = menu.offsetHeight;
-  menu.style.left = Math.min(x, innerWidth - w - 8) + "px";
-  menu.style.top = Math.min(y, innerHeight - h - 8) + "px";
-  MENU.el = menu; MENU.owner = null;
-  requestAnimationFrame(() => menu.classList.add("open"));
 }
 
 function clipMenu(e, c) {

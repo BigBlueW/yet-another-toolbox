@@ -672,10 +672,48 @@ window.addEventListener("resize", closeMenu);
 document.addEventListener("scroll", closeMenu, true);
 window.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
 
+/** A right-click menu at a screen point; items: {icon, label, fn, key} | {row: element} | "-" (falsy items are skipped). */
+function contextMenu(x, y, items) {
+  closeMenu();
+  const menu = el("div", { class: "menu floating ctx" });
+  for (const it of items) {
+    if (!it) continue;
+    if (it === "-") { if (menu.lastChild && menu.lastChild.tagName !== "HR") menu.append(el("hr")); continue; }
+    if (it.row) { menu.append(it.row); continue; }
+    menu.append(el("button", { onclick: () => { closeMenu(); it.fn(); } }, icon(it.icon, 16), el("span", {}, it.label), it.key ? el("kbd", {}, it.key) : null));
+  }
+  if (menu.lastChild && menu.lastChild.tagName === "HR") menu.lastChild.remove();
+  document.body.append(menu);
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + "px";
+  menu.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + "px";
+  MENU.el = menu; MENU.owner = null;
+  requestAnimationFrame(() => menu.classList.add("open"));
+}
+
+/** Calls fn(event, key) when a card of a SortList is right-clicked; the card gets selected first if it was not. */
+function onCardMenu(list, fn) {
+  list.el.addEventListener("contextmenu", e => {
+    const card = e.target.closest("[data-key]");
+    if (!card || card.parentElement !== list.el) return;
+    e.preventDefault();
+    const key = card.dataset.key;
+    if (!list.sel.has(key)) list.select([key], key);
+    fn(e, key);
+  });
+}
+
+/** Whether a tool cannot run here: it needs a program and there is no local server, or the program is missing. */
+function isLocked(tool) {
+  const needs = tool.needs || [];
+  return needs.length > 0 && (!LOCAL || needs.some(n => !CAPS[n]));
+}
+
 /** Notice for tools that need the local server or a missing program; returns null when the tool can run. */
 function needsNotice(needs) {
   if (!needs || !needs.length) return null;
-  if (!LOCAL) return el("div", { class: "notice" }, icon("terminal", 22), el("div", {}, el("b", {}, t("local.only")), el("div", {}, t("local.how"))));
+  if (!LOCAL) return el("div", { class: "notice locked-note" }, icon("lock", 22), el("div", {}, el("b", {}, t("local.only")), el("div", {}, t("local.how")),
+    el("a", { href: "https://github.com/BigBlueW/yet-another-toolbox", target: "_blank", rel: "noopener" }, t("local.get"))));
   const missing = needs.filter(n => !CAPS[n]);
   if (!missing.length) return null;
   return el("div", { class: "notice" }, icon("x", 22), el("div", {}, t("missing", { x: missing.map(n => ({ gs: "Ghostscript", ffmpeg: "ffmpeg" })[n] || n).join(", ") })));

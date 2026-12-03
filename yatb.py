@@ -33,6 +33,7 @@ FILES = {}  # id -> {"path", "name"}
 JOBS = {}  # id -> {"state", "progress", "outputs", "error"}
 LOCK = threading.Lock()
 LAST_PING = [0.0]  # when a page last said it is open (0 = no page yet)
+STATIC = [False]  # --static: serve the page like a static site
 IDLE_STOP = 180  # seconds without any open page before the server stops by itself
 mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("image/svg+xml", ".svg")
@@ -662,7 +663,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send_error(404)
         with open(full, "rb") as f:
             body = f.read()
-        if path == "index.html":
+        if path == "index.html" and not STATIC[0]:  # without the key the page behaves like the web version
             body = body.replace(b"__TOKEN__", TOKEN.encode())
         ctype = mimetypes.guess_type(full)[0] or "application/octet-stream"
         if ctype.startswith("text/") or ctype.endswith("javascript"):
@@ -772,7 +773,10 @@ def main():
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true", help="do not open the browser")
     ap.add_argument("--keep", action="store_true", help="keep running after the last page is closed")
+    ap.add_argument("--static", action="store_true",
+                    help="show the page as the web version (GitHub Pages) would: tools that need this server are locked")
     args = ap.parse_args()
+    STATIC[0] = args.static
     port = free_port(args.port)
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
     srv.daemon_threads = True

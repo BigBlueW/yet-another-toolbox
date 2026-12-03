@@ -3,14 +3,14 @@
 const VIDEO = "video/*,.mkv,.mov,.avi,.webm,.flv,.m4v,.ts";
 
 const MEDIA_TOOLS = [
-  { id: "imgconvert", icon: "image", group: { zh: "圖片", en: "Images" }, title: { zh: "圖片轉檔・縮小", en: "Convert & resize" },
+  { id: "imgconvert", needs: ["ffmpeg"], icon: "image", group: { zh: "圖片", en: "Images" }, title: { zh: "圖片轉檔・縮小", en: "Convert & resize" },
     desc: { zh: "一次處理很多張：轉成 JPG、PNG 或 WebP，縮小、壓縮。iPhone 的 HEIC 也可以。", en: "Many at once: convert to JPG, PNG or WebP, shrink and compress. iPhone HEIC works too." } },
-  { id: "gifimages", icon: "gif", title: { zh: "多張圖片轉 GIF", en: "Images to GIF" },
+  { id: "gifimages", needs: ["ffmpeg"], icon: "gif", title: { zh: "多張圖片轉 GIF", en: "Images to GIF" },
     desc: { zh: "拖拉決定順序，做成動畫。尺寸不同的圖片會置中補白。", en: "Drag to set the order and make an animation. Images of other sizes are centred on white." } },
-  { id: "gifvideo", icon: "film", group: { zh: "影片", en: "Video" }, title: { zh: "影片轉 GIF", en: "Video to GIF" }, desc: { zh: "把影片的一段做成 GIF。", en: "Turn part of a video into a GIF." } },
-  { id: "vcompress", icon: "compress", title: { zh: "影片壓縮", en: "Compress video" }, desc: { zh: "把影片變小，例如上傳有大小限制的時候。", en: "Make a video smaller, e.g. for an upload limit." } },
-  { id: "vaudio", icon: "music", title: { zh: "影片轉音訊", en: "Video to audio" }, desc: { zh: "只留下聲音。", en: "Keep only the sound." } },
-  { id: "vspeed", icon: "gauge", title: { zh: "加速・慢動作", en: "Speed" }, desc: { zh: "改變播放速度，聲音的音高不變。", en: "Change the speed; the pitch of the sound stays the same." } },
+  { id: "gifvideo", needs: ["ffmpeg"], icon: "film", group: { zh: "影片", en: "Video" }, title: { zh: "影片轉 GIF", en: "Video to GIF" }, desc: { zh: "把影片的一段做成 GIF。", en: "Turn part of a video into a GIF." } },
+  { id: "vcompress", needs: ["ffmpeg"], icon: "compress", title: { zh: "影片壓縮", en: "Compress video" }, desc: { zh: "把影片變小，例如上傳有大小限制的時候。", en: "Make a video smaller, e.g. for an upload limit." } },
+  { id: "vaudio", needs: ["ffmpeg"], icon: "music", title: { zh: "影片轉音訊", en: "Video to audio" }, desc: { zh: "只留下聲音。", en: "Keep only the sound." } },
+  { id: "vspeed", needs: ["ffmpeg"], icon: "gauge", title: { zh: "加速・慢動作", en: "Speed" }, desc: { zh: "改變播放速度，聲音的音高不變。", en: "Change the speed; the pitch of the sound stays the same." } },
 ];
 
 const M = id => MEDIA_TOOLS.find(x => x.id === id);

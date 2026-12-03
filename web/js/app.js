@@ -51,7 +51,9 @@ const App = {
     let g = 0;
     for (const tool of SECTIONS[this.tab]) {
       if (tool.group) toc.append(el("h4", {}, el("i", {}, String(++g).padStart(2, "0")), L(tool.group)));
-      toc.append(el("button", { class: tool.id === this.tool[this.tab] ? "active" : "", onclick: () => this.open(this.tab, tool.id) }, icon(tool.icon, 18), el("span", {}, L(tool.title))));
+      const locked = isLocked(tool);
+      toc.append(el("button", { class: (tool.id === this.tool[this.tab] ? "active " : "") + (locked ? "locked" : ""), title: locked ? t("locked") : null, onclick: () => this.open(this.tab, tool.id) },
+        icon(tool.icon, 18), el("span", {}, L(tool.title)), locked ? icon("lock", 13) : null));
     }
   },
 };
@@ -68,10 +70,12 @@ function home() {
   const empty = el("p", { class: "home-empty" }, t("home.nomatch"));
 
   const card = (tab, tool, n) => {
-    const c = el("button", { class: "hcard", style: { animationDelay: Math.min(n * 30, 500) + "ms" }, onclick: () => {
+    const locked = isLocked(tool);
+    const c = el("button", { class: "hcard" + (locked ? " locked" : ""), title: locked ? t("locked") : null, style: { animationDelay: Math.min(n * 30, 500) + "ms" }, onclick: () => {
       const files = pending && pending.filter(f => accepts(acceptOf(tool.id), f));
       App.open(tab, tool.id, files && files.length ? files : null);
-    } }, el("span", { class: "hicon" }, icon(tool.icon, 24)), el("span", { class: "htitle" }, L(tool.title)), el("span", { class: "hdesc" }, L(tool.desc)));
+    } }, el("span", { class: "hicon" }, icon(tool.icon, 24)), el("span", { class: "htitle" }, L(tool.title), locked ? icon("lock", 14) : null), el("span", { class: "hdesc" }, L(tool.desc)));
+    c._locked = locked;
     c._text = [L(tool.title), L(tool.desc), tool.title.zh, tool.title.en, tool.desc.zh, tool.desc.en, tool.id].join(" ").toLowerCase();
     c._id = tool.id;
     cards.push(c);
@@ -86,7 +90,7 @@ function home() {
     let shown = 0;
     for (const c of cards) {
       const okText = !q || q.split(/\s+/).every(w => c._text.includes(w));
-      const okFile = !pending || pending.some(f => accepts(acceptOf(c._id), f));
+      const okFile = !pending || (!c._locked && pending.some(f => accepts(acceptOf(c._id), f)));
       c.classList.toggle("hide", !okText);
       c.classList.toggle("dim", !okFile);
       c.classList.toggle("match", !!pending && okFile);
@@ -108,6 +112,8 @@ function home() {
   root.append(el("div", { class: "home" },
     el("div", { class: "home-hero" },
       el("h1", {}, t("home.title")),
+      LOCAL ? null : el("p", { class: "home-banner" }, icon("lock", 15), el("span", {}, t("local.banner") + " "),
+        el("a", { href: "https://github.com/BigBlueW/yet-another-toolbox", target: "_blank", rel: "noopener" }, "GitHub ↗")),
       el("div", { class: "home-searchwrap" }, icon("zoomIn", 20), search),
       dropped),
     section(L({ zh: "PDF", en: "PDF" }), "pdf", PDF_TOOLS, 1),

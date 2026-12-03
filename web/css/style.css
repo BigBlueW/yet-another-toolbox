@@ -277,6 +277,22 @@ body.dragging .phover { display: none; }
 .error { font-family: var(--kai); color: var(--red); font-size: 16px; white-space: pre-wrap; padding: 8px 2px; }
 .notice { display: flex; align-items: flex-start; gap: 12px; padding: 14px 18px; margin-bottom: 18px; max-width: 900px; background: rgba(36, 80, 140, .07); border-left: 3px solid var(--blue); border-radius: 4px; color: var(--blue); }
 .notice b { font-weight: 600; }
+.notice a { display: inline-block; margin-top: 6px; text-decoration: none; padding-bottom: 3px; background: var(--wave-red) repeat-x 0 100%; color: var(--ink); }
+.notice.locked-note { background: rgba(139, 130, 114, .1); border-left-color: var(--ink-3); color: var(--ink-2); }
+/* tools that cannot run here: crossed out in grey */
+.toc button.locked span { color: var(--ink-3); text-decoration: line-through; text-decoration-color: rgba(139, 130, 114, .7); }
+.toc button.locked .ic { color: var(--ink-3); opacity: .8; }
+.toc button.locked .ic:last-child { margin-left: auto; }
+.hcard.locked { background: rgba(255, 253, 247, .5); box-shadow: 2px 3px 0 rgba(37, 34, 29, .05); }
+.hcard.locked .htitle { color: var(--ink-3); text-decoration: line-through; text-decoration-color: rgba(139, 130, 114, .7); display: flex; align-items: center; gap: 6px; }
+.hcard.locked .htitle .ic { text-decoration: none; }
+.hcard.locked .hdesc { color: var(--ink-3); }
+.hcard.locked .hicon { color: var(--ink-3); background: rgba(214, 202, 179, .35); }
+.hcard.locked:hover .hicon { background: rgba(214, 202, 179, .6); }
+.btn.locked-btn { color: var(--ink-3); background-image: none; }
+.btn.locked-btn span { text-decoration: line-through; }
+.home-banner { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-family: var(--kai); font-size: 17px; color: var(--ink-2); flex-wrap: wrap; }
+.home-banner a { text-decoration: none; padding-bottom: 3px; background: var(--wave-red) repeat-x 0 100%; }
 
 #toast { position: fixed; bottom: 26px; left: 50%; z-index: 60; transform: translate(-50%, 20px) rotate(-1deg); background: #fdf6dc; color: var(--ink); font-family: var(--kai); font-size: 17px;
   padding: 10px 22px; box-shadow: 3px 5px 0 var(--shade); opacity: 0; pointer-events: none; transition: opacity .25s, transform .3s var(--ease); }
