@@ -32,6 +32,10 @@ WORK = tempfile.mkdtemp(prefix="yatb-")
 FILES = {}  # id -> {"path", "name"}
 JOBS = {}  # id -> {"state", "progress", "outputs", "error"}
 LOCK = threading.Lock()
+LAST_PING = [0.0]  # when a page last said it is open (0 = no page yet)
+IDLE_STOP = 180  # seconds without any open page before the server stops by itself
+mimetypes.add_type("text/javascript", ".mjs")
+mimetypes.add_type("image/svg+xml", ".svg")
 
 
 def which(*names):
@@ -636,6 +640,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send_json(peaks(body["id"]))
             if url.path == "/api/thumbs":
                 return self.send_json({"pages": thumbs(body["id"], int(num(body.get("dpi"), 10, 150, 40)))})
+            if url.path == "/api/ping":
+                LAST_PING[0] = time.time()
+                return self.send_json({"ok": True})
             if url.path == "/api/quit":
                 self.send_json({"ok": True})
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
@@ -660,6 +667,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    ap.add_argument("--keep", action="store_true", help="keep running after the last page is closed")
     args = ap.parse_args()
     port = free_port(args.port)
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
@@ -669,7 +677,17 @@ def main():
     print(f"Yet Another Toolbox: {url}", flush=True)
     if missing:
         print("Not found (some tools will not work): " + ", ".join(missing))
-    print("Press Ctrl+C to quit.")
+    print("Press Ctrl+C to quit." + ("" if args.keep else " It also stops a few minutes after the page is closed."))
+    if not args.keep:
+        def watch():
+            while True:
+                time.sleep(15)
+                busy = any(j["state"] == "running" for j in JOBS.values())
+                if LAST_PING[0] and not busy and time.time() - LAST_PING[0] > IDLE_STOP:
+                    print("The page was closed; stopping.")
+                    srv.shutdown()
+                    return
+        threading.Thread(target=watch, daemon=True).start()
     if not args.no_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:

@@ -1,0 +1,714 @@
+// Shared pieces: DOM helpers, the local server, PDF thumbnails, drag-and-drop sorting, drop areas, options, results.
+
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => [...(root || document).querySelectorAll(sel)];
+
+/** el("div", {class, onclick, ...}, children...) */
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in attrs || {}) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k === "style" && typeof v === "object") Object.assign(e.style, v);
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "html") e.innerHTML = v;
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+
+/** A button with an icon and (optionally) a label. */
+function btn(iconName, label, onclick, cls) {
+  const b = el("button", { class: "btn " + (cls || ""), onclick, title: typeof label === "string" ? label : null }, iconName ? icon(iconName) : null);
+  if (label) b.append(el("span", {}, label));
+  return b;
+}
+
+function toast(msg, ms) {
+  const b = $("#toast");
+  b.textContent = msg;
+  b.classList.add("show");
+  clearTimeout(b._t);
+  b._t = setTimeout(() => b.classList.remove("show"), ms || 2400);
+}
+
+function fmtSize(n) {
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
+  if (n < 1073741824) return (n / 1048576).toFixed(1) + " MB";
+  return (n / 1073741824).toFixed(2) + " GB";
+}
+
+/** Seconds -> "m:ss.d" / "h:mm:ss.d". */
+function fmtTime(s, digits = 1) {
+  if (!isFinite(s)) s = 0;
+  const neg = s < 0;
+  s = Math.abs(s);
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  let sec = (s % 60).toFixed(digits);
+  if (parseFloat(sec) >= 60) sec = (0).toFixed(digits);
+  sec = sec.padStart(digits ? 3 + digits : 2, "0");
+  return (neg ? "-" : "") + (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + sec;
+}
+
+/** "75", "1:15", "0:01:15.5" -> seconds (NaN if not a time). */
+function parseTime(str) {
+  str = String(str).trim().replace(",", ".");
+  if (!/^[\d:.]+$/.test(str)) return NaN;
+  return str.split(":").reduce((acc, p) => acc * 60 + parseFloat(p || 0), 0);
+}
+
+/** "1-3, 5, 8-" (1-based, n pages) -> groups of 0-based indices; throws on bad input. */
+function parseRanges(str, n) {
+  const groups = [];
+  for (let part of String(str).split(/[,，;]/)) {
+    part = part.trim();
+    if (!part) continue;
+    const m = part.match(/^(\d*)\s*[-~–]\s*(\d*)$/);
+    let a, b;
+    if (m) { a = m[1] ? +m[1] : 1; b = m[2] ? +m[2] : n; }
+    else if (/^\d+$/.test(part)) a = b = +part;
+    else throw new Error(L({ zh: "看不懂的頁碼：", en: "Cannot read: " }) + part);
+    if (a < 1 || b > n || a > b) throw new Error(L({ zh: "頁碼超出範圍（共 " + n + " 頁）：", en: "Out of range (" + n + " pages): " }) + part);
+    groups.push(Array.from({ length: b - a + 1 }, (_, i) => a - 1 + i));
+  }
+  return groups;
+}
+
+const baseName = name => name.replace(/\.[^.]+$/, "");
+const readBytes = async file => new Uint8Array(await file.arrayBuffer());
+let UID = 0;
+const uid = () => "k" + (++UID);
+
+function saveBlob(blob, name) {
+  const a = el("a", { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 20000);
+}
+
+function pickFiles(accept, multiple) {
+  return new Promise(resolve => {
+    const inp = el("input", { type: "file", accept, multiple });
+    inp.onchange = () => resolve([...inp.files]);
+    inp.click();
+  });
+}
+
+function accepts(accept, f) {
+  if (!accept) return true;
+  const name = f.name.toLowerCase();
+  return accept.split(",").some(a => {
+    a = a.trim().toLowerCase();
+    if (a.startsWith(".")) return name.endsWith(a);
+    if (a.endsWith("/*")) return f.type.startsWith(a.slice(0, -1));
+    return f.type === a;
+  });
+}
+
+/** Options remembered between visits, per tool. */
+const Prefs = {
+  get(id, defs) { try { return { ...defs, ...JSON.parse(localStorage.getItem("yatb.opt." + id) || "{}") }; } catch (e) { return { ...defs }; } },
+  set(id, v) { localStorage.setItem("yatb.opt." + id, JSON.stringify(v)); },
+};
+
+// ---------------------------------------------------------------- local server
+
+/** True when the page is served by yatb.py (not a static copy such as GitHub Pages). */
+const LOCAL = typeof YATB_TOKEN === "string" && !YATB_TOKEN.startsWith("__");
+let CAPS = { gs: false, ffmpeg: false, qpdf: false, magick: false };
+
+const API = {
+  async post(path, body) {
+    const r = await fetch(path, { method: "POST", headers: { "X-Token": YATB_TOKEN, "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+    const j = await r.json().catch(() => ({ error: r.statusText }));
+    if (!r.ok || j.error) throw new Error(j.error || r.statusText);
+    return j;
+  },
+  async get(path) {
+    const r = await fetch(path + (path.includes("?") ? "&" : "?") + "t=" + YATB_TOKEN);
+    if (!r.ok) throw new Error(r.statusText);
+    return r.json();
+  },
+  fileUrl(id, download) { return "/api/file/" + id + "?t=" + YATB_TOKEN + (download ? "&dl=1" : ""); },
+  upload(file, onProgress) {
+    return new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open("POST", "/api/upload");
+      x.setRequestHeader("X-Token", YATB_TOKEN);
+      x.setRequestHeader("X-Filename", encodeURIComponent(file.name));
+      x.upload.onprogress = e => onProgress && e.lengthComputable && onProgress(e.loaded / e.total);
+      x.onload = () => {
+        try { const j = JSON.parse(x.responseText); j.error ? reject(new Error(j.error)) : resolve(j); }
+        catch (e) { reject(new Error(x.statusText || "upload failed")); }
+      };
+      x.onerror = () => reject(new Error("upload failed"));
+      x.send(file);
+    });
+  },
+  async job(tool, inputs, options, onProgress) {
+    const { job } = await API.post("/api/job", { tool, inputs, options });
+    for (;;) {
+      await new Promise(r => setTimeout(r, 300));
+      const s = await API.get("/api/job/" + job);
+      onProgress && onProgress(s.progress);
+      if (s.state === "done") return s.outputs;
+      if (s.state === "error") throw new Error(s.error);
+    }
+  },
+};
+
+/** Uploads the files (once) and runs a server tool; progress(p, label). Returns [{id, name, size}]. */
+async function serverTool(tool, files, opts, progress) {
+  const ids = [];
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    if (!f._srv) f._srv = await API.upload(f, p => progress((i + p) / files.length, t("uploading")));
+    ids.push(f._srv.id);
+  }
+  progress(0, t("running"));
+  return API.job(tool, ids, opts, p => progress(p, t("running")));
+}
+
+/** A server output -> a File in the browser (for previews and for passing on to another tool). */
+async function serverFile(o) {
+  const blob = await (await fetch(API.fileUrl(o.id))).blob();
+  const f = new File([blob], o.name, { type: blob.type });
+  f._srv = o;
+  return f;
+}
+
+// ---------------------------------------------------------------- PDF rendering (pdf.js)
+
+const PDFJS = {
+  lib: null, docs: new WeakMap(), cache: new Map(), queue: [], active: 0,
+  async load() {
+    if (!this.lib) {
+      this.lib = await import(new URL("vendor/pdfjs/pdf.min.mjs", document.baseURI).href);
+      this.lib.GlobalWorkerOptions.workerSrc = new URL("vendor/pdfjs/pdf.worker.min.mjs", document.baseURI).href;
+    }
+    return this.lib;
+  },
+  /** The pdf.js document of a File (cached). */
+  doc(file) {
+    if (!this.docs.has(file)) {
+      this.docs.set(file, (async () => {
+        const lib = await this.load();
+        return lib.getDocument({ data: await readBytes(file), isEvalSupported: false }).promise;
+      })());
+    }
+    return this.docs.get(file);
+  },
+  async pageCount(file) { return (await this.doc(file)).numPages; },
+  /** Renders page i (0-based) to a canvas `width` CSS pixels wide (extraRotation in degrees). */
+  async render(file, i, width, extraRotation) {
+    const doc = await this.doc(file);
+    const page = await doc.getPage(i + 1);
+    const base = page.getViewport({ scale: 1, rotation: (page.rotate + (extraRotation || 0)) % 360 });
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const vp = page.getViewport({ scale: width / base.width * dpr, rotation: (page.rotate + (extraRotation || 0)) % 360 });
+    const c = el("canvas");
+    c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: g, viewport: vp }).promise;
+    return c;
+  },
+  /** An object URL of a thumbnail (cached, at most 3 renders at once). */
+  thumb(file, i, width) {
+    file._fid = file._fid || uid();
+    const key = file._fid + ":" + i + ":" + width;
+    if (!this.cache.has(key)) {
+      this.cache.set(key, new Promise((resolve, reject) => {
+        this.queue.push(async () => {
+          try {
+            const c = await this.render(file, i, width);
+            const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+            resolve(URL.createObjectURL(blob));
+          } catch (e) { this.cache.delete(key); reject(e); }
+        });
+        this.pump();
+      }));
+    }
+    return this.cache.get(key);
+  },
+  pump() {
+    while (this.active < 3 && this.queue.length) {
+      const job = this.queue.shift();
+      this.active++;
+      job().finally(() => { this.active--; this.pump(); });
+    }
+  },
+};
+
+/** An <img> that fills in when the page thumbnail is ready. */
+function pageThumb(file, i, width, cls) {
+  const img = el("img", { class: "thumbimg loading " + (cls || ""), alt: "", draggable: "false" });
+  PDFJS.thumb(file, i, width).then(u => { img.src = u; img.onload = () => img.classList.remove("loading"); })
+    .catch(e => { img.classList.remove("loading"); img.classList.add("broken"); img.title = /password/i.test(e.name + e.message) ? t("err.locked") : t("err.pdf"); });
+  return img;
+}
+
+/** A thumbnail for any file: first PDF page, the image itself, or a video frame. */
+function fileThumb(file, width) {
+  if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)) return pageThumb(file, 0, width);
+  if (file.type.startsWith("image/") && !/hei[cf]/i.test(file.type + file.name)) {
+    file._url = file._url || URL.createObjectURL(file);
+    return el("img", { class: "thumbimg", src: file._url, alt: "", draggable: "false" });
+  }
+  if (file.type.startsWith("video/") || /\.(mkv|mov|avi|webm|m4v)$/i.test(file.name)) {
+    const img = el("img", { class: "thumbimg loading", alt: "", draggable: "false" });
+    videoFrame(file).then(u => { img.src = u; img.classList.remove("loading"); }).catch(() => { img.replaceWith(el("div", { class: "thumbicon" }, icon("film", 34))); });
+    return img;
+  }
+  if (file.type.startsWith("audio/")) return el("div", { class: "thumbicon" }, icon("music", 34));
+  return el("div", { class: "thumbicon" }, icon(file.type.startsWith("image/") ? "image" : "file", 34));
+}
+
+function videoFrame(file) {
+  if (file._frame) return file._frame;
+  return file._frame = new Promise((resolve, reject) => {
+    const v = el("video", { muted: true, preload: "auto", playsinline: true });
+    const url = URL.createObjectURL(file);
+    v.src = url;
+    v.onloadedmetadata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 3); };
+    v.onseeked = () => {
+      const c = el("canvas");
+      c.width = 320; c.height = Math.round(320 * v.videoHeight / v.videoWidth) || 180;
+      c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+      c.toBlob(b => { URL.revokeObjectURL(url); resolve(URL.createObjectURL(b)); }, "image/jpeg", 0.8);
+    };
+    v.onerror = () => { URL.revokeObjectURL(url); reject(new Error("no preview")); };
+  });
+}
+
+// ---------------------------------------------------------------- animation helpers
+
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Records element positions; call the returned function after the DOM changed to slide them to their new places. */
+function flip(nodes) {
+  const before = new Map();
+  for (const n of nodes) if (n.isConnected) before.set(n, n.getBoundingClientRect());
+  return () => {
+    if (REDUCED) return;
+    for (const [n, r] of before) {
+      if (!n.isConnected) continue;
+      const r2 = n.getBoundingClientRect();
+      const dx = r.left - r2.left, dy = r.top - r2.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      n.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+  };
+}
+
+// ---------------------------------------------------------------- sortable, selectable lists
+
+/**
+ * A list of cards that can be selected (click, Shift = range, Ctrl = toggle) and dragged to reorder, also between
+ * lists of the same group. Cards come from opts.node(key) and must be the same element for the same key.
+ *   new SortList(container, {keys, node(key), group, copyOut, cloneKey(key), onChange(list), tail})
+ * copyOut: dragging out of this list copies (its own order is fixed); dropping cards on it removes them from their list.
+ */
+class SortList {
+  constructor(container, opts) {
+    this.el = container;
+    this.opts = opts;
+    this.keys = opts.keys || [];
+    this.sel = new Set();
+    this.anchor = null;
+    container.classList.add("sortlist");
+    container._sortlist = this;
+    SortList.all.add(this);
+    container.addEventListener("pointerdown", e => this.down(e));
+    this.render();
+    this.ready = true; // callbacks only after construction (the caller may not have set up its functions yet)
+  }
+  set(keys) { this.keys = keys; this.sel = new Set([...this.sel].filter(k => keys.includes(k))); this.render(); }
+  nodes() { return this.keys.map(k => this.opts.node(k)); }
+  render(animate) {
+    const nodes = this.nodes();
+    const done = animate ? flip([...this.el.children]) : null;
+    const keep = new Set(nodes);
+    for (const c of [...this.el.children]) if (!keep.has(c) && c !== this.opts.tail && !c.classList.contains("static")) c.remove();
+    nodes.forEach((n, i) => {
+      n.dataset.key = this.keys[i];
+      n.classList.toggle("sel", this.sel.has(this.keys[i]));
+      if (this.el.children[i] !== n) this.el.insertBefore(n, this.el.children[i] || null);
+    });
+    if (this.opts.tail && this.el.lastElementChild !== this.opts.tail) this.el.append(this.opts.tail);
+    if (done) done();
+    if (this.ready && this.opts.onSelect) this.opts.onSelect(this);
+  }
+  select(keys, anchor) { this.sel = new Set(keys); if (anchor !== undefined) this.anchor = anchor; this.render(); }
+  selected() { return this.keys.filter(k => this.sel.has(k)); }
+
+  down(e) {
+    if (e.button !== 0) return;
+    const card = e.target.closest("[data-key]");
+    if (!card || card.parentElement !== this.el || e.target.closest("button, input, textarea, select, .nodrag")) {
+      if (!card && e.target === this.el && !e.shiftKey && !e.ctrlKey && !e.metaKey) this.select([]);
+      return;
+    }
+    const key = card.dataset.key;
+    let deferSelect = false;
+    if (e.ctrlKey || e.metaKey) { this.sel.has(key) ? this.sel.delete(key) : this.sel.add(key); this.anchor = key; this.render(); }
+    else if (e.shiftKey && this.anchor && this.keys.includes(this.anchor)) {
+      const a = this.keys.indexOf(this.anchor), b = this.keys.indexOf(key);
+      this.select(this.keys.slice(Math.min(a, b), Math.max(a, b) + 1));
+    } else if (!this.sel.has(key)) this.select([key], key);
+    else deferSelect = true;
+    const sx = e.clientX, sy = e.clientY;
+    const move = ev => {
+      if (!SortList.drag && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) this.startDrag(key, ev);
+      if (SortList.drag) SortList.dragMove(ev);
+    };
+    const up = ev => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      if (SortList.drag) SortList.dragEnd(ev);
+      else if (deferSelect) this.select([key], key);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  startDrag(key, e) {
+    if (this.opts.sortable === false && !this.opts.copyOut) return;
+    const keys = this.selected().length ? this.selected() : [key];
+    const lists = [...SortList.all].filter(l => l.opts.group === this.opts.group && l.el.isConnected);
+    const snapshot = new Map(lists.map(l => [l, l.keys.slice()]));
+    const first = this.opts.node(keys[0]);
+    const r = first.getBoundingClientRect();
+    const ghost = el("div", { class: "drag-ghost" }, first.cloneNode(true));
+    if (keys.length > 1) ghost.append(el("span", { class: "drag-count" }, String(keys.length)));
+    ghost.style.width = r.width + "px";
+    document.body.append(ghost);
+    document.body.classList.add("dragging");
+    SortList.drag = { src: this, keys, moving: this.opts.copyOut ? null : keys, placed: this.opts.copyOut ? null : this, lists, snapshot, ghost,
+      ox: e.clientX - r.left, oy: e.clientY - r.top, x: e.clientX, y: e.clientY };
+    if (!this.opts.copyOut) keys.forEach(k => this.opts.node(k).classList.add("lifted"));
+    SortList.autoScroll();
+    SortList.dragMove(e);
+  }
+
+  /** Index among the cards (ignoring the ones being dragged) where a card dropped at (x, y) should go. */
+  indexAt(x, y, skip) {
+    let i = 0;
+    for (const k of this.keys) {
+      if (skip.has(k)) continue;
+      const r = this.opts.node(k).getBoundingClientRect();
+      if (y < r.top || (y < r.bottom && x < r.left + r.width / 2)) return i;
+      i++;
+    }
+    return i;
+  }
+}
+SortList.all = new Set();
+SortList.drag = null;
+
+SortList.dragMove = function (e) {
+  const d = SortList.drag;
+  d.x = e.clientX; d.y = e.clientY;
+  d.ghost.style.transform = `translate(${e.clientX - d.ox}px, ${e.clientY - d.oy}px) rotate(-2deg)`;
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const target = d.lists.find(l => l.el.contains(under) || (l.opts.dropZone && l.opts.dropZone.contains(under)));
+  d.lists.forEach(l => l.el.classList.toggle("drop-target", l === target && l !== d.src));
+  if (!target) return;
+  if (target.opts.copyOut) { // over the fixed source list: cards dropped here are taken out of their list
+    if (d.placed && d.placed !== target) {
+      const done = flip([...d.placed.el.children]);
+      d.placed.keys = d.placed.keys.filter(k => !d.moving.includes(k));
+      d.placed.render();
+      done();
+      d.placed = null;
+    }
+    return;
+  }
+  if (!d.moving) d.moving = d.keys.map(k => d.src.opts.cloneKey(k));
+  const skip = new Set(d.moving);
+  const idx = target.indexAt(e.clientX, e.clientY, skip);
+  const rest = target.keys.filter(k => !skip.has(k));
+  const next = [...rest.slice(0, idx), ...d.moving, ...rest.slice(idx)];
+  if (d.placed === target && next.join() === target.keys.join()) return;
+  const changed = new Set([target]);
+  if (d.placed && d.placed !== target) { d.placed.keys = d.placed.keys.filter(k => !skip.has(k)); changed.add(d.placed); }
+  const nodes = [...changed].flatMap(l => [...l.el.children]);
+  const done = flip(nodes);
+  target.keys = next;
+  d.placed = target;
+  d.moving.forEach(k => target.opts.node(k).classList.add("lifted"));
+  changed.forEach(l => l.render());
+  done();
+};
+
+SortList.dragEnd = function () {
+  const d = SortList.drag;
+  SortList.drag = null;
+  document.body.classList.remove("dragging");
+  d.lists.forEach(l => l.el.classList.remove("drop-target"));
+  const target = d.placed;
+  if (target && !REDUCED) {
+    const n = target.opts.node(d.moving[0]), r = n.getBoundingClientRect(), g = d.ghost.getBoundingClientRect();
+    d.ghost.animate([{ transform: d.ghost.style.transform, opacity: 1 }, { transform: `translate(${r.left}px, ${r.top}px)`, opacity: 0.2 }], { duration: 160, easing: "ease-out" }).onfinish = () => d.ghost.remove();
+  } else d.ghost.remove();
+  (d.moving || []).forEach(k => { const n = (target || d.src).opts.node(k); n && n.classList.remove("lifted"); });
+  d.keys.forEach(k => d.src.opts.node(k) && d.src.opts.node(k).classList.remove("lifted"));
+  if (target) { target.sel = new Set(d.moving); target.render(); }
+  const changed = d.lists.filter(l => l.keys.join() !== d.snapshot.get(l).join());
+  changed.forEach(l => l.opts.onChange && l.opts.onChange(l));
+};
+
+SortList.cancel = function () {
+  const d = SortList.drag;
+  if (!d) return;
+  SortList.drag = null;
+  document.body.classList.remove("dragging");
+  d.ghost.remove();
+  for (const [l, keys] of d.snapshot) { l.keys = keys; l.el.querySelectorAll(".lifted").forEach(n => n.classList.remove("lifted")); l.render(true); }
+};
+
+/** While dragging, scrolls the page area (or a horizontal strip) when the pointer is near its edge. */
+SortList.autoScroll = function () {
+  const d = SortList.drag;
+  if (!d) return;
+  const under = document.elementFromPoint(d.x, d.y);
+  for (let n = under; n && n !== document.body; n = n.parentElement) {
+    const cs = getComputedStyle(n);
+    const r = n.getBoundingClientRect();
+    if (/(auto|scroll)/.test(cs.overflowX) && n.scrollWidth > n.clientWidth) {
+      if (d.x < r.left + 50) { n.scrollLeft -= 14; break; }
+      if (d.x > r.right - 50) { n.scrollLeft += 14; break; }
+    }
+    if (/(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight) {
+      if (d.y < r.top + 50) { n.scrollTop -= 14; break; }
+      if (d.y > r.bottom - 50) { n.scrollTop += 14; break; }
+    }
+  }
+  requestAnimationFrame(SortList.autoScroll);
+};
+
+window.addEventListener("keydown", e => { if (e.key === "Escape" && SortList.drag) SortList.cancel(); });
+
+// ---------------------------------------------------------------- drop areas
+
+/** The big empty-state drop area. */
+function dropStage({ accept, multiple, onFiles, title, hint, iconName }) {
+  const d = el("div", { class: "stage", tabindex: 0 },
+    el("div", { class: "stage-inner" },
+      el("div", { class: "stage-icon" }, icon(iconName || "upload", 54)),
+      el("div", { class: "stage-title" }, title || t("drop.title")),
+      el("div", { class: "stage-sub" }, hint || t("drop.sub"))));
+  const pick = async () => { const fs = await pickFiles(accept, multiple); if (fs.length) onFiles(fs); };
+  d.onclick = pick;
+  d.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
+  return d;
+}
+
+/** The current tool's drop handler (files dropped anywhere on the page go here). */
+let PAGE_DROP = null;
+function setPageDrop(accept, fn) { PAGE_DROP = fn ? { accept, fn } : null; }
+
+(function pageDrop() {
+  let depth = 0;
+  const over = () => $("#dropveil");
+  window.addEventListener("dragenter", e => {
+    if (!e.dataTransfer || ![...e.dataTransfer.types].includes("Files")) return;
+    e.preventDefault();
+    depth++;
+    if (PAGE_DROP) over().classList.add("show");
+  });
+  window.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; over().classList.remove("show"); } });
+  window.addEventListener("dragover", e => e.preventDefault());
+  window.addEventListener("drop", e => {
+    e.preventDefault();
+    depth = 0;
+    over().classList.remove("show");
+    if (!PAGE_DROP || !e.dataTransfer) return;
+    const fs = [...e.dataTransfer.files].filter(f => accepts(PAGE_DROP.accept, f));
+    if (fs.length) PAGE_DROP.fn(fs);
+    else if (e.dataTransfer.files.length) toast(L({ zh: "這個工具不收這種檔案", en: "This tool does not take that kind of file" }));
+  });
+})();
+
+// ---------------------------------------------------------------- option panels
+
+/**
+ * Option controls from a list of descriptions:
+ * {key, type: number|text|password|color|select|check, label, choices: [[value, label]], min, max, step, unit, hint, show(opts)}
+ * Selects with up to four short choices become segmented buttons.
+ */
+function optionsPanel(schema, opts, onChange) {
+  const box = el("div", { class: "optgrid" });
+  const draw = () => {
+    box.innerHTML = "";
+    for (const o of schema) {
+      if (o.show && !o.show(opts)) continue;
+      const row = el("div", { class: "opt" }, el("label", {}, L(o.label)));
+      row.append(control(o));
+      if (o.hint) row.append(el("div", { class: "hint" }, L(o.hint)));
+      box.append(row);
+    }
+  };
+  const set = (o, v) => { opts[o.key] = v; onChange && onChange(o.key); if (schema.some(s => s.show)) draw(); };
+  const control = o => {
+    if (o.type === "select" && o.choices.length <= 4 && !o.dropdown) {
+      return el("div", { class: "seg" }, o.choices.map(([v, lab]) => el("button", {
+        class: String(opts[o.key]) === String(v) ? "on" : "", onclick: e => { e.currentTarget.parentElement.querySelectorAll("button").forEach(b => b.classList.remove("on")); e.currentTarget.classList.add("on"); set(o, v); },
+      }, L(lab))));
+    }
+    if (o.type === "select") {
+      const s = el("select", { onchange: () => set(o, s.value) }, o.choices.map(([v, lab]) => el("option", { value: v, selected: String(opts[o.key]) === String(v) }, L(lab))));
+      return s;
+    }
+    if (o.type === "check") {
+      const c = el("input", { type: "checkbox", checked: !!opts[o.key], onchange: () => set(o, c.checked) });
+      return el("label", { class: "switch" }, c, el("span"));
+    }
+    const i = el("input", {
+      type: o.type === "number" ? "number" : o.type === "password" ? "password" : o.type === "color" ? "color" : "text",
+      value: opts[o.key] ?? "", min: o.min, max: o.max, step: o.step, placeholder: L(o.placeholder),
+      oninput: () => {
+        if (o.type !== "number") return set(o, i.value);
+        const v = parseFloat(i.value);
+        if (isFinite(v)) set(o, v); // an empty or half-typed number keeps the last value
+      },
+    });
+    return el("div", { class: "inp" }, i, o.unit ? el("span", { class: "unit" }, L(o.unit)) : null);
+  };
+  draw();
+  return box;
+}
+
+/** A progress bar with a label; .set(p, label), .hide(). */
+function progressBar() {
+  const bar = el("div", { class: "prog" }, el("div", { class: "prog-fill" }), el("span", { class: "prog-label" }));
+  bar.set = (p, label) => { bar.classList.add("show"); bar.firstChild.style.width = Math.round(p * 100) + "%"; if (label) bar.lastChild.textContent = label; };
+  bar.hide = () => bar.classList.remove("show");
+  return bar;
+}
+
+// ---------------------------------------------------------------- results
+
+/**
+ * Result cards for outputs [{name, blob}] or server outputs [{id, name, size}]; PDFs get a "continue with" menu.
+ * inputSize: shown as "before -> after" when there is one output.
+ */
+function showResults(box, outs, inputSize) {
+  box.innerHTML = "";
+  outs.forEach((o, i) => {
+    const size = o.blob ? o.blob.size : o.size;
+    const href = o.blob ? URL.createObjectURL(o.blob) : API.fileUrl(o.id);
+    const dl = o.blob ? href : API.fileUrl(o.id, true);
+    const isPdf = /\.pdf$/i.test(o.name), isImg = /\.(png|jpe?g|gif|webp)$/i.test(o.name), isVid = /\.(mp4|webm)$/i.test(o.name);
+    const prev = el("div", { class: "res-thumb" });
+    if (isPdf) (o.blob ? Promise.resolve(new File([o.blob], o.name, { type: "application/pdf" })) : serverFile(o)).then(f => { o._file = f; prev.append(pageThumb(f, 0, 90)); });
+    else if (isImg) prev.append(el("img", { class: "thumbimg", src: href }));
+    else if (isVid) prev.append(el("video", { src: href, muted: true, preload: "metadata", class: "thumbimg" }));
+    else prev.append(icon(/\.zip$/i.test(o.name) ? "layers" : /\.(mp3|wav|m4a)$/i.test(o.name) ? "music" : "file", 30));
+    let sizeText = fmtSize(size);
+    if (inputSize && outs.length === 1) {
+      const pct = Math.round((1 - size / inputSize) * 100);
+      sizeText = fmtSize(inputSize) + " → " + fmtSize(size) + (pct > 0 ? `（−${pct}%）` : "");
+    }
+    const card = el("div", { class: "res", style: { animationDelay: i * 60 + "ms" } },
+      prev,
+      el("div", { class: "res-info" }, el("div", { class: "res-name" }, o.name), el("div", { class: "res-size" }, sizeText)),
+      el("div", { class: "res-actions" },
+        isPdf && thenMenu(o),
+        el("a", { href, target: "_blank", class: "btn ghost", title: t("open") }, icon("external")),
+        el("a", { href: dl, download: o.name, class: "btn primary" }, icon("download"), el("span", {}, t("download")))));
+    box.append(card);
+  });
+}
+
+/** "Continue with" menu: open this output in another PDF tool. */
+// The menu lives on <body> with a fixed position, so nothing on the page can cover or clip it.
+const MENU = { el: null, owner: null };
+function closeMenu() {
+  if (!MENU.el) return;
+  const m = MENU.el;
+  MENU.el = MENU.owner = null;
+  m.classList.remove("open");
+  setTimeout(() => m.remove(), 200);
+}
+function thenMenu(o) {
+  const b = btn("arrowRight", t("then"), e => {
+    e.stopPropagation();
+    if (MENU.owner === b) return closeMenu();
+    closeMenu();
+    const menu = el("div", { class: "menu floating" });
+    for (const tool of PDF_TOOLS.filter(x => x.chain !== false)) {
+      menu.append(el("button", {
+        onclick: async () => {
+          closeMenu();
+          const f = o._file || (o.blob ? new File([o.blob], o.name, { type: "application/pdf" }) : await serverFile(o));
+          App.open("pdf", tool.id, [f]);
+        },
+      }, icon(tool.icon, 16), el("span", {}, L(tool.title))));
+    }
+    document.body.append(menu);
+    const r = b.getBoundingClientRect(), h = menu.offsetHeight, w = menu.offsetWidth;
+    const below = innerHeight - r.bottom;
+    const top = below >= h + 12 || r.top < below ? r.bottom + 6 : r.top - h - 6; // open upwards near the bottom
+    menu.style.top = Math.max(8, Math.min(innerHeight - h - 8, top)) + "px";
+    menu.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + "px";
+    MENU.el = menu; MENU.owner = b;
+    requestAnimationFrame(() => menu.classList.add("open"));
+  }, "ghost");
+  return b;
+}
+document.addEventListener("click", e => { if (MENU.el && !MENU.el.contains(e.target)) closeMenu(); });
+window.addEventListener("resize", closeMenu);
+document.addEventListener("scroll", closeMenu, true);
+window.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
+
+/** Notice for tools that need the local server or a missing program; returns null when the tool can run. */
+function needsNotice(needs) {
+  if (!needs || !needs.length) return null;
+  if (!LOCAL) return el("div", { class: "notice" }, icon("terminal", 22), el("div", {}, el("b", {}, t("local.only")), el("div", {}, t("local.how"))));
+  const missing = needs.filter(n => !CAPS[n]);
+  if (!missing.length) return null;
+  return el("div", { class: "notice" }, icon("x", 22), el("div", {}, t("missing", { x: missing.map(n => ({ gs: "Ghostscript", ffmpeg: "ffmpeg" })[n] || n).join(", ") })));
+}
+
+// ---------------------------------------------------------------- zip (stored; PDFs and images are compressed already)
+
+const CRC_TABLE = (() => {
+  const tb = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; tb[n] = c >>> 0; }
+  return tb;
+})();
+function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC_TABLE[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+
+/** [{name, bytes}] -> zip Blob. */
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  let off = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = crc32(f.bytes), n = f.bytes.length;
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
+    h.setUint32(14, crc, true); h.setUint32(18, n, true); h.setUint32(22, n, true); h.setUint16(26, name.length, true);
+    parts.push(h.buffer, name, f.bytes);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint32(16, crc, true); c.setUint32(20, n, true); c.setUint32(24, n, true); c.setUint16(28, name.length, true);
+    c.setUint32(42, off, true);
+    central.push(c.buffer, name);
+    off += 30 + name.length + n;
+  }
+  const size = central.reduce((s, b) => s + b.byteLength, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, size, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...central, e.buffer], { type: "application/zip" });
+}
+
+/** [{name, bytes}] -> [{name, blob}]: one file as it is, several in a zip. */
+function bundle(outs, zipName, mime) {
+  if (outs.length === 1) return [{ name: outs[0].name, blob: new Blob([outs[0].bytes], { type: mime }) }];
+  return [{ name: zipName, blob: makeZip(outs) }];
+}

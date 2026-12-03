@@ -42,40 +42,46 @@ const ED = {
 const ROW = { ruler: [0, 18], media: [22, 64], subs: [92, 40] };
 const SNAP_PX = 6, EDGE_PX = 6, MIN_SUB = 0.2;
 
+function edToolbar() {
+  const lab = k => t(k);
+  return el("div", { class: "ed-toolbar" },
+    btn("folder", lab("ed.open"), () => pickFiles("video/*,audio/*,.mkv,.mov", false).then(f => f[0] && edLoad(f[0])), "ghost"),
+    el("span", { class: "tsep" }),
+    el("button", { class: "btn icon", id: "ed-playbtn", title: lab("ed.play") + " (Space)", onclick: edToggle }, icon("play")),
+    el("span", { class: "time", id: "ed-time" }, "0:00.0 / 0:00.0"),
+    btn("scissors", lab("ed.split"), edSplit, "ghost"), btn("trash", lab("ed.delete"), edDelete, "ghost"),
+    btn("undo", null, () => edHistory(-1), "icon"), btn("redo", null, () => edHistory(1), "icon"),
+    el("span", { class: "tsep" }),
+    btn("subtitle", lab("ed.addsub"), () => edAddSub(edVideo().currentTime), "ghost"),
+    btn("filePlus", lab("ed.importsrt"), () => edImportSubs(), "ghost"), btn("download", lab("ed.exportsrt"), edExportSrt, "ghost"),
+    el("span", { class: "tsep" }),
+    btn("save", lab("ed.saveproj"), edSaveProject, "ghost"), btn("folder", lab("ed.openproj"), () => edOpenProject(), "ghost"),
+    el("span", { class: "grow" }),
+    btn("sparkle", lab("ed.export"), edExportDialog, "primary"));
+}
+
 function editorInit(root) {
   root.append(
-    el("div", { class: "ed-toolbar" },
-      tb("ed.open", () => pickFiles("video/*,audio/*,.mkv,.mov", false).then(f => f[0] && edLoad(f[0]))),
-      el("span", { class: "sep" }),
-      tb("ed.play", edToggle), el("span", { class: "time", id: "ed-time" }, "0:00.0 / 0:00.0"),
-      tb("ed.split", edSplit), tb("ed.delete", edDelete), tb("ed.undo", () => edHistory(-1)), tb("ed.redo", () => edHistory(1)),
-      el("span", { class: "sep" }),
-      tb("ed.addsub", () => edAddSub(edVideo().currentTime)), tb("ed.importsrt", edImportSubs), tb("ed.exportsrt", edExportSrt),
-      el("span", { class: "sep" }),
-      tb("ed.saveproj", edSaveProject), tb("ed.openproj", edOpenProject),
-      el("span", { class: "spacer" }),
-      el("button", { onclick: edExportDialog, "data-i18n": "ed.export" })),
+    edToolbar(),
     el("div", { class: "ed-main" },
       el("div", { class: "ed-view", id: "ed-view" },
         el("video", { id: "ed-video", preload: "auto", style: "display:none" }),
         el("div", { class: "subline", id: "ed-subline" }),
-        el("div", { class: "empty", id: "ed-empty" }, el("div", { "data-i18n": "ed.empty" }), el("div", { id: "ed-msg", class: "note" }))),
+        el("div", { class: "empty", id: "ed-empty", onclick: () => { if (!ED.src) pickFiles("video/*,audio/*,.mkv,.mov", false).then(f => f[0] && edLoad(f[0])); } },
+          icon("film", 54), el("div", { "data-i18n": "ed.empty" }), el("div", { id: "ed-msg", class: "note" }))),
       el("div", { class: "ed-side" },
-        el("div", { class: "tabs2" }, ["seg", "sub", "keys"].map(k => el("button", { "data-side": k, "data-i18n": "ed.tab." + k, onclick: () => edSide(k) }))),
-        el("div", { class: "pane", id: "ed-pane-seg" }), el("div", { class: "pane sublist", id: "ed-pane-sub" }), el("div", { class: "pane kbd", id: "ed-pane-keys" }))),
+        el("div", { class: "seg" }, ["seg", "sub", "keys"].map(k => el("button", { "data-side": k, "data-i18n": "ed.tab." + k, onclick: () => edSide(k) }))),
+        el("div", { class: "pane ed-info", id: "ed-pane-seg" }), el("div", { class: "pane sublist", id: "ed-pane-sub" }), el("div", { class: "pane kbd", id: "ed-pane-keys" }))),
     el("div", { class: "ed-timeline" },
       el("div", { class: "ed-tlbar" },
-        el("span", { "data-i18n": "ed.zoom" }), el("input", { type: "range", id: "ed-zoom", min: 0, max: 1000, value: 0, oninput: e => edZoomTo(sliderToPps(+e.target.value)) }),
-        el("button", { class: "small ghost", "data-i18n": "ed.fit", onclick: edFit }), el("span", { id: "ed-status" })),
+        icon("zoomIn", 14), el("input", { type: "range", id: "ed-zoom", min: 0, max: 1000, value: 0, oninput: e => edZoomTo(sliderToPps(+e.target.value)) }),
+        el("button", { class: "btn small ghost", "data-i18n": "ed.fit", onclick: edFit }), el("span", { class: "grow" }), el("span", { id: "ed-status" })),
       el("div", { class: "ed-canvas-wrap" }, el("canvas", { id: "ed-canvas" })),
       el("div", { class: "ed-scroll", id: "ed-scroll" }, el("div"))));
-
-  const view = $("#ed-view");
-  view.ondragover = e => e.preventDefault();
-  view.ondrop = e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) /\.(srt|vtt)$/i.test(f.name) ? edImportSubs(f) : /\.json$/i.test(f.name) ? edOpenProject(f) : edLoad(f); };
+  applyI18n(root);
   $("#ed-scroll").onscroll = e => { ED.scroll = e.target.scrollLeft / ED.pps; ED.dirty = true; };
   const v = edVideo();
-  v.onplay = v.onpause = () => { ED.dirty = true; };
+  v.onplay = v.onpause = () => { ED.dirty = true; const b = $("#ed-playbtn"); b.innerHTML = ""; b.append(icon(v.paused ? "play" : "pause")); };
   v.onerror = () => { if (ED.src && !ED.src.proxy) edCantPlay(); };
   v.onloadedmetadata = () => { if (ED.src && !ED.src.duration) edSetDuration(v.duration); };
   edCanvasEvents($("#ed-canvas"));
@@ -85,8 +91,26 @@ function editorInit(root) {
   edRenderSide();
 }
 
-function tb(key, fn) {
-  return el("button", { class: "ghost", onclick: fn, "data-i18n": key });
+/** Called whenever the editor tab is shown. */
+function editorActivate() {
+  ED.dirty = true;
+  document.title = t("tab.editor") + " · Yet Another Toolbox";
+  setPageDrop("video/*,audio/*,.mkv,.mov,.avi,.webm,.srt,.vtt,.json", fs => {
+    const f = fs[0];
+    if (/\.(srt|vtt)$/i.test(f.name)) edImportSubs(f);
+    else if (/\.json$/i.test(f.name)) edOpenProject(f);
+    else edLoad(f);
+  });
+}
+
+/** After a language change. */
+function editorRelabel() {
+  const old = $(".ed-toolbar");
+  if (old) old.replaceWith(edToolbar());
+  const v = edVideo(), b = $("#ed-playbtn");
+  if (b && !v.paused) { b.innerHTML = ""; b.append(icon("pause")); }
+  applyI18n($("#tab-editor"));
+  edRenderSide();
 }
 
 const edVideo = () => $("#ed-video");
@@ -101,6 +125,16 @@ async function edLoad(file) {
   v.src = URL.createObjectURL(file);  // preview starts right away; the server copy is for analysis and export
   v.style.display = "";
   $("#ed-empty").style.display = "none";
+  if (!LOCAL) {   // static page: everything except the export works in the browser
+    v.addEventListener("loadedmetadata", () => {
+      ED.src.info = { hasVideo: v.videoWidth > 0, hasAudio: true, duration: v.duration };
+      if (!v.videoWidth) { v.style.display = "none"; $("#ed-empty").style.display = ""; $("#ed-msg").textContent = file.name; }
+    }, { once: true });
+    edStatus(t("ed.peaks"));
+    try { ED.src.peaks = await browserPeaks(file); edStatus(""); } catch (e) { edStatus(""); }
+    ED.dirty = true;
+    return;
+  }
   edStatus(t("uploading"));
   try {
     const up = await API.upload(file, p => edStatus(t("uploading") + " " + Math.round(p * 100) + "%"));
@@ -120,6 +154,20 @@ async function edLoad(file) {
   ED.dirty = true;
 }
 
+/** Loudness envelope (50 values per second) decoded in the browser, for files under about 500 MB. */
+async function browserPeaks(file) {
+  if (file.size > 500 * 1048576) return null;
+  const ctx = new OfflineAudioContext(1, 1, 8000);
+  const buf = await ctx.decodeAudioData(await file.arrayBuffer());
+  const per = 50, step = Math.floor(buf.sampleRate / per), ch = buf.getChannelData(0), out = [];
+  for (let i = 0; i < ch.length; i += step) {
+    let m = 0;
+    for (let j = i; j < i + step && j < ch.length; j += 4) { const a = Math.abs(ch[j]); if (a > m) m = a; }
+    out.push(Math.min(255, Math.round(m * 255)));
+  }
+  return { perSecond: buf.sampleRate / step, peaks: out };
+}
+
 function edSetDuration(d) {
   if (!isFinite(d) || d <= 0) return;
   ED.src.duration = d;
@@ -131,8 +179,9 @@ function edSetDuration(d) {
 function edCantPlay() {
   $("#ed-empty").style.display = "";
   $("#ed-msg").innerHTML = "";
+  if (!LOCAL) { $("#ed-msg").textContent = t("ed.cantplay"); return; }
   $("#ed-msg").append(t("ed.cantplay") + " ", el("button", {
-    class: "small", onclick: async e => {
+    class: "btn small", onclick: async e => {
       e.target.disabled = true;
       try {
         while (!ED.src.id) await new Promise(r => setTimeout(r, 300));
@@ -303,7 +352,6 @@ function setScroll(s) {
 const tx = t => (t - ED.scroll) * ED.pps;
 const xt = x => x / ED.pps + ED.scroll;
 
-function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 
 function edDraw() {
   const c = $("#ed-canvas"), dpr = window.devicePixelRatio || 1;
@@ -312,10 +360,10 @@ function edDraw() {
   const g = c.getContext("2d");
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, W, H);
-  const col = { ink: css("--ink"), muted: css("--muted"), line: css("--line"), track: css("--track"), seg: css("--seg"), segSel: css("--seg-sel"),
-    removed: css("--removed"), sub: css("--sub"), subSel: css("--sub-sel"), accent: css("--accent") };
+  const col = { ink: "#25221d", muted: "#8b8272", line: "#d6cab3", track: "rgba(214, 202, 179, .22)", seg: "rgba(36, 80, 140, .16)", segSel: "rgba(36, 80, 140, .36)",
+    removed: "rgba(214, 202, 179, .35)", sub: "#f3d97a", subSel: "#e8b93a" };
   const dur = edDur();
-  g.font = "11px system-ui, sans-serif";
+  g.font = "11px 'JetBrains Mono', ui-monospace, monospace";
   if (!dur) return;
   const end = tx(dur);
 
@@ -381,9 +429,9 @@ function edDraw() {
 
   // playhead
   const x = Math.round(tx(edVideo().currentTime)) + .5;
-  g.strokeStyle = "#e5484d"; g.lineWidth = 1.5;
+  g.strokeStyle = "#b23a2a"; g.lineWidth = 1.5;
   g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
-  g.fillStyle = "#e5484d"; g.beginPath(); g.moveTo(x - 5, 0); g.lineTo(x + 5, 0); g.lineTo(x, 7); g.fill();
+  g.fillStyle = "#b23a2a"; g.beginPath(); g.moveTo(x - 5, 0); g.lineTo(x + 5, 0); g.lineTo(x, 7); g.fill();
   g.lineWidth = 1;
 }
 
@@ -470,7 +518,7 @@ function edCanvasEvents(c) {
 
 function edSide(k) {
   ED.side = k;
-  document.querySelectorAll(".ed-side .tabs2 button").forEach(b => b.classList.toggle("active", b.dataset.side === k));
+  document.querySelectorAll(".ed-side .seg button").forEach(b => b.classList.toggle("on", b.dataset.side === k));
   document.querySelectorAll(".ed-side .pane").forEach(p => p.classList.toggle("active", p.id === "ed-pane-" + k));
 }
 
@@ -492,19 +540,19 @@ function edRenderSide() {
       el("p", {}, t("ed.len") + " " + fmtTime(s.end - s.start, 2)),
       el("p", {}, t("ed.volume") + " ", lab, vol),
       el("p", { class: "note" }, t("ed.volnote")),
-      el("div", { class: "actions" },
-        el("button", { class: "ghost", onclick: () => { pushUndo(); s.volume = s.volume === 0 ? 1 : 0; edChanged(); } }, t("ed.mute")),
-        el("button", { class: s.removed ? "" : "danger", onclick: edDelete }, s.removed ? t("ed.restore") : t("ed.delete"))));
+      el("div", { class: "ed-pane-actions" },
+        btn(s.volume === 0 ? "volume" : "mute", t("ed.mute"), () => { pushUndo(); s.volume = s.volume === 0 ? 1 : 0; edChanged(); }, "ghost"),
+        btn(s.removed ? "undo" : "trash", s.removed ? t("ed.restore") : t("ed.delete"), edDelete, s.removed ? "" : "primary")));
   } else sp.append(el("p", { class: "note" }, t("ed.noseg")));
   if (edDur()) sp.append(el("p", { class: "note" }, t("ed.outlen") + " " + fmtTime(outputLength(), 1) + " / " + fmtTime(edDur(), 1)));
 
   // subtitle pane
   const up = $("#ed-pane-sub");
   up.innerHTML = "";
-  up.append(el("div", { class: "actions" },
-    el("button", { class: "small", onclick: () => edAddSub(edVideo().currentTime) }, "+ " + t("ed.addsub")),
-    el("button", { class: "small ghost", onclick: () => edImportSubs() }, t("ed.importsrt")),
-    el("button", { class: "small ghost", onclick: edExportSrt }, t("ed.exportsrt"))));
+  up.append(el("div", { class: "ed-pane-actions" },
+    btn("plus", t("ed.addsub"), () => edAddSub(edVideo().currentTime), "small primary"),
+    btn("filePlus", t("ed.importsrt"), () => edImportSubs(), "small ghost"),
+    btn("download", t("ed.exportsrt"), edExportSrt, "small ghost")));
   if (!ED.subs.length) up.append(el("p", { class: "note" }, t("ed.nosubs")));
   ED.subs.forEach((s, i) => {
     const timeIn = (edge) => {
@@ -522,10 +570,10 @@ function edRenderSide() {
     ta.oninput = () => { s.text = ta.value; ED.dirty = true; };
     ta.onchange = () => { if (ta._before) { ED.undo.push(ta._before); ED.redo = []; ta._before = snapshot(); } };
     up.append(el("div", { class: "sub" + (ED.sel && ED.sel.type === "sub" && ED.sel.i === i ? " sel" : ""), "data-i": i },
-      el("div", { class: "row" }, String(i + 1), timeIn("start"), "→", timeIn("end"),
+      el("div", { class: "row2" }, String(i + 1), timeIn("start"), "→", timeIn("end"),
         el("span", { class: "spacer" }),
-        el("button", { class: "small ghost", title: "▶", onclick: () => { edVideo().currentTime = s.start; edVideo().play(); } }, "▶"),
-        el("button", { class: "small ghost", title: t("remove"), onclick: () => { pushUndo(); ED.subs.splice(i, 1); ED.sel = null; edChanged(); } }, "✕")),
+        btn("play", null, () => { edVideo().currentTime = s.start; edVideo().play(); }, "icon"),
+        btn("x", null, () => { pushUndo(); ED.subs.splice(i, 1); ED.sel = null; edChanged(); }, "icon")),
       ta));
   });
 
@@ -669,35 +717,33 @@ async function edOpenProject(file) {
 function edExportDialog() {
   if (!ED.src || !edDur()) return;
   const hasVideo = !ED.src.info || ED.src.info.hasVideo;
-  const opts = { format: hasVideo ? "mp4" : "mp3", subtitles: ED.subs.length ? "burn" : "none", fontSize: 18, crf: 20 };
-  const bar = el("div", { class: "progress", style: "display:block; width:100%" }, el("div"));
+  const opts = { format: hasVideo ? "mp4" : "mp3", subtitles: ED.subs.length ? "burn" : "none", fontSize: "18", crf: "20" };
+  const prog = progressBar();
   const res = el("div", { class: "results" });
-  const sel = (key, choices) => {
-    const s = el("select", { onchange: () => { opts[key] = isNaN(+s.value) ? s.value : +s.value; } },
-      choices.map(([v, lab]) => el("option", { value: v, selected: opts[key] == v }, lab)));
-    return s;
-  };
-  const go = el("button", {}, t("ed.start"));
+  const go = btn("sparkle", t("ed.start"), null, "primary");
+  const notice = needsNotice(["ffmpeg"]);
+  const schema = [
+    { key: "format", type: "select", label: t("ed.format"), choices: hasVideo ? [["mp4", "MP4"], ["mp3", { zh: "MP3（只有聲音）", en: "MP3 (audio only)" }]] : [["mp3", "MP3"]] },
+    { key: "subtitles", type: "select", label: t("ed.subs"), choices: [["burn", t("ed.subs.burn")], ["soft", t("ed.subs.soft")], ["none", t("ed.subs.none")]], show: o => o.format === "mp4" },
+    { key: "fontSize", type: "select", label: t("ed.fontsize"), choices: [["14", "14"], ["18", "18"], ["24", "24"], ["32", "32"]], show: o => o.format === "mp4" && o.subtitles === "burn" },
+    { key: "crf", type: "select", label: t("ed.quality"), choices: [["18", t("ed.q.high")], ["20", t("ed.q.normal")], ["26", t("ed.q.small")]], show: o => o.format === "mp4" },
+  ];
   const d = el("dialog", {},
     el("h3", {}, t("ed.export.title")),
-    el("div", { class: "opts" },
-      el("label", {}, t("ed.format")), sel("format", hasVideo ? [["mp4", "MP4"], ["mp3", "MP3 (" + (LANG === "zh" ? "只有聲音" : "audio only") + ")"]] : [["mp3", "MP3"]]),
-      el("label", {}, t("ed.subs")), sel("subtitles", [["burn", t("ed.subs.burn")], ["soft", t("ed.subs.soft")], ["none", t("ed.subs.none")]]),
-      el("label", {}, t("ed.fontsize")), sel("fontSize", [[14, "14"], [18, "18"], [22, "22"], [26, "26"], [32, "32"]]),
-      el("label", {}, t("ed.quality")), sel("crf", [[18, t("ed.q.high")], [20, t("ed.q.normal")], [26, t("ed.q.small")]]),
-      el("label", {}, t("ed.outlen")), el("span", {}, fmtTime(outputLength(), 1))),
-    bar, res,
-    el("div", { class: "actions" }, go, el("button", { class: "ghost", onclick: () => d.close() }, t("ed.close"))));
-  bar.firstChild.style.width = "0";
+    el("p", { class: "count" }, t("ed.outlen") + " " + fmtTime(outputLength(), 1)),
+    notice || optionsPanel(schema, opts),
+    prog, res,
+    el("div", { class: "ed-pane-actions", style: { marginTop: "16px" } }, notice ? null : go, btn(null, t("ed.close"), () => d.close(), "ghost")));
   go.onclick = async () => {
     go.disabled = true; res.innerHTML = "";
+    prog.set(0, t("running"));
     try {
       while (!ED.src.id) await new Promise(r => setTimeout(r, 300));
       const segments = ED.segs.filter(s => !s.removed).map(s => ({ start: s.start, end: s.end, volume: s.volume }));
-      const outs = await API.job("editor.export", [ED.src.id], { ...opts, segments, subs: subsForOutput() }, p => { bar.firstChild.style.width = (100 * p) + "%"; });
-      bar.firstChild.style.width = "100%";
-      showResults(res, outs, [ED.src.file]);
-    } catch (e) { res.append(el("p", { class: "error" }, e.message)); }
+      const outs = await API.job("editor.export", [ED.src.id], { ...opts, fontSize: +opts.fontSize, crf: +opts.crf, segments, subs: subsForOutput() }, p => prog.set(p, t("running")));
+      prog.set(1, t("done"));
+      showResults(res, outs);
+    } catch (e) { prog.hide(); res.append(el("div", { class: "error" }, e.message)); }
     go.disabled = false;
   };
   d.addEventListener("close", () => d.remove());
