@@ -567,8 +567,15 @@ function optionsPanel(schema, opts, onChange) {
       const c = el("input", { type: "checkbox", checked: !!opts[o.key], onchange: () => set(o, c.checked) });
       return el("label", { class: "switch" }, c, el("span"));
     }
+    if (o.type === "color") {
+      // while the picker is open only o.live (if any) sees the colour; it is set when the picker is closed
+      const c = el("input", { type: "color", value: opts[o.key] || "#000000",
+        oninput: () => { if (o.live) o.live(c.value); },
+        onchange: () => set(o, c.value) });
+      return el("div", { class: "inp" }, c);
+    }
     const i = el("input", {
-      type: o.type === "number" ? "number" : o.type === "password" ? "password" : o.type === "color" ? "color" : "text",
+      type: o.type === "number" ? "number" : o.type === "password" ? "password" : "text",
       value: opts[o.key] ?? "", min: o.min, max: o.max, step: o.step, placeholder: L(o.placeholder),
       oninput: () => {
         if (o.type !== "number") return set(o, i.value);

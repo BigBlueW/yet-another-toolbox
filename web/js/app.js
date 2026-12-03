@@ -30,7 +30,7 @@ const App = {
     if (tab === "editor") {
       if (!this.editorReady) { editorInit($("#tab-editor")); this.editorReady = true; }
       editorActivate();
-      if (incoming && incoming[0]) edLoad(incoming[0]);
+      if (incoming && incoming.length) tlAddFiles(incoming);
       return;
     }
     this.drawToc();

@@ -49,12 +49,18 @@ video editor. The ffmpeg / Ghostscript tools say that they need the local versio
 - Compress a video (to a target size), extract the audio, speed up / slow down
 - A link to [Photopea](https://www.photopea.com/) for editing single images
 
-**Video editor**
-- Split at the playhead, delete segments, set the volume of each segment, with a waveform timeline
-- Subtitles: add at the playhead, drag on the timeline, resize by the edges, set start / end with `[` `]`
-- Import / export `.srt` (and read `.vtt`); save and open the project as a `.json` file
-- Export MP4 (subtitles burned in, as a switchable track, or none) or MP3
-- Undo / redo; the "Keys" tab lists all shortcuts
+**Video editor** (multi-track, like a small CapCut)
+- Several videos, music and images in a media bin; drag them onto the timeline
+- Tracks for video, audio (any number), stickers (any number) and subtitles
+- Clips can be moved, trimmed at both ends, split and deleted; they snap to the playhead and to each other;
+  "Close gaps" keeps the video track without holes
+- A video's sound is its own clip on an audio track, linked to the video; detach it to move it separately
+- Right-click a clip: speed (0.25×–3×), detach / link audio, mute, duplicate, split, delete
+- Stickers: drag, resize and rotate them on the preview; set how long they show on the timeline
+- Subtitles: one style for all (font, size, colour, outline or background box, position — drag it on the preview);
+  import / export `.srt`
+- Wheel scrolls the timeline, Shift+wheel scrolls the tracks, Ctrl+wheel zooms, Alt+wheel over a clip changes its length
+- Export MP4 (choose the frame size) or MP3; save and open the project as a `.json` file; undo / redo
 
 ## Files
 
@@ -82,7 +88,7 @@ video editor. The ffmpeg / Ghostscript tools say that they need the local versio
 
 **圖片・影片**：批次轉檔縮圖（可讀 HEIC）、多張圖轉 GIF、影片轉 GIF、影片壓縮、轉音訊、加速／慢動作。修單張圖用 Photopea。
 
-**影片剪輯**：切開、刪段、每段音量、聲音波形；字幕在時間軸上拖、拉邊緣調長短、`[` `]` 設開頭結尾；匯入／匯出 srt；存專案；輸出 MP4 或 MP3。
+**影片剪輯**（多軌）：多個影片、音樂、圖片；影片、音訊、貼圖、字幕軌；片段可以拖、裁頭尾、切開、刪除，會貼齊；「自動靠攏」；影片的聲音是獨立的音訊片段（可分離）；右鍵可以調速度、分離音訊、複製；貼圖在預覽畫面上拖、縮放、旋轉；字幕統一樣式（字型、大小、顏色、外框或底色、位置）；Alt+滾輪調長度、Shift+滾輪上下捲；輸出 MP4 或 MP3；存專案。
 
 介面可以切換中文／English（右上角）。
 

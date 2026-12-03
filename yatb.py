@@ -384,68 +384,172 @@ def t_video_proxy(job, inp, o):
     return [out]
 
 
-def t_editor_export(job, inp, o):
-    """Cuts the kept segments out of one video, sets their volume, joins them and adds subtitles.
+def ass_colour(hex_rgb, alpha=0.0):
+    """#rrggbb -> ASS &HAABBGGRR (alpha 0 = opaque)."""
+    h = re.sub(r"[^0-9a-fA-F]", "", str(hex_rgb or ""))[:6].ljust(6, "0")
+    return "&H%02X%s%s%s" % (int(max(0, min(1, alpha)) * 255), h[4:6], h[2:4], h[0:2])
 
-    o.segments: [{start, end, volume}] in source time, in order; o.subs: [{start, end, text}] in output time;
-    o.subtitles: burn | soft | none; o.format: mp4 | mp3.
+
+def ass_time(t):
+    cs = int(round(max(0, t) * 100))
+    return "%d:%02d:%02d.%02d" % (cs // 360000, cs // 6000 % 60, cs // 100 % 60, cs % 100)
+
+
+def write_ass(subs, style, w, h, path):
+    """Subtitles with one style, in a w x h frame (sizes and margins are pixels of the output video)."""
+    font = re.sub(r"[^\w \-]", "", str(style.get("font") or "Noto Sans CJK TC"))
+    size = num(style.get("size"), 8, 400, 54)
+    box = bool(style.get("box"))
+    outline = num(style.get("outline"), 0, 20, 3)
+    line = ",".join(str(x) for x in [
+        "Default", font, round(size), ass_colour(style.get("color", "#ffffff")), ass_colour(style.get("color", "#ffffff")),
+        ass_colour(style.get("boxColor", "#000000"), 0.4) if box else ass_colour(style.get("outlineColor", "#000000")),
+        ass_colour(style.get("boxColor", "#000000"), 0.4) if box else ass_colour("#000000", 0.5),
+        -1 if style.get("bold") else 0, 0, 0, 0, 100, 100, 0, 0, 3 if box else 1,
+        round(size * 0.18) if box else outline, 0, 2, 40, 40, round(num(style.get("marginV"), 0, h, 60)), 1])
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(f"[Script Info]\nScriptType: v4.00+\nPlayResX: {w}\nPlayResY: {h}\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n")
+        f.write("[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+                "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
+                "Alignment, MarginL, MarginR, MarginV, Encoding\n")
+        f.write("Style: " + line + "\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+        for sub in subs:
+            text = str(sub["text"]).strip().replace("{", "｛").replace("}", "｝").replace("\r", "").replace("\n", "\\N")
+            f.write(f"Dialogue: 0,{ass_time(sub['start'])},{ass_time(sub['end'])},Default,,0,0,0,,{text}\n")
+
+
+def t_timeline_export(job, inp, o):
+    """Renders the editor's timeline.
+
+    inp: the media files; clips refer to them by index (clip.media).
+    o.canvas {w, h, fps}; o.total (seconds); o.video [{media, in, out, start}] (one track, no overlaps);
+    o.audio [{media, in, out, start, volume}]; o.stickers [{media, start, end, x, y, scale, rot, opacity}]
+    (x, y: centre as a fraction of the frame, scale: width as a fraction of the frame width);
+    o.subs [{start, end, text}] with o.style; o.format mp4 | mp3; o.crf.
     """
-    fid = inp[0]
-    info = probe(file_path(fid))
-    segs = [s for s in o.get("segments", []) if float(s["end"]) - float(s["start"]) > 0.01]
-    if not segs:
-        raise RuntimeError("nothing left to export")
-    audio_only = o.get("format") == "mp3" or not info["hasVideo"]
+    cw = int(num(o.get("canvas", {}).get("w"), 16, 7680, 1920)) // 2 * 2
+    ch = int(num(o.get("canvas", {}).get("h"), 16, 4320, 1080)) // 2 * 2
+    fps = num(o.get("canvas", {}).get("fps"), 1, 120, 30)
+    total = num(o.get("total"), 0.05, 36000, 0)
+    if total <= 0:
+        raise RuntimeError("the timeline is empty")
+    infos = [probe(file_path(fid)) for fid in inp]
+    audio_only = o.get("format") == "mp3"
     d = new_dir()
-    parts, labels = [], []
-    for i, s in enumerate(segs):
-        a, b = float(s["start"]), float(s["end"])
-        vol = num(s.get("volume"), 0, 4, 1)
-        lab = ""
-        if not audio_only:
-            parts.append(f"[0:v]trim=start={a:.6f}:end={b:.6f},setpts=PTS-STARTPTS[v{i}]")
-            lab += f"[v{i}]"
-        if info["hasAudio"]:
-            fade = min(0.01, (b - a) / 4)
-            parts.append(f"[0:a]atrim=start={a:.6f}:end={b:.6f},asetpts=PTS-STARTPTS,volume={vol:.4f},"
-                         f"afade=t=in:d={fade:.4f},afade=t=out:st={b - a - fade:.6f}:d={fade:.4f}[a{i}]")
-            lab += f"[a{i}]"
-        labels.append(lab)
-    nv, na = (0 if audio_only else 1), (1 if info["hasAudio"] else 0)
-    if na == 0 and nv == 0:
-        raise RuntimeError("no audio to export")
-    outs_l = ("[vc]" if nv else "") + ("[ac]" if na else "")
-    parts.append("".join(labels) + f"concat=n={len(segs)}:v={nv}:a={na}{outs_l}")
-    subs = [s for s in o.get("subs", []) if str(s.get("text", "")).strip() and s["end"] > s["start"]]
-    mode = o.get("subtitles", "none") if subs and not audio_only else "none"
-    args = ["-i", file_path(fid)]
-    vmap = "[vc]"
-    if mode == "burn":
-        write_srt(subs, os.path.join(d, "subs.srt"))
-        size = int(num(o.get("fontSize"), 8, 200, 24))
-        font = re.sub(r"[^\w \-]", "", str(o.get("font") or "Noto Sans CJK TC"))
-        parts.append(f"[vc]subtitles=filename=subs.srt:charenc=UTF-8:force_style='FontName={font},FontSize={size},"
-                     f"Outline=1.5,Shadow=0,MarginV=24'[vs]")
-        vmap = "[vs]"
-    elif mode == "soft":
-        write_srt(subs, os.path.join(d, "subs.srt"))
-        args += ["-i", "subs.srt"]
-    total = sum(float(s["end"]) - float(s["start"]) for s in segs)
-    base = stem(fid) + "_edit"
+    args, parts = [], []
+    input_of = {}  # media index -> ffmpeg input index
+
+    def media_input(m):
+        if m not in input_of:
+            input_of[m] = len(input_of)
+            args.extend(["-i", file_path(inp[m])])
+        return input_of[m]
+
+    def fval(c, k, lo=0.0, hi=1e7, default=0.0):
+        return num(c.get(k), lo, hi, default)
+
+    # ---- the video track: clips and black gaps joined in order
+    vlabel = None
+    if not audio_only:
+        clips = sorted((c for c in o.get("video", []) if 0 <= int(c["media"]) < len(inp)
+                        and infos[int(c["media"])]["hasVideo"]), key=lambda c: float(c["start"]))
+        segs, cursor = [], 0.0
+        fit = (f"scale={cw}:{ch}:force_original_aspect_ratio=decrease,pad={cw}:{ch}:(ow-iw)/2:(oh-ih)/2:color=black,"
+               f"setsar=1,fps={fps},format=yuv420p")
+        for c in clips:
+            start = max(cursor, fval(c, "start"))
+            a, b, sp = fval(c, "in"), fval(c, "out"), num(c.get("speed"), 0.1, 16, 1)
+            b = min(b, a + (total - start) * sp)
+            if b - a < 0.02:
+                continue
+            if start - cursor > 0.01:
+                segs.append(f"color=c=black:s={cw}x{ch}:r={fps}:d={start - cursor:.6f},format=yuv420p,setsar=1")
+            segs.append(f"[{media_input(int(c['media']))}:v]trim=start={a:.6f}:end={b:.6f},"
+                        f"setpts=(PTS-STARTPTS)/{sp:.6f},{fit}")
+            cursor = start + (b - a) / sp
+        if total - cursor > 0.01:
+            segs.append(f"color=c=black:s={cw}x{ch}:r={fps}:d={total - cursor:.6f},format=yuv420p,setsar=1")
+        for i, sg in enumerate(segs):
+            parts.append(f"{sg}[s{i}]")
+        parts.append("".join(f"[s{i}]" for i in range(len(segs))) + f"concat=n={len(segs)}:v=1:a=0[vb0]")
+        vlabel = "vb0"
+        # ---- stickers, each its own looping image input
+        for k, st in enumerate(o.get("stickers", [])):
+            m = int(st["media"])
+            if not 0 <= m < len(inp):
+                continue
+            s0, s1 = fval(st, "start"), min(total, fval(st, "end"))
+            if s1 - s0 < 0.02:
+                continue
+            # every input (media file or sticker) is registered in input_of when it is added to args,
+            # so the next input's index is len(input_of)
+            idx = len(input_of)
+            input_of[("sticker", k)] = idx
+            path = file_path(inp[m])
+            if path.lower().endswith(".gif"):
+                args.extend(["-ignore_loop", "0", "-t", f"{s1 - s0:.3f}", "-i", path])
+            else:
+                args.extend(["-loop", "1", "-t", f"{s1 - s0:.3f}", "-i", path])
+            sw = max(2, int(round(num(st.get("scale"), 0.01, 4, 0.25) * cw)))
+            rot = num(st.get("rot"), -3600, 3600, 0) * 3.141592653589793 / 180
+            op = num(st.get("opacity"), 0, 1, 1)
+            chain = f"[{idx}:v]format=rgba,scale={sw}:-2"
+            if abs(rot) > 1e-4:
+                chain += f",rotate={rot:.6f}:c=0x00000000:ow=rotw({rot:.6f}):oh=roth({rot:.6f})"
+            if op < 0.999:
+                chain += f",colorchannelmixer=aa={op:.3f}"
+            chain += f",setpts=PTS+{s0:.6f}/TB[st{k}]"
+            parts.append(chain)
+            x, y = num(st.get("x"), -1, 2, 0.5), num(st.get("y"), -1, 2, 0.5)
+            parts.append(f"[{vlabel}][st{k}]overlay=x={x * cw:.2f}-overlay_w/2:y={y * ch:.2f}-overlay_h/2:"
+                         f"eof_action=pass:enable='between(t,{s0:.6f},{s1:.6f})'[vb{k + 1}]")
+            vlabel = f"vb{k + 1}"
+        subs = [s for s in o.get("subs", []) if str(s.get("text", "")).strip() and float(s["end"]) > float(s["start"])]
+        if subs:
+            write_ass(subs, o.get("style") or {}, cw, ch, os.path.join(d, "subs.ass"))
+            parts.append(f"[{vlabel}]ass=filename=subs.ass[vsub]")
+            vlabel = "vsub"
+        parts.append(f"[{vlabel}]format=yuv420p[vout]")
+
+    # ---- audio: every clip delayed to its place, then mixed
+    alabels = []
+    for k, c in enumerate(o.get("audio", [])):
+        m = int(c["media"])
+        if not 0 <= m < len(inp) or not infos[m]["hasAudio"]:
+            continue
+        start, a, b = fval(c, "start"), fval(c, "in"), fval(c, "out")
+        sp = num(c.get("speed"), 0.1, 16, 1)
+        b = min(b, a + (total - start) * sp)
+        if b - a < 0.02:
+            continue
+        vol = num(c.get("volume"), 0, 4, 1)
+        length = (b - a) / sp  # on the timeline
+        fade = min(0.01, length / 4)
+        tempo = "" if abs(sp - 1) < 1e-6 else atempo_chain(sp) + ","
+        parts.append(f"[{media_input(m)}:a]atrim=start={a:.6f}:end={b:.6f},asetpts=PTS-STARTPTS,{tempo}"
+                     f"aformat=sample_rates=48000:channel_layouts=stereo,volume={vol:.4f},"
+                     f"afade=t=in:d={fade:.4f},afade=t=out:st={length - fade:.6f}:d={fade:.4f},"
+                     f"adelay=delays={int(round(start * 1000))}:all=1[a{k}]")
+        alabels.append(f"[a{k}]")
+    if alabels:
+        parts.append("".join(alabels) + f"amix=inputs={len(alabels)}:normalize=0:duration=longest,"
+                     f"apad=whole_dur={total:.6f},atrim=end={total:.6f}[aout]")
+    elif audio_only:
+        raise RuntimeError("there is no sound on the timeline")
+
+    out = ("timeline" if not inp else stem(inp[0]) + "_edit") + (".mp3" if audio_only else ".mp4")
+    cmd = args + ["-filter_complex", ";".join(parts)]
     if audio_only:
-        out = base + ".mp3"
-        args += ["-filter_complex", ";".join(parts), "-map", "[ac]", "-c:a", "libmp3lame", "-q:a", "2", out]
+        cmd += ["-map", "[aout]", "-c:a", "libmp3lame", "-q:a", "2"]
     else:
-        out = base + ".mp4"
-        args += ["-filter_complex", ";".join(parts), "-map", vmap]
-        if na:
-            args += ["-map", "[ac]", "-c:a", "aac", "-b:a", "192k"]
-        if mode == "soft":
-            args += ["-map", "1:0", "-c:s", "mov_text", "-metadata:s:s:0", "language=chi"]
+        cmd += ["-map", "[vout]"]
+        if alabels:
+            cmd += ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k"]
         crf = int(num(o.get("crf"), 14, 35, 20))
-        args += ["-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-pix_fmt", "yuv420p",
-                 "-movflags", "+faststart", out]
-    ffmpeg(job, args, total, cwd=d)
+        cmd += ["-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-pix_fmt", "yuv420p", "-r", f"{fps:g}",
+                "-movflags", "+faststart"]
+    cmd += ["-t", f"{total:.6f}", out]
+    ffmpeg(job, cmd, total, cwd=d)
     return [os.path.join(d, out)]
 
 
@@ -453,7 +557,7 @@ TOOLS = {
     "pdf.compress": t_pdf_compress, "pdf.images": t_pdf_images, "pdf.protect": t_pdf_protect,
     "pdf.unlock": t_pdf_unlock, "img.convert": t_img_convert, "gif.images": t_gif_images,
     "gif.video": t_gif_video, "video.compress": t_video_compress, "video.audio": t_video_audio,
-    "video.speed": t_video_speed, "video.proxy": t_video_proxy, "editor.export": t_editor_export,
+    "video.speed": t_video_speed, "video.proxy": t_video_proxy, "timeline.export": t_timeline_export,
 }
 
 
