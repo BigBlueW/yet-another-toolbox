@@ -443,9 +443,9 @@ function redactor(tool) {
     const results = el("div", { class: "results" });
     const host = el("div", { class: "pgstack" });
     const count = el("span", { class: "count" });
-    const st = { file: null, stack: null, boxes: [], mode: "text", sel: null, undo: [] };
+    const st = { file: null, stack: null, boxes: [], mode: "text", sel: null, undo: [], picture: false };
     let nextId = 1;
-    const exact = () => LOCAL && CAPS.mutool;
+    const exact = () => LOCAL && CAPS.mutool && !st.picture;
 
     const boxNode = b => {
       if (b.node) return b.node;
@@ -493,11 +493,48 @@ function redactor(tool) {
       }
       return out;
     };
+    /**
+     * Some PDFs draw the same text several times on (almost) the same spot, e.g. for fake bold. Only one copy can be
+     * selected, but every copy has to go: the copies of a piece of text are found here.
+     */
+    const copies = new WeakMap();
+    const copiesOf = node => {
+      if (copies.has(node)) return copies.get(node);
+      const r = node.parentElement.getBoundingClientRect(), out = [];
+      for (const sp of node.parentElement.closest(".textLayer").querySelectorAll("span")) {
+        const tn = sp.firstChild;
+        if (!tn || tn === node || tn.nodeType !== 3 || tn.data !== node.data) continue;
+        const q = sp.getBoundingClientRect();
+        if (Math.abs(q.left - r.left) < 4 && Math.abs(q.top - r.top) < 4) out.push(tn);
+      }
+      copies.set(node, out);
+      return out;
+    };
+    /** Screen rectangles of characters from..to of a text node and of its copies. */
+    const textRects = (node, from, to) => {
+      const rects = [];
+      for (const n of [node, ...copiesOf(node)]) {
+        const r = document.createRange();
+        r.setStart(n, from); r.setEnd(n, to);
+        rects.push(...r.getClientRects());
+      }
+      return rects;
+    };
     const takeSelection = () => {
       const s = getSelection();
       if (!s.rangeCount || s.isCollapsed || !host.contains(s.anchorNode)) return;
       const rects = [];
-      for (let i = 0; i < s.rangeCount; i++) rects.push(...s.getRangeAt(i).getClientRects());
+      for (let i = 0; i < s.rangeCount; i++) {
+        const range = s.getRangeAt(i), root = range.commonAncestorContainer;
+        const walk = document.createTreeWalker(root.nodeType === 3 ? root.parentNode : root, NodeFilter.SHOW_TEXT);
+        let any = false;
+        for (let n; (n = walk.nextNode());) {
+          if (!range.intersectsNode(n) || !n.parentElement.closest(".textLayer")) continue;
+          const from = n === range.startContainer ? range.startOffset : 0, to = n === range.endContainer ? range.endOffset : n.length;
+          if (to > from) { rects.push(...textRects(n, from, to)); any = true; }
+        }
+        if (!any) rects.push(...range.getClientRects());
+      }
       s.removeAllRanges();
       addBoxes(mergeBoxes(rectsToBoxes(rects)));
     };
@@ -526,8 +563,13 @@ function redactor(tool) {
         if (!layer) continue;
         let hay = "";
         const at = []; // for each code unit of hay: [text node, offset]
+        const seen = new Set();
         const walk = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
         for (let n; (n = walk.nextNode());) {
+          // some PDFs draw the same text several times on the same spot (fake bold): read it once
+          const r = n.parentElement.getBoundingClientRect(), key = n.data + "|" + Math.round(r.left / 3) + "|" + Math.round(r.top / 3);
+          if (seen.has(key)) continue;
+          seen.add(key);
           for (let i = 0; i < n.data.length; i++) {
             const c = norm(n.data[i]).replace(/\s+/g, "");
             for (let j = 0; j < c.length; j++) at.push([n, i]);
@@ -542,219 +584,12 @@ function redactor(tool) {
             const [node, from] = at[k];
             let to = from;
             while (k + 1 < end && at[k + 1][0] === node) to = at[++k][1];
-            const r = document.createRange();
-            r.setStart(node, from); r.setEnd(node, to + 1);
-            rects.push(...r.getClientRects());
+            rects.push(...textRects(node, from, to + 1));
             k++;
           }
         }
       }
       const boxes = mergeBoxes(rectsToBoxes(rects));
-      addBoxes(boxes);
-      toast(boxes.length ? L({ zh: `找到 ${boxes.length} 處，已塗黑`, en: `Found ${boxes.length}; blacked out` }) : L({ zh: "沒找到", en: "Not found" }));
-    };
-
-    const save = async () => {
-      try {
-        const doc = await loadPdf(st.file), pages = doc.getPages();
-        for (const x of st.items) {
-          const page = pages[x.page];
-          let img;
-          if (x.type === "text") {
-            if (!x.text.trim()) continue;
-            const c = textCanvas(x.text, x.size, x.color, 6, x.bold);
-            img = await doc.embedPng(new Uint8Array(await (await toBlob(c, "image/png")).arrayBuffer()));
-          } else {
-            const blob = blobs.get(x.id), bmp = await createImageBitmap(blob, { imageOrientation: "from-image" });
-            const s = Math.min(1, 2400 / Math.max(bmp.width, bmp.height)), jpg = /jpe?g/i.test(blob.type);
-            const c = drawScaled(bmp, 0, 0, bmp.width, bmp.height, bmp.width * s, bmp.height * s, jpg ? "image/jpeg" : "image/png");
-            const bytes = new Uint8Array(await (await toBlob(c, jpg ? "image/jpeg" : "image/png", 0.92)).arrayBuffer());
-            img = jpg ? await doc.embedJpg(bytes) : await doc.embedPng(bytes);
-          }
-          page.drawImage(img, placeShown(page, x.x, x.y, x.w, x.h));
-        }
-        showResults(results, [pdfOut(await doc.save(), baseName(st.file.name) + "_edited.pdf")]);
-        results.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "nearest" });
-      } catch (e) { console.error(e); results.replaceChildren(el("div", { class: "error" }, e.message)); }
-    };
-
-    const load = async fs => {
-      const f = fs.find(x => accepts(PDF, x));
-      if (!f) return;
-      try { await PDFJS.pageCount(f); } catch (e) { return toast(t("err.pdf")); }
-      st.file = f; st.items = []; st.sel = null; st.undo = []; st.redo = []; st.lastSnap = snapshot();
-      nodes.clear(); blobs.clear();
-      results.innerHTML = "";
-      draw();
-      if (st.stack) st.stack.destroy();
-      st.stack = await pageStack(f, host);
-      hookPages();
-    };
-    /** A click on a page clears the selection; a double click there writes text. */
-    const hookPages = () => {
-      for (const p of st.stack.pages) {
-        p.layer.addEventListener("pointerdown", e => {
-          if (e.target !== p.layer) return;
-          if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
-          select(null);
-        });
-        p.layer.addEventListener("dblclick", e => {
-          if (e.target !== p.layer) return;
-          const r = p.wrap.getBoundingClientRect();
-          addText(p, [(e.clientX - r.left) / p.k, (e.clientY - r.top) / p.k]);
-        });
-      }
-    };
-    const pickImage = async () => { const [f] = await pickFiles("image/*", false); if (f) addImage(f); };
-    const sign = async () => { const b = await signaturePad(); if (b) addImage(b, 0.28); };
-    const draw = () => {
-      work.innerHTML = "";
-      if (!st.file) { work.append(dropStage({ accept: PDF, multiple: false, onFiles: load, iconName: "pen" })); return; }
-      work.append(el("div", { class: "split2" },
-        el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline" }, icon("file", 16), st.file.name)), results, host),
-        el("div", { class: "side note-paper sticky" },
-          el("div", { class: "side-title" }, icon("plus", 16), L({ zh: "加上", en: "Add" })),
-          el("div", { class: "addrow" },
-            btn("text", L({ zh: "文字", en: "Text" }), () => addText(), "ghost"),
-            btn("image", L({ zh: "圖片", en: "Image" }), pickImage, "ghost"),
-            btn("sign", L({ zh: "簽名", en: "Signature" }), sign, "ghost")),
-          props,
-          el("div", { class: "addrow" }, btn("undo", null, () => history(-1), "icon"), btn("redo", null, () => history(1), "icon")),
-          btn("folder", t("change"), async () => load(await pickFiles(PDF, false)), "ghost"),
-          btn("download", L({ zh: "存檔", en: "Save" }), save, "primary big"))));
-    };
-    const keys = e => {
-      if (!st.file || !body.isConnected || isTyping(e) || document.querySelector("dialog[open]")) return;
-      const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); history(e.shiftKey ? 1 : -1); return; }
-      if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); history(1); return; }
-      const x = st.sel && byId(st.sel);
-      if (!x) return;
-      if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); remove(x.id); }
-      else if (e.key === "Escape") select(null);
-      else if (e.key === "Enter" && x.type === "text") { e.preventDefault(); editText(x); }
-      else if (e.key.startsWith("Arrow")) {
-        e.preventDefault();
-        const d = e.shiftKey ? 10 : 1;
-        if (e.key === "ArrowLeft") x.x -= d; if (e.key === "ArrowRight") x.x += d;
-        if (e.key === "ArrowUp") x.y -= d; if (e.key === "ArrowDown") x.y += d;
-        place(x); commit();
-      }
-    };
-    let resizeTimer = 0;
-    // a new window size lays the pages out again, and the items go back on them
-    const onResize = () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(async () => {
-        if (!st.file || !body.isConnected) return;
-        st.stack.destroy();
-        nodes.clear();
-        st.stack = await pageStack(st.file, host);
-        hookPages();
-        render();
-      }, 300);
-    };
-    window.addEventListener("keydown", keys);
-    window.addEventListener("resize", onResize);
-    body.append(work);
-    // a PDF opens; images dropped or pasted while a PDF is open go onto the page in view
-    setPageDrop(PDF + ",image/*", fs => {
-      const pdf = fs.find(f => accepts(PDF, f));
-      if (pdf) return load([pdf]);
-      if (!st.file) return toast(L({ zh: "先放一個 PDF", en: "Open a PDF first" }));
-      fs.filter(f => f.type.startsWith("image/")).forEach(f => addImage(f));
-    });
-    draw();
-    if (incoming) load(incoming);
-    return () => { window.removeEventListener("keydown", keys); window.removeEventListener("resize", onResize); if (st.stack) st.stack.destroy(); };
-  };
-}
-
-// =====================================================================================================
-// redact: boxes over text (selected, searched) or areas; the content under them is removed
-
-function redactor(tool) {
-  return (body, incoming) => {
-    body.append(toolHead(tool));
-    const work = el("div", { class: "work" });
-    const results = el("div", { class: "results" });
-    const host = el("div", { class: "pgstack" });
-    const count = el("span", { class: "count" });
-    const st = { file: null, stack: null, boxes: [], mode: "text", sel: null, undo: [] };
-    let nextId = 1;
-    const exact = () => LOCAL && CAPS.mutool;
-
-    const boxNode = b => {
-      if (b.node) return b.node;
-      b.node = el("div", { class: "rbox" }, el("button", { class: "fx", title: t("remove"), onclick: e => { e.stopPropagation(); removeBox(b.id); } }, icon("x", 12)));
-      b.node.addEventListener("pointerdown", e => { if (e.button === 0 && !e.target.closest(".fx")) { e.stopPropagation(); st.sel = b.id; drawBoxes(); } });
-      return b.node;
-    };
-    const drawBoxes = () => {
-      for (const p of st.stack.pages) p.layer.querySelectorAll(".rbox").forEach(n => { if (!st.boxes.some(b => b.node === n)) n.remove(); });
-      for (const b of st.boxes) {
-        const p = st.stack.pages[b.page], n = boxNode(b);
-        if (n.parentElement !== p.layer) p.layer.append(n);
-        Object.assign(n.style, { left: b.x * p.k + "px", top: b.y * p.k + "px", width: b.w * p.k + "px", height: b.h * p.k + "px" });
-        n.classList.toggle("sel", st.sel === b.id);
-      }
-      const pages = new Set(st.boxes.map(b => b.page)).size;
-      count.textContent = st.boxes.length ? L({ zh: `${st.boxes.length} 個框・${pages} 頁`, en: `${st.boxes.length} boxes · ${pages} pages` }) : "";
-    };
-    const pushUndo = () => { st.undo.push(st.boxes.map(({ node, ...b }) => b)); if (st.undo.length > 100) st.undo.shift(); };
-    const addBoxes = list => {
-      if (!list.length) return;
-      pushUndo();
-      for (const b of list) st.boxes.push({ id: nextId++, ...b });
-      drawBoxes();
-    };
-    const removeBox = id => { pushUndo(); st.boxes = st.boxes.filter(b => b.id !== id); if (st.sel === id) st.sel = null; drawBoxes(); };
-    const undo = () => {
-      if (!st.undo.length) return;
-      st.boxes.forEach(b => b.node && b.node.remove());
-      st.boxes = st.undo.pop();
-      drawBoxes();
-    };
-
-    /** Screen rectangles -> boxes in page points (a little larger than the text). */
-    const rectsToBoxes = rects => {
-      const out = [];
-      for (const r of rects) {
-        if (r.width < 1 || r.height < 1) continue;
-        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-        const p = st.stack.pages.find(pg => { const w = pg.wrap.getBoundingClientRect(); return cx >= w.left && cx <= w.right && cy >= w.top && cy <= w.bottom; });
-        if (!p) continue;
-        // a little taller than the text, but not wider: the next letter would be removed too
-        const w = p.wrap.getBoundingClientRect(), pad = 1, inset = 0.3;
-        out.push({ page: p.i, x: (r.left - w.left) / p.k + inset, y: (r.top - w.top) / p.k - pad, w: r.width / p.k - 2 * inset, h: r.height / p.k + 2 * pad });
-      }
-      return out;
-    };
-    const takeSelection = () => {
-      const s = getSelection();
-      if (!s.rangeCount || s.isCollapsed || !host.contains(s.anchorNode)) return;
-      const rects = [];
-      for (let i = 0; i < s.rangeCount; i++) rects.push(...s.getRangeAt(i).getClientRects());
-      s.removeAllRanges();
-      addBoxes(rectsToBoxes(rects));
-    };
-    const search = q => {
-      q = q.trim().toLowerCase();
-      if (!q) return;
-      const rects = [];
-      for (const p of st.stack.pages) {
-        for (const span of p.wrap.querySelectorAll(".textLayer span")) {
-          const tn = span.firstChild;
-          if (!tn || tn.nodeType !== 3) continue;
-          const text = tn.data.toLowerCase();
-          for (let i = text.indexOf(q); i >= 0; i = text.indexOf(q, i + q.length)) {
-            const r = document.createRange();
-            r.setStart(tn, i); r.setEnd(tn, i + q.length);
-            rects.push(...r.getClientRects());
-          }
-        }
-      }
-      const boxes = rectsToBoxes(rects);
       addBoxes(boxes);
       toast(boxes.length ? L({ zh: `找到 ${boxes.length} 處，已塗黑`, en: `Found ${boxes.length}; blacked out` }) : L({ zh: "沒找到", en: "Not found" }));
     };
@@ -835,6 +670,12 @@ function redactor(tool) {
       drawBoxes();
     };
     const findInput = el("input", { type: "text", placeholder: L({ zh: "要塗黑的字", en: "Text to black out" }), onkeydown: e => { if (e.key === "Enter") search(findInput.value); } });
+    let howNote = null;
+    const howText = () => (exact() ? L({ zh: "會把框裡的字、圖和線條從檔案裡刪掉，其他內容不變。", en: "Text, pictures and lines under the boxes are removed from the file; the rest stays." }) :
+      L({ zh: "有塗黑的頁面會轉成圖片，那幾頁的字就不能再選取。", en: "Pages with boxes become pictures, so their text can no longer be selected." }) + (LOCAL && CAPS.mutool ? "" : " " +
+      L(LOCAL ? { zh: "裝了 MuPDF（mutool）就只會刪掉框裡的內容。", en: "With MuPDF (mutool) installed, only what is under the boxes is removed." } :
+        { zh: "本機版裝了 MuPDF 就只會刪掉框裡的內容。", en: "The local version with MuPDF removes only what is under the boxes." })));
+    const draw2 = () => { if (howNote) howNote.textContent = howText(); };
     const draw = () => {
       work.innerHTML = "";
       if (!st.file) { work.append(dropStage({ accept: PDF, multiple: false, onFiles: load, iconName: "redact" })); return; }
@@ -847,11 +688,11 @@ function redactor(tool) {
           el("div", { class: "optgrid" },
             el("div", { class: "opt" }, el("label", {}, L({ zh: "方式", en: "How" })), modeSeg),
             el("div", { class: "opt" }, el("label", {}, L({ zh: "搜尋", en: "Search" })), el("div", { class: "inp" }, findInput),
-              btn("redact", L({ zh: "全部塗黑", en: "Black out all" }), () => search(findInput.value), "ghost small"))),
-          el("p", { class: "aside" }, exact() ? L({ zh: "會把框裡的字、圖和線條從檔案裡刪掉，其他內容不變。", en: "Text, pictures and lines under the boxes are removed from the file; the rest stays." }) :
-            L({ zh: "有塗黑的頁面會轉成圖片，那幾頁的字就不能再選取。", en: "Pages with boxes become pictures, so their text can no longer be selected." }) + " " +
-            L(LOCAL ? { zh: "裝了 MuPDF（mutool）就只會刪掉框裡的內容。", en: "With MuPDF (mutool) installed, only what is under the boxes is removed." } :
-              { zh: "本機版裝了 MuPDF 就只會刪掉框裡的內容。", en: "The local version with MuPDF removes only what is under the boxes." })),
+              btn("redact", L({ zh: "全部塗黑", en: "Black out all" }), () => search(findInput.value), "ghost small"),
+              el("div", { class: "hint" }, L({ zh: "不保證找得到全部，存檔前請自己看過", en: "It may miss some; look it over before saving" }))),
+            LOCAL && CAPS.mutool ? el("div", { class: "opt" }, el("label", {}, L({ zh: "有塗黑的頁面轉成圖片", en: "Turn pages with boxes into pictures" })),
+              el("label", { class: "switch" }, el("input", { type: "checkbox", checked: st.picture, onchange: e => { st.picture = e.target.checked; draw2(); } }), el("span"))) : null),
+          howNote = el("p", { class: "aside" }, howText()),
           el("div", { class: "addrow" }, btn("undo", null, undo, "icon"),
             btn("trash", L({ zh: "全部清除", en: "Clear all" }), () => { if (st.boxes.length) { pushUndo(); st.boxes.forEach(b => b.node && b.node.remove()); st.boxes = []; drawBoxes(); } }, "ghost small")),
           btn("folder", t("change"), async () => load(await pickFiles(PDF, false)), "ghost"),

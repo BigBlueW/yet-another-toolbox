@@ -417,11 +417,11 @@ function xmpEntries(xml) {
     if (/^(xmlns|rdf|x|stEvt|stRef|xmpMM:(Document|Instance|OriginalDocument)ID)/.test(k) || seen.has(k) || !v.trim()) return;
     seen.add(k);
     const kind = /GPS|Location|City|Country/i.test(k) ? "location" : /creator$|Author|Rights|Credit/i.test(k) ? "author" : /Date/i.test(k) ? "time" : /Tool|Software|Producer/i.test(k) ? "software" : /Make|Model|Lens|Serial/i.test(k) ? "device" : "other";
-    out.push({ kind, label: "XMP " + k, value: v.trim().slice(0, 200) });
+    out.push({ kind, label: "XMP " + k, value: v.trim() });
   };
-  for (const m of xml.matchAll(/\s([\w]+:[\w]+)="([^"]{1,300})"/g)) add(m[1], m[2]);
-  for (const m of xml.matchAll(/<([\w]+:[\w]+)>([^<]{1,300})<\/\1>/g)) add(m[1], m[2]);
-  for (const m of xml.matchAll(/<([\w]+:[\w]+)>\s*<rdf:(?:Seq|Bag|Alt)>\s*<rdf:li[^>]*>([^<]{1,300})</g)) add(m[1], m[2]);
+  for (const m of xml.matchAll(/\s([\w]+:[\w]+)="([^"]+)"/g)) add(m[1], m[2]);
+  for (const m of xml.matchAll(/<([\w]+:[\w]+)>([^<]+)<\/\1>/g)) add(m[1], m[2]);
+  for (const m of xml.matchAll(/<([\w]+:[\w]+)>\s*<rdf:(?:Seq|Bag|Alt)>\s*<rdf:li[^>]*>([^<]+)</g)) add(m[1], m[2]);
   if (!out.length) out.push({ kind: "other", label: "XMP", value: L({ zh: `${xml.length} 字元`, en: `${xml.length} characters` }) });
   return out;
 }
@@ -510,7 +510,7 @@ async function inspectFile(f) {
         if (/xmp/i.test(key)) out.push(...xmpEntries(val));
         else {
           const k = key.toLowerCase();
-          out.push({ kind: /author|artist|copyright/.test(k) ? "author" : /software|creat/.test(k) ? "software" : /time|date/.test(k) ? "time" : /title|desc/.test(k) ? "title" : "other", label: key, value: val.slice(0, 300) });
+          out.push({ kind: /author|artist|copyright/.test(k) ? "author" : /software|creat/.test(k) ? "software" : /time|date/.test(k) ? "time" : /title|desc/.test(k) ? "title" : "other", label: key, value: val });
         }
       }
       i += 12 + len;

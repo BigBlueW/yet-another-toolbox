@@ -648,8 +648,11 @@ function optionsPanel(schema, opts, onChange) {
         onchange: () => set(o, c.value) });
       return el("div", { class: "inp" }, c);
     }
+    // a password box that browsers do not offer to save: text drawn as dots (where that is supported)
+    const dots = o.type === "password" && CSS.supports("-webkit-text-security", "disc");
     const i = el("input", {
-      type: o.type === "number" ? "number" : o.type === "password" ? "password" : "text",
+      type: o.type === "number" ? "number" : o.type === "password" && !dots ? "password" : "text",
+      class: dots ? "secret" : null, autocomplete: o.type === "password" ? "off" : null, spellcheck: o.type === "password" ? "false" : null,
       value: opts[o.key] ?? "", min: o.min, max: o.max, step: o.step, placeholder: L(o.placeholder),
       oninput: () => {
         if (o.type !== "number") return set(o, i.value);
@@ -828,7 +831,7 @@ function needsNotice(needs) {
     el("a", { href: "https://github.com/BigBlueW/yet-another-toolbox", target: "_blank", rel: "noopener" }, t("local.get"))));
   const missing = needs.filter(n => !CAPS[n]);
   if (!missing.length) return null;
-  return el("div", { class: "notice" }, icon("x", 22), el("div", {}, t("missing", { x: missing.map(n => ({ gs: "Ghostscript", ffmpeg: "ffmpeg" })[n] || n).join(", ") })));
+  return el("div", { class: "notice" }, icon("x", 22), el("div", {}, t("missing", { x: missing.map(n => ({ gs: "Ghostscript", ffmpeg: "ffmpeg", pdfcrypt: "qpdf / MuPDF / Ghostscript" })[n] || n).join(", ") })));
 }
 
 // ---------------------------------------------------------------- zip (stored; PDFs and images are compressed already)

@@ -19,7 +19,8 @@ minutes after you close the page (`--keep` turns that off). On Windows, double-c
 
 Needs:
 - **Python 3.8+**, standard library only (no `pip install`).
-- **Ghostscript** for compressing PDFs and for PDF passwords.
+- **Ghostscript** for compressing PDFs, and for PDF passwords when neither qpdf nor MuPDF is installed (those two change
+  only the encryption; Ghostscript writes the whole file anew, so its size changes).
 - **ffmpeg** (with ffprobe) for the image and video tools and for exporting from the editor.
 - Optional: **ImageMagick** (better image conversion, HEIC), **qpdf** (stronger PDF passwords), **MuPDF** (`mutool`:
   redaction removes only what is under the boxes instead of turning those pages into pictures).

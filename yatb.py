@@ -251,8 +251,11 @@ def t_pdf_protect(job, inp, o):
     outs = []
     for fid in inp:
         out = os.path.join(new_dir(), stem(fid) + "_protected.pdf")
+        # qpdf and MuPDF only change the encryption; Ghostscript writes the whole file anew
         if QPDF:
             run([QPDF, "--encrypt", pw, pw, "256", "--", file_path(fid), out])
+        elif MUTOOL:
+            run([MUTOOL, "clean", "-m", "-E", "aes-256", "-O", pw, "-U", pw, file_path(fid), out])
         else:
             need(GS, "Ghostscript")
             run([GS, "-sDEVICE=pdfwrite", f"-sOwnerPassword={pw}", f"-sUserPassword={pw}", "-dEncryptionR=3",
@@ -269,6 +272,12 @@ def t_pdf_unlock(job, inp, o):
         out = os.path.join(new_dir(), stem(fid) + "_unlocked.pdf")
         if QPDF:
             run([QPDF, f"--password={pw}", "--decrypt", file_path(fid), out])
+        elif MUTOOL:
+            p = subprocess.run([MUTOOL, "clean", "-m", "-p", pw, "-D", file_path(fid), out], stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT)
+            if p.returncode != 0:
+                msg = p.stdout.decode("utf-8", "replace")
+                raise RuntimeError(FILES[fid]["name"] + (": wrong password" if "password" in msg else ": " + msg.strip()[-300:]))
         else:
             need(GS, "Ghostscript")
             # Ghostscript reports a wrong password but still finishes, with an empty file: check its messages
@@ -727,18 +736,25 @@ def t_video_frame(job, inp, o):
     return [out]
 
 
+# One pass of MuPDF can miss text that a PDF draws several times on the same spot (one text command that moves back
+# and draws the words again, e.g. for fake bold): passes repeat until the page text stops changing.
 REDACT_JS = r"""
 var doc = Document.openDocument(scriptArgs[0]);
 var boxes = JSON.parse(read(scriptArgs[1]));
+function text(page) { return page.toStructuredText().copy([0, 0], [100000, 100000]); }
 for (var p in boxes) {
   var page = doc.loadPage(parseInt(p, 10));
   var list = boxes[p];
-  for (var i = 0; i < list.length; i++) {
-    var a = page.createAnnotation("Redact");
-    a.setRect(list[i]);
-    a.update();
+  for (var pass = 0; pass < 8; pass++) {
+    var before = text(page);
+    for (var i = 0; i < list.length; i++) {
+      var a = page.createAnnotation("Redact");
+      a.setRect(list[i]);
+      a.update();
+    }
+    page.applyRedactions(pass === 0, 2);
+    if (pass > 0 && text(page) === before) break;
   }
-  page.applyRedactions(true, 2);
 }
 doc.save(scriptArgs[2], "garbage=compact,compress");
 """
@@ -862,7 +878,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send_error(403)
             if url.path == "/api/caps":
                 return self.send_json({"gs": bool(GS), "ffmpeg": bool(FFMPEG), "qpdf": bool(QPDF),
-                                       "magick": bool(MAGICK), "mutool": bool(MUTOOL)})
+                                       "magick": bool(MAGICK), "mutool": bool(MUTOOL),
+                                       "pdfcrypt": bool(QPDF or MUTOOL or GS)})
             m = re.fullmatch(r"/api/job/(\w+)", url.path)
             if m:
                 job = JOBS.get(m.group(1))

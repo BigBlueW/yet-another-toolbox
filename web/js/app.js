@@ -164,10 +164,21 @@ function home() {
     filter();
   };
 
-  const section = (tab, start, extra) => el("section", { class: "hsec" },
-    el("h3", {}, el("i", {}, String(start).padStart(2, "0")), L(SECTION_TITLE[tab])),
-    el("div", { class: "hgrid" }, SECTIONS[tab].map((tool, i) => card(tab, tool, start * 6 + i))),
-    extra || null);
+  // a section shows its groups (the same as in the table of contents) with a small heading each
+  const section = (tab, start, extra) => {
+    const groups = [];
+    for (const tool of SECTIONS[tab]) {
+      if (tool.group || !groups.length) groups.push({ title: tool.group, tools: [] });
+      groups[groups.length - 1].tools.push(tool);
+    }
+    let n = start * 6;
+    return el("section", { class: "hsec" },
+      el("h3", {}, el("i", {}, String(start).padStart(2, "0")), L(SECTION_TITLE[tab])),
+      groups.map(g => el("div", { class: "hgroup" },
+        groups.length > 1 && g.title && L(g.title) !== L(SECTION_TITLE[tab]) ? el("h4", { class: "hgroup-title" }, L(g.title)) : null,
+        el("div", { class: "hgrid" }, g.tools.map(tool => card(tab, tool, n++))))),
+      extra || null);
+  };
 
   const filter = () => {
     const q = search.value.trim().toLowerCase();
@@ -180,7 +191,7 @@ function home() {
       c.classList.toggle("match", !!pending && okFile);
       if (okText && !c._fav) shown++;
     }
-    $$(".hsec", root).forEach(s => s.classList.toggle("hide", !$$(".hcard:not(.hide)", s).length));
+    $$(".hsec, .hgroup", root).forEach(s => s.classList.toggle("hide", !$$(".hcard:not(.hide)", s).length));
     empty.style.display = shown ? "none" : "";
   };
   const setPending = fs => {

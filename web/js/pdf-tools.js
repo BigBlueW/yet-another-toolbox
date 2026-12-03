@@ -1018,8 +1018,8 @@ const PDF_TOOLS = [
     desc: { zh: "選取文字、拉框或搜尋，把內容刪掉並蓋上黑框。", en: "Select text, drag boxes or search, then remove the content under black boxes." } },
   { id: "pagenum", icon: "hash", title: { zh: "頁碼", en: "Page numbers" }, brief: { zh: "加上頁碼", en: "Add page numbers" }, desc: { zh: "加上頁碼。", en: "Add page numbers." } },
   { id: "watermark", icon: "stamp", title: { zh: "浮水印", en: "Watermark" }, brief: { zh: "加上文字或圖片浮水印", en: "Add a text or image watermark" }, desc: { zh: "加上文字或圖片浮水印。", en: "Add a text or image watermark." } },
-  { id: "protect", group: { zh: "密碼", en: "Password" }, icon: "lock", needs: ["gs"], title: { zh: "加密碼", en: "Add password" }, brief: { zh: "設定開啟密碼", en: "Set an open password" }, desc: { zh: "設定開啟密碼。", en: "Set a password to open the PDF." } },
-  { id: "unlock", icon: "unlock", needs: ["gs"], title: { zh: "移除密碼", en: "Remove password" }, brief: { zh: "移除開啟密碼", en: "Remove the password" }, desc: { zh: "移除開啟密碼。", en: "Remove the password." } },
+  { id: "protect", group: { zh: "密碼", en: "Password" }, icon: "lock", needs: ["pdfcrypt"], title: { zh: "加密碼", en: "Add password" }, brief: { zh: "設定開啟密碼", en: "Set an open password" }, desc: { zh: "設定開啟密碼。", en: "Set a password to open the PDF." } },
+  { id: "unlock", icon: "unlock", needs: ["pdfcrypt"], title: { zh: "移除密碼", en: "Remove password" }, brief: { zh: "移除開啟密碼", en: "Remove the password" }, desc: { zh: "移除開啟密碼。", en: "Remove the password." } },
   { id: "crop", group: { zh: "列印排版", en: "Print layout" }, icon: "crop", title: { zh: "裁切", en: "Crop" }, brief: { zh: "裁掉頁面邊界", en: "Trim page margins" },
     desc: { zh: "拖框或輸入邊界，可鎖定 A4、Letter 等比例；按住 Shift 以中心縮放。", en: "Drag the box or type the margins; lock to A4, Letter and more. Hold Shift to resize from the centre." } },
   { id: "nup", icon: "grid", title: { zh: "一張印多頁", en: "Pages per sheet" }, brief: { zh: "多頁印在一張紙上", en: "Several pages on one sheet" }, desc: { zh: "多頁縮印在同一張紙上。", en: "Several pages on one sheet." } },
@@ -1189,18 +1189,20 @@ T("compress").mount = simpleTool(T("compress"), {
 });
 
 T("protect").mount = simpleTool(T("protect"), {
-  accept: PDF, multiple: true, needs: ["gs"], stageIcon: "lock", defaults: { password: "" }, runLabel: { zh: "加密碼", en: "Protect" },
+  accept: PDF, multiple: true, needs: ["pdfcrypt"], stageIcon: "lock", defaults: { password: "" }, runLabel: { zh: "加密碼", en: "Protect" },
   schema: [{ key: "password", type: "password", label: { zh: "密碼", en: "Password" } }],
   run: (files, o, progress) => serverTool("pdf.protect", files, o, progress),
 });
 
 T("unlock").mount = simpleTool(T("unlock"), {
-  accept: PDF, multiple: true, needs: ["gs"], stageIcon: "unlock", defaults: { password: "" }, runLabel: { zh: "移除密碼", en: "Unlock" },
+  accept: PDF, multiple: true, needs: ["pdfcrypt"], stageIcon: "unlock", defaults: { password: "" }, runLabel: { zh: "移除密碼", en: "Unlock" },
   schema: [{ key: "password", type: "password", label: { zh: "密碼", en: "Password" } }],
   async run(files, o, progress) {
-    // check the password here first: a wrong one gets a clear message instead of an empty file
+    // check here first: a PDF without a password is left alone, and a wrong password gets a clear message
     const lib = await PDFJS.load();
     for (const f of files) {
+      const doc = await PDFDocument.load(await readBytes(f), { ignoreEncryption: true, updateMetadata: false });
+      if (!doc.isEncrypted) throw new Error(f.name + L({ zh: "：這個 PDF 沒有密碼", en: ": this PDF has no password" }));
       try { await (await lib.getDocument({ data: await readBytes(f), password: o.password, isEvalSupported: false }).promise).destroy(); }
       catch (e) {
         if (e.name === "PasswordException") throw new Error(f.name + L(o.password ? { zh: "：密碼不對", en: ": wrong password" } : { zh: "：請輸入密碼", en: ": enter the password" }));
