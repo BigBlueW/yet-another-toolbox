@@ -243,6 +243,8 @@ function credits() {
       a("Readability", "https://github.com/mozilla/readability", L({ zh: "抓出網頁主要內容（Apache 2.0）", en: "finding a page's main content (Apache 2.0)" })),
       a("Noto Serif TC", "https://fonts.google.com/noto/specimen/Noto+Serif+TC", L({ zh: "字型（OFL）", en: "font (OFL)" })),
       a("LXGW WenKai TC", "https://github.com/lxgw/LxgwWenkaiTC", L({ zh: "字型（OFL）", en: "font (OFL)" })),
+      a("Trystero", "https://github.com/dmotz/trystero", L({ zh: "裝置互傳：讓兩台裝置找到彼此（MIT）", en: "send to device: lets two devices find each other (MIT)" })),
+      a("qrcode-generator", "https://github.com/kazuhikoarase/qrcode-generator", L({ zh: "裝置互傳的 QR code（MIT）", en: "the QR code in send to device (MIT)" })),
       a("JetBrains Mono", "https://www.jetbrains.com/lp/mono/", L({ zh: "字型（OFL）", en: "font (OFL)" }))),
     el("p", {}, "Yet Another Toolbox · MIT · ", el("a", { href: "https://github.com/BigBlueW/yet-another-toolbox", target: "_blank", rel: "noopener" }, "GitHub")));
 }
@@ -262,7 +264,7 @@ const editingNow = () => App.tab === "video" && App.tool.video === "editor";
 $$("#tabs button").forEach(b => b.onclick = () => App.open(b.dataset.tab));
 $("#lang").onclick = () => { setLang(LANG === "zh" ? "en" : "zh"); if (editingNow()) App.drawToc(); else App.open(App.tab); };
 window.addEventListener("hashchange", () => {
-  const [tab, tool] = location.hash.slice(1).split("/");
+  const [tab, tool] = location.hash.slice(1).split("?")[0].split("/");
   if (tab !== App.tab || (tool && tool !== App.tool[tab])) App.open(tab, tool);
 });
 
@@ -274,6 +276,6 @@ setLang(LANG);
     setInterval(() => API.post("/api/ping").catch(() => {}), 20000);
     API.post("/api/ping").catch(() => {});
   }
-  const [tab, tool] = location.hash.slice(1).split("/");
+  const [tab, tool] = location.hash.slice(1).split("?")[0].split("/");
   App.open(tab || "home", tool);
 })();

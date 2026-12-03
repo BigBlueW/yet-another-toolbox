@@ -69,6 +69,7 @@ const ICONS = {
   square: '<rect x="4" y="4" width="16" height="16" rx="1.5"/>',
   markdown: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M6 15V9l3 3.6L12 9v6"/><path d="M17 9v6M14.8 12.9l2.2 2.3 2.2-2.3"/>',
   htmlmd: '<path d="m7.5 6-5 6 5 6"/><path d="M12 12h9"/><path d="m17.8 8.4 3.6 3.6-3.6 3.6"/>',
+  send: '<path d="M21 3.5 10.5 14"/><path d="m21 3.5-6.5 17-4-6.5-6.5-4z"/>',
   terminal: '<rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="m7 9 3 3-3 3M12.5 15H17"/>',
 };
 
