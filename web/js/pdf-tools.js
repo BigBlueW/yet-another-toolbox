@@ -902,6 +902,8 @@ const PDF_TOOLS = [
   { id: "img2pdf", icon: "imagesToPdf", group: { zh: "轉換", en: "Convert" }, title: { zh: "圖片轉 PDF", en: "Images to PDF" }, chain: false,
     desc: { zh: "一張圖一頁，拖拉決定順序。手機照片會自動轉正。", en: "One image per page; drag to set the order. Phone photos are turned upright." } },
   { id: "pdf2img", icon: "pdfToImage", title: { zh: "PDF 轉圖片", en: "PDF to images" }, desc: { zh: "每頁存成一張圖片。", en: "Save every page as an image." } },
+  { id: "flatten", icon: "flatten", title: { zh: "平面化", en: "Flatten" },
+    desc: { zh: "把每一頁變成圖片再存回 PDF：文字不能選取、複製或修改，表單和註解也會固定在頁面上。", en: "Turn every page into an image and save it as a PDF again: text can no longer be selected, copied or edited, and forms and comments become part of the page." } },
   { id: "compress", icon: "compress", title: { zh: "壓縮", en: "Compress" }, desc: { zh: "把 PDF 變小（主要是降低圖片解析度）。壓不下來就保留原檔。", en: "Make a PDF smaller (mostly by lowering image resolution). Keeps the original if it cannot shrink." } },
   { id: "protect", icon: "lock", group: { zh: "密碼", en: "Password" }, title: { zh: "加密碼", en: "Add password" }, desc: { zh: "打開時要輸入密碼。", en: "Ask for a password when opening." } },
   { id: "unlock", icon: "unlock", title: { zh: "移除密碼", en: "Remove password" }, desc: { zh: "輸入密碼，存一份不用密碼的。", en: "Enter the password and save a copy without it." } },
@@ -1038,6 +1040,40 @@ T("pdf2img").mount = simpleTool(T("pdf2img"), {
       }
     }
     return bundle(outs, (files.length === 1 ? baseName(files[0].name) : "pages") + "_images.zip", o.format === "jpg" ? "image/jpeg" : "image/png");
+  },
+});
+
+T("flatten").mount = simpleTool(T("flatten"), {
+  accept: PDF, multiple: true, stageIcon: "flatten", defaults: { dpi: "200", format: "jpg", quality: 85 }, runLabel: { zh: "平面化", en: "Flatten" },
+  schema: [
+    { key: "dpi", type: "select", label: { zh: "解析度", en: "Resolution" }, choices: [["150", "150 dpi"], ["200", "200 dpi"], ["300", "300 dpi"]],
+      hint: { zh: "越高越清楚，檔案也越大", en: "Higher is sharper and bigger" } },
+    { key: "format", type: "select", label: { zh: "圖片格式", en: "Image format" }, choices: [["jpg", { zh: "JPEG（檔案小）", en: "JPEG (smaller)" }], ["png", { zh: "PNG（不失真）", en: "PNG (lossless)" }]] },
+    { key: "quality", type: "number", label: { zh: "JPEG 品質", en: "JPEG quality" }, min: 30, max: 100, show: o => o.format === "jpg" },
+  ],
+  async run(files, o, progress) {
+    const outs = [];
+    let done = 0, totalPages = 0;
+    for (const f of files) totalPages += await PDFJS.pageCount(f);
+    for (const f of files) {
+      const src = await PDFJS.doc(f), out = await PDFDocument.create();
+      for (let i = 0; i < src.numPages; i++) {
+        const page = await src.getPage(i + 1);
+        const size = page.getViewport({ scale: 1 }); // page size in points, already turned by its rotation
+        const vp = page.getViewport({ scale: +o.dpi / 72 });
+        const c = el("canvas"); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+        // annotations and form fields are drawn into the image too
+        await page.render({ canvasContext: g, viewport: vp, annotationMode: PDFJS.lib.AnnotationMode.ENABLE_FORMS }).promise;
+        const jpg = o.format !== "png";
+        const bytes = new Uint8Array(await (await new Promise(r => c.toBlob(r, jpg ? "image/jpeg" : "image/png", (o.quality || 85) / 100))).arrayBuffer());
+        const img = jpg ? await out.embedJpg(bytes) : await out.embedPng(bytes);
+        out.addPage([size.width, size.height]).drawImage(img, { x: 0, y: 0, width: size.width, height: size.height });
+        progress(++done / totalPages);
+      }
+      outs.push({ name: baseName(f.name) + "_flat.pdf", bytes: await out.save() });
+    }
+    return bundle(outs, "flattened.zip", "application/pdf");
   },
 });
 
