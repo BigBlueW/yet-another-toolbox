@@ -348,7 +348,8 @@ class SortList {
   down(e) {
     if (e.button !== 0) return;
     const card = e.target.closest("[data-key]");
-    if (!card || card.parentElement !== this.el || e.target.closest("button, input, textarea, select, .nodrag")) {
+    const control = e.target.closest("button, input, textarea, select, .nodrag");
+    if (!card || card.parentElement !== this.el || (control && control !== card)) {
       if (!card && e.target === this.el && !e.shiftKey && !e.ctrlKey && !e.metaKey) this.select([]);
       return;
     }
@@ -447,6 +448,7 @@ SortList.dragMove = function (e) {
 SortList.dragEnd = function () {
   const d = SortList.drag;
   SortList.drag = null;
+  SortList.lastDrop = performance.now();
   document.body.classList.remove("dragging");
   d.lists.forEach(l => l.el.classList.remove("drop-target"));
   const target = d.placed;
@@ -594,7 +596,7 @@ window.addEventListener("paste", async e => {
 
 /**
  * Option controls from a list of descriptions:
- * {key, type: number|text|password|color|select|check, label, choices: [[value, label]], min, max, step, unit, hint, show(opts)}
+ * {key, type: number|text|password|color|select|check, label, choices: [[value, label, disabled]], min, max, step, unit, hint, show(opts)}
  * Selects with up to four short choices become segmented buttons.
  */
 function optionsPanel(schema, opts, onChange) {
@@ -615,12 +617,13 @@ function optionsPanel(schema, opts, onChange) {
   const set = (o, v) => { opts[o.key] = v; onChange && onChange(o.key); visible(); };
   const control = o => {
     if (o.type === "select" && o.choices.length <= 4 && !o.dropdown) {
-      return el("div", { class: "seg" }, o.choices.map(([v, lab]) => el("button", {
-        class: String(opts[o.key]) === String(v) ? "on" : "", onclick: e => { e.currentTarget.parentElement.querySelectorAll("button").forEach(b => b.classList.remove("on")); e.currentTarget.classList.add("on"); set(o, v); },
+      return el("div", { class: "seg" }, o.choices.map(([v, lab, off]) => el("button", {
+        class: String(opts[o.key]) === String(v) ? "on" : "", disabled: !!off, onclick: e => { e.currentTarget.parentElement.querySelectorAll("button").forEach(b => b.classList.remove("on")); e.currentTarget.classList.add("on"); set(o, v); },
       }, L(lab))));
     }
     if (o.type === "select") {
-      const s = el("select", { onchange: () => set(o, s.value) }, o.choices.map(([v, lab]) => el("option", { value: v, selected: String(opts[o.key]) === String(v) }, L(lab))));
+      const s = el("select", { onchange: () => set(o, s.value) }, o.choices.map(([v, lab, off]) => (v === "-" ? el("option", { disabled: true }, "──────") :
+        el("option", { value: v, selected: String(opts[o.key]) === String(v), disabled: !!off }, L(lab)))));
       return s;
     }
     if (o.type === "check") {
@@ -690,12 +693,12 @@ function showResults(box, outs, inputSize) {
     const size = o.blob ? o.blob.size : o.size;
     const href = o.blob ? URL.createObjectURL(o.blob) : API.fileUrl(o.id);
     const dl = o.blob ? href : API.fileUrl(o.id, true);
-    const isPdf = /\.pdf$/i.test(o.name), isImg = /\.(png|jpe?g|gif|webp)$/i.test(o.name), isVid = /\.(mp4|webm)$/i.test(o.name);
+    const isPdf = /\.pdf$/i.test(o.name), isImg = /\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(o.name), isVid = /\.(mp4|webm|mov)$/i.test(o.name);
     const prev = el("div", { class: "res-thumb" });
     if (isPdf) (o.blob ? Promise.resolve(new File([o.blob], o.name, { type: "application/pdf" })) : serverFile(o)).then(f => { o._file = f; prev.append(pageThumb(f, 0, 90)); });
     else if (isImg) prev.append(el("img", { class: "thumbimg", src: href }));
     else if (isVid) prev.append(el("video", { src: href, muted: true, preload: "metadata", class: "thumbimg" }));
-    else prev.append(icon(/\.zip$/i.test(o.name) ? "layers" : /\.(mp3|wav|m4a)$/i.test(o.name) ? "music" : "file", 30));
+    else prev.append(icon(/\.zip$/i.test(o.name) ? "layers" : /\.(mp3|wav|m4a|ogg|opus|flac|aac)$/i.test(o.name) ? "music" : "file", 30));
     let sizeText = fmtSize(size);
     if (inputSize && outs.length === 1) {
       const pct = Math.round((1 - size / inputSize) * 100);
@@ -703,7 +706,7 @@ function showResults(box, outs, inputSize) {
     }
     const card = el("div", { class: "res", style: { animationDelay: i * 60 + "ms" } },
       prev,
-      el("div", { class: "res-info" }, el("div", { class: "res-name" }, o.name), el("div", { class: "res-size" }, sizeText)),
+      el("div", { class: "res-info" }, el("div", { class: "res-name" }, o.name), el("div", { class: "res-size" }, sizeText), o.note ? el("div", { class: "res-note" }, o.note) : null),
       el("div", { class: "res-actions" },
         isPdf && thenMenu(o),
         el("a", { href, target: "_blank", class: "btn ghost", title: t("open") }, icon("external")),

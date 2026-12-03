@@ -53,6 +53,7 @@ FFMPEG = which("ffmpeg")
 FFPROBE = which("ffprobe")
 QPDF = which("qpdf")
 MAGICK = which("magick") or (which("convert") if os.name != "nt" else None)  # Windows has its own convert.exe
+MUTOOL = which("mutool")
 
 
 # ---------------------------------------------------------------- files
@@ -270,8 +271,14 @@ def t_pdf_unlock(job, inp, o):
             run([QPDF, f"--password={pw}", "--decrypt", file_path(fid), out])
         else:
             need(GS, "Ghostscript")
-            run([GS, "-sDEVICE=pdfwrite", f"-sPDFPassword={pw}", "-dNOPAUSE", "-dBATCH", "-dQUIET",
-                 f"-sOutputFile={out}", file_path(fid)])
+            # Ghostscript reports a wrong password but still finishes, with an empty file: check its messages
+            r = subprocess.run([GS, "-sDEVICE=pdfwrite", f"-sPDFPassword={pw}", "-dNOPAUSE", "-dBATCH",
+                                f"-sOutputFile={out}", file_path(fid)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            msg = r.stdout.decode("utf-8", "replace")
+            if "Password did not work" in msg or "Cannot decrypt" in msg:
+                raise RuntimeError(FILES[fid]["name"] + ": wrong password")
+            if r.returncode != 0:
+                raise RuntimeError("\n".join(msg.strip().splitlines()[-8:]) or "Ghostscript failed")
         outs.append(out)
     return outs
 
@@ -372,21 +379,6 @@ def t_video_compress(job, inp, o):
             args += ["-crf", str(int(num(o.get("crf"), 15, 40, 26)))]
         args += (["-c:a", "aac", "-b:a", "96k"] if info["hasAudio"] else ["-an"]) + [out]
         ffmpeg(job, args, info["duration"])
-        outs.append(out)
-    return outs
-
-
-def t_video_audio(job, inp, o):
-    fmt = o.get("format") if o.get("format") in ("mp3", "wav", "m4a") else "mp3"
-    codec = {"mp3": ["-c:a", "libmp3lame", "-q:a", "2"], "wav": ["-c:a", "pcm_s16le"],
-             "m4a": ["-c:a", "aac", "-b:a", "192k"]}[fmt]
-    outs = []
-    for fid in inp:
-        info = probe(file_path(fid))
-        if not info["hasAudio"]:
-            raise RuntimeError(FILES[fid]["name"] + ": no audio")
-        out = os.path.join(new_dir(), stem(fid) + "." + fmt)
-        ffmpeg(job, ["-i", file_path(fid), "-vn"] + codec + [out], info["duration"])
         outs.append(out)
     return outs
 
@@ -598,11 +590,188 @@ def t_timeline_export(job, inp, o):
     return [os.path.join(d, out)]
 
 
+# ---------------------------------------------------------------- any file: convert, remove hidden information
+
+IMG_OUT = ("jpg", "png", "webp", "avif", "bmp", "tiff", "gif", "ico", "pdf")
+VID_OUT = ("mp4", "webm", "mov", "mkv", "gif")
+AUD_OUT = ("mp3", "m4a", "wav", "ogg", "flac", "opus")
+AUDIO_CODEC = {"mp3": ["-c:a", "libmp3lame", "-q:a", "2"], "m4a": ["-c:a", "aac", "-b:a", "192k"],
+               "wav": ["-c:a", "pcm_s16le"], "ogg": ["-c:a", "libvorbis", "-q:a", "5"], "flac": ["-c:a", "flac"],
+               "opus": ["-c:a", "libopus", "-b:a", "128k"]}
+
+
+def video_args(info, fmt):
+    """ffmpeg output options for a video container: copy the streams when the container takes them as they are."""
+    v, a = info["vcodec"], info["acodec"]
+    if fmt in ("mp4", "mov") and v in ("h264", "hevc") and a in (None, "aac", "mp3", "alac"):
+        return ["-map", "0:v:0", "-map", "0:a?", "-c", "copy", "-movflags", "+faststart"] + (
+            ["-tag:v", "hvc1"] if v == "hevc" else [])
+    if fmt == "mkv":
+        return ["-map", "0:v?", "-map", "0:a?", "-c", "copy"]
+    if fmt == "webm":
+        if v in ("vp8", "vp9", "av1") and a in (None, "opus", "vorbis"):
+            return ["-map", "0:v:0", "-map", "0:a?", "-c", "copy"]
+        return ["-map", "0:v:0", "-map", "0:a?", "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0", "-row-mt", "1",
+                "-pix_fmt", "yuv420p", "-c:a", "libopus", "-b:a", "128k"]
+    return ["-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-crf", "20", "-preset", "medium", "-pix_fmt", "yuv420p",
+            "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"]
+
+
+def t_convert(job, inp, o):
+    fmt = str(o.get("format", "")).lower()
+    kinds = o.get("kinds") or []
+    q = int(num(o.get("quality"), 1, 100, 90))
+    outs = []
+    for i, fid in enumerate(inp):
+        kind = kinds[i] if i < len(kinds) else ""
+        src = file_path(fid)
+        out = os.path.join(new_dir(), stem(fid) + "." + fmt)
+        if kind in ("image", "gif") and fmt in IMG_OUT and not (kind == "gif" and fmt == "gif"):
+            if MAGICK:
+                cmd = [MAGICK, src + "[0]", "-auto-orient"]
+                if fmt in ("jpg", "bmp", "pdf"):
+                    cmd += ["-background", "white", "-flatten"]
+                if fmt == "ico":
+                    cmd += ["-resize", "256x256>"]
+                run(cmd + ["-quality", str(q), out])
+            elif fmt == "pdf":
+                raise RuntimeError("ImageMagick is not installed")
+            else:
+                ffmpeg(job, ["-i", src, "-frames:v", "1", "-update", "1"] + (["-q:v", "2"] if fmt == "jpg" else []) + [out], 0)
+        elif kind == "gif" and fmt in ("mp4", "webm", "mov", "mkv"):
+            info = probe(src)
+            enc = (["-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0"] if fmt == "webm" else
+                   ["-c:v", "libx264", "-crf", "20", "-movflags", "+faststart"])
+            ffmpeg(job, ["-i", src, "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p", "-an"] + enc + [out],
+                   info["duration"])
+        elif kind == "video" and fmt == "gif":
+            info = probe(src)
+            vf = ("fps=12,scale='min(640,iw)':-2:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];"
+                  "[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle")
+            ffmpeg(job, ["-i", src, "-vf", vf, "-loop", "0", out], info["duration"])
+        elif kind == "video" and fmt in VID_OUT:
+            info = probe(src)
+            ffmpeg(job, ["-i", src] + video_args(info, fmt) + [out], info["duration"])
+        elif kind in ("video", "audio") and fmt in AUD_OUT:
+            info = probe(src)
+            if not info["hasAudio"]:
+                raise RuntimeError(FILES[fid]["name"] + ": no audio")
+            ffmpeg(job, ["-i", src, "-vn", "-map", "0:a:0"] + AUDIO_CODEC[fmt] + [out], info["duration"])
+        else:
+            raise RuntimeError(f"{FILES[fid]['name']}: cannot convert to {fmt}")
+        outs.append(out)
+        job["progress"] = (i + 1) / len(inp) * 0.99
+    return outs if len(outs) <= 6 else [zip_outputs(outs, "converted.zip")]
+
+
+# tags that say where, when or with what a video or a recording was made
+TAG_KINDS = (("location", "location"), ("iso6709", "location"), ("gps", "location"), ("make", "device"),
+             ("model", "device"), ("creation_time", "time"), ("date", "time"), ("artist", "author"),
+             ("author", "author"), ("encoder", "software"), ("software", "software"), ("comment", "other"),
+             ("title", "other"), ("description", "other"))
+
+
+def found_tags(path):
+    out = run([FFPROBE, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", path])
+    info = json.loads(out)
+    found = set()
+    tags = [info.get("format", {}).get("tags", {})] + [st.get("tags", {}) for st in info.get("streams", [])]
+    for t in tags:
+        for k in t:
+            k = k.lower()
+            if k in ("language", "handler_name", "vendor_id", "major_brand", "minor_version", "compatible_brands"):
+                continue
+            found.add(next((kind for pat, kind in TAG_KINDS if pat in k), "other"))
+    if info.get("chapters"):
+        found.add("other")
+    return found
+
+
+def media_tags(path):
+    """The tags of a video or a recording, as [[where, name, value]] (format, stream n, chapter n)."""
+    need(FFPROBE, "ffprobe")
+    info = json.loads(run([FFPROBE, "-v", "error", "-print_format", "json", "-show_format", "-show_streams",
+                           "-show_chapters", path]))
+    out = [["file", k, str(v)] for k, v in info.get("format", {}).get("tags", {}).items()]
+    for st in info.get("streams", []):
+        out += [[f"{st.get('codec_type', 'stream')} {st.get('index', '')}", k, str(v)] for k, v in st.get("tags", {}).items()]
+    for ch in info.get("chapters", []):
+        out += [["chapter", k, str(v)] for k, v in ch.get("tags", {}).items()]
+    return out
+
+
+def t_meta_strip(job, inp, o):
+    """Copies a video or a recording without its metadata (the picture and the sound are not re-encoded)."""
+    need(FFPROBE, "ffprobe")
+    outs = []
+    for i, fid in enumerate(inp):
+        src = file_path(fid)
+        found = found_tags(src)
+        ext = os.path.splitext(FILES[fid]["name"])[1].lower() or ".mp4"
+        out = os.path.join(new_dir(), stem(fid) + "_clean" + ext)
+        ffmpeg(job, ["-i", src, "-map", "0", "-map_metadata", "-1", "-map_metadata:s", "-1", "-map_chapters", "-1",
+                     "-c", "copy", "-fflags", "+bitexact", "-flags:v", "+bitexact", "-flags:a", "+bitexact", out],
+               probe(src)["duration"])
+        outs.append((out, sorted(found)))
+        job["progress"] = (i + 1) / len(inp) * 0.99
+    return outs
+
+
+def t_video_frame(job, inp, o):
+    fid = inp[0]
+    fmt = "jpg" if o.get("format") == "jpg" else "png"
+    tm = num(o.get("time"), 0, 1e7, 0)
+    out = os.path.join(new_dir(), f"{stem(fid)}_{tm:.2f}s.{fmt}")
+    ffmpeg(job, ["-ss", f"{tm:.3f}", "-i", file_path(fid), "-frames:v", "1", "-update", "1"] + (
+        ["-q:v", "2"] if fmt == "jpg" else []) + [out], 0)
+    return [out]
+
+
+REDACT_JS = r"""
+var doc = Document.openDocument(scriptArgs[0]);
+var boxes = JSON.parse(read(scriptArgs[1]));
+for (var p in boxes) {
+  var page = doc.loadPage(parseInt(p, 10));
+  var list = boxes[p];
+  for (var i = 0; i < list.length; i++) {
+    var a = page.createAnnotation("Redact");
+    a.setRect(list[i]);
+    a.update();
+  }
+  page.applyRedactions(true, 2);
+}
+doc.save(scriptArgs[2], "garbage=compact,compress");
+"""
+
+
+def t_pdf_redact(job, inp, o):
+    """Removes the text, pictures and drawings under the boxes (MuPDF) and paints the boxes black."""
+    need(MUTOOL, "mutool (MuPDF)")
+    boxes = {}
+    for k, rects in (o.get("boxes") or {}).items():
+        good = []
+        for r in rects:
+            if isinstance(r, list) and len(r) == 4:
+                good.append([num(x, -1e5, 1e5, 0) for x in r])
+        if good:
+            boxes[str(int(num(k, 0, 1e6, 0)))] = good
+    d = new_dir()
+    script, spec = os.path.join(d, "redact.js"), os.path.join(d, "boxes.json")
+    with open(script, "w", encoding="utf-8") as f:
+        f.write(REDACT_JS)
+    with open(spec, "w", encoding="utf-8") as f:
+        json.dump(boxes, f)
+    out = os.path.join(d, stem(inp[0]) + "_redacted.pdf")
+    run([MUTOOL, "run", script, file_path(inp[0]), spec, out])
+    return [out]
+
+
 TOOLS = {
     "pdf.compress": t_pdf_compress, "pdf.images": t_pdf_images, "pdf.protect": t_pdf_protect,
     "pdf.unlock": t_pdf_unlock, "img.convert": t_img_convert, "gif.images": t_gif_images,
-    "gif.video": t_gif_video, "video.compress": t_video_compress, "video.audio": t_video_audio,
+    "gif.video": t_gif_video, "video.compress": t_video_compress,
     "video.speed": t_video_speed, "video.proxy": t_video_proxy, "timeline.export": t_timeline_export,
+    "convert": t_convert, "meta.strip": t_meta_strip, "video.frame": t_video_frame, "pdf.redact": t_pdf_redact,
 }
 
 
@@ -614,7 +783,8 @@ def start_job(tool, inputs, opts):
     def work():
         try:
             outs = TOOLS[tool](job, inputs, opts)
-            job["outputs"] = [register(p) for p in outs]
+            # a tool may return (path, note) to say something about an output
+            job["outputs"] = [dict(register(p[0]), note=p[1]) if isinstance(p, tuple) else register(p) for p in outs]
             job["progress"] = 1.0
             job["state"] = "done"
         except Exception as e:  # reported to the page
@@ -692,7 +862,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send_error(403)
             if url.path == "/api/caps":
                 return self.send_json({"gs": bool(GS), "ffmpeg": bool(FFMPEG), "qpdf": bool(QPDF),
-                                       "magick": bool(MAGICK)})
+                                       "magick": bool(MAGICK), "mutool": bool(MUTOOL)})
             m = re.fullmatch(r"/api/job/(\w+)", url.path)
             if m:
                 job = JOBS.get(m.group(1))
@@ -787,6 +957,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send_json(grab(str(body.get("src", ""))))
             if url.path == "/api/probe":
                 return self.send_json(probe(file_path(body["id"])))
+            if url.path == "/api/tags":
+                return self.send_json({"tags": media_tags(file_path(body["id"]))})
             if url.path == "/api/peaks":
                 return self.send_json(peaks(body["id"]))
             if url.path == "/api/thumbs":

@@ -21,9 +21,10 @@ Needs:
 - **Python 3.8+**, standard library only (no `pip install`).
 - **Ghostscript** for compressing PDFs and for PDF passwords.
 - **ffmpeg** (with ffprobe) for the image and video tools and for exporting from the editor.
-- Optional: **ImageMagick** (better image conversion, HEIC), **qpdf** (stronger PDF passwords).
+- Optional: **ImageMagick** (better image conversion, HEIC), **qpdf** (stronger PDF passwords), **MuPDF** (`mutool`:
+  redaction removes only what is under the boxes instead of turning those pages into pictures).
 
-On Ubuntu: `sudo apt install ghostscript ffmpeg imagemagick`.
+On Ubuntu: `sudo apt install ghostscript ffmpeg imagemagick mupdf-tools`.
 
 Nothing is uploaded to the internet. The page talks only to the small server started by `yatb.py`, which listens on
 127.0.0.1 only and asks for a random key on every request. Its working files are deleted when it stops.
@@ -31,8 +32,9 @@ Nothing is uploaded to the internet. The page talks only to the small server sta
 ### Without the server
 
 The `web/` folder also works as a static site; `.github/workflows/pages.yml` publishes it to GitHub Pages on every
-push. There everything that runs in the browser works: all PDF tools except compress and passwords, and editing in
-the video editor (but not its export). The other tools are shown crossed out. `python3 yatb.py --static` shows the
+push. There everything that runs in the browser works: all PDF tools except compress and passwords; converting
+images and PDFs, hidden information in images and PDFs, the clipboard inspector; resizing, collages, background removal
+and frame grabs; editing in the video editor (but not its export). The other tools are shown crossed out. `python3 yatb.py --static` shows the
 page that way on your own computer.
 
 ## Tools
@@ -41,24 +43,46 @@ Files can be dropped anywhere on the page, chosen with a click, or pasted with C
 links to files and file paths (the local version downloads links and reads paths itself; the web version can only
 fetch links from sites that allow it).
 
+The home page starts with **Favourites**: hover a card and click its star; drag the favourites to order them. They are
+kept in this browser.
+
+**Any file**
+- Convert: drop any images, videos, recordings or PDFs and pick a format; the list only offers what all of them can
+  become (images and PDFs in the browser, video and audio with ffmpeg; icons with a choice of sizes)
+- Hidden information: lists what a file carries out of sight (where a photo was taken, the camera, times, authors,
+  software, comment authors in PDFs, video tags) and removes it; JPEG / PNG / WebP / GIF are cleaned without
+  re-encoding (a photo keeps only which way is up), PDFs are rewritten without their information and XMP, videos are
+  copied without their tags (local version)
+- Clipboard inspector: press Ctrl+V or drop something to see every format it carries (plain text, HTML shown and as
+  source, links, images, files)
+
 **PDF** (pdf-lib writes the files, pdf.js draws the pages; both run in the browser)
 - Merge & arrange: thumbnails of every page; drag to reorder (several at once), rotate, delete, duplicate,
   insert blank pages, save only the selected pages; a file view to reorder whole files; undo
-- Printer flip: turn even pages 180° as soon as a file is dropped (for duplex printers that print the back upside down)
+- Compress; images to PDF; to images or flatten (separate images, a zip, or a flattened PDF)
 - Split: select pages on the top strip (Shift / Ctrl) and drag them into output files below; quick splits
+- Edit PDF: put text, images and signatures on the pages, drag and resize them; signatures are drawn on a pad and can
+  be kept in this browser; undo
+- Redact: select text, drag boxes or search (also across text that the PDF stores letter by letter); with MuPDF the
+  text, pictures and lines under the boxes are removed from the file and the rest stays, without it the pages with
+  boxes become pictures
+- Page numbers, watermark (text or image), each with a live preview
+- Add / remove password (a wrong password is reported, not saved as an empty file)
 - Crop: drag the box (Shift keeps the centre) or type the margins; lock to A4, Letter, 16:9 …; trim white margins
-- Booklet, pages per sheet, page numbers, watermark (text or image), each with a live preview
-- Images to PDF; to images or flatten (separate images, a zip, or a flattened PDF); compress; add / remove password
+- Pages per sheet, booklet, printer flip (turn even pages 180° for duplex printers that print the back upside down)
 - Every PDF result can be passed straight on to another tool ("Continue with")
 
-**Images and video**
-- Convert and resize many images at once (JPG / PNG / WebP, HEIC input)
-- Remove a plain background (transparent PNG; runs in the browser, also on the web version)
-- Images to GIF (or MP4), video to GIF
-- Compress a video (to a target size), extract the audio, speed up / slow down
+**Images**
+- Batch resize: fit within a size, scale by percent, or crop to 1:1, 16:9 … (HEIC input with the local version)
+- Remove a plain background (transparent PNG)
+- Collage: images in a column, a row or a grid, with a live preview; drag the cards to reorder
+- Images to GIF (or MP4)
 - A link to [Photopea](https://www.photopea.com/) for editing single images
 
-**Video editor** (multi-track, like a small CapCut)
+**Video**
+- Compress a video (to a target size), grab a frame at full size, video to GIF, speed up / slow down
+
+**Video editor** (in the Video section; multi-track, like a small CapCut)
 - Several videos, music and images in a media bin; drag them onto the timeline
 - Tracks for video, audio (any number), stickers (any number) and subtitles
 - Clips can be moved, trimmed at both ends, split and deleted; they snap to the playhead and to each other;
@@ -77,7 +101,7 @@ fetch links from sites that allow it).
 |---|---|
 | `yatb.py` | the local server (serves the page, runs Ghostscript / ffmpeg jobs) |
 | `web/js/core.js` | shared parts: server calls, page thumbnails, drag-and-drop lists, results |
-| `web/js/pdf-tools.js`, `media.js`, `editor.js` | the tools |
+| `web/js/general.js`, `pdf-tools.js`, `pdf-edit.js`, `media.js`, `editor.js` | the tools |
 | `web/js/app.js` | home page and switching between tools |
 | `web/vendor/` | pdf-lib 1.17.1 (MIT), pdf.js 4.10.38 (Apache 2.0) |
 
@@ -89,17 +113,23 @@ fetch links from sites that allow it).
 
 **啟動**：`python3 yatb.py`，會自動打開瀏覽器。按 Ctrl+C 結束；關掉網頁幾分鐘後也會自己結束（加 `--keep` 就不會）。Windows 雙擊 `yatb.bat`。
 
-**需要**：Python 3（不用另外裝套件）、Ghostscript、ffmpeg。Ubuntu：`sudo apt install ghostscript ffmpeg imagemagick`。
+**需要**：Python 3（不用另外裝套件）、Ghostscript、ffmpeg。有裝 MuPDF（`mutool`）的話，塗黑只會刪掉框裡的內容。Ubuntu：`sudo apt install ghostscript ffmpeg imagemagick mupdf-tools`。
 
-**網頁版**：<https://bigbluew.github.io/yet-another-toolbox/>（每次推上 GitHub 會自動更新）。在瀏覽器裡跑的功能都能用（PDF 工具除了壓縮和密碼、影片剪輯的編輯但不能輸出），要 ffmpeg 或 Ghostscript 的功能會劃掉。在自己電腦上用 `python3 yatb.py --static` 可以看網頁版的樣子。
+**網頁版**：<https://bigbluew.github.io/yet-another-toolbox/>（每次推上 GitHub 會自動更新）。在瀏覽器裡跑的功能都能用（PDF 工具除了壓縮和密碼；圖片和 PDF 的格式轉換、隱藏資訊、剪貼簿檢視；改尺寸、拼圖、去背、影片截圖；影片剪輯的編輯但不能輸出），要 ffmpeg 或 Ghostscript 的功能會劃掉。在自己電腦上用 `python3 yatb.py --static` 可以看網頁版的樣子。
 
 **放檔案**：拖到頁面任何地方、點一下選，或 Ctrl+V 貼上（複製的檔案、截圖、檔案連結、檔案路徑都可以；本機版會自己下載連結、讀路徑，網頁版只能抓允許的網站）。
 
-**PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、影印機翻面（放進來就轉好偶數頁）、拆分（上面選頁拖到下面的檔案）、裁切（拖框，按住 Shift 以中心縮放，可鎖 A4 等比例、自動切白邊）、小冊子、一張印多頁、頁碼、浮水印（都有即時預覽）、圖片轉 PDF、轉圖片・平面化（下載圖片、zip 或平面化 PDF）、壓縮、加／移除密碼。浮水印可以用文字或圖片。結果可以「接著用」另一個工具。
+**我的最愛**：首頁卡片右上角的星星可以加到最上面的「我的最愛」，拖動排順序（存在這個瀏覽器）。
 
-**圖片・影片**：批次轉檔縮圖（可讀 HEIC）、去背（純色背景，網頁版也能用）、多張圖轉 GIF、影片轉 GIF、影片壓縮、轉音訊、加速／慢動作。修單張圖用 Photopea。
+**通用**：格式轉換（任何圖片、影片、聲音、PDF，只列出全部檔案都能轉的格式；ICO 可選尺寸）、查看・移除隱藏資訊（列出拍攝地點、相機、時間、作者等，再一鍵刪掉，畫質不變）、剪貼簿檢視（Ctrl+V 或拖進來，列出每一種格式的內容）。
 
-**影片剪輯**（多軌）：多個影片、音樂、圖片；影片、音訊、貼圖、字幕軌；片段可以拖、裁頭尾、切開、刪除，會貼齊；「自動靠攏」；影片的聲音是獨立的音訊片段（可分離）；右鍵可以調速度、分離音訊、複製；貼圖在預覽畫面上拖、縮放、旋轉；字幕統一樣式（字型、大小、顏色、外框或底色、位置）；Alt+滾輪調長度、Shift+滾輪上下捲；輸出 MP4 或 MP3；存專案。
+**PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、壓縮、圖片轉 PDF、轉圖片・平面化、拆分（上面選頁拖到下面的檔案）、編輯 PDF（加文字、圖片、簽名，可拖動縮放）、塗黑遮蔽（選文字、拉框或搜尋；有 MuPDF 只刪框裡的內容，沒有的話有塗黑的頁面轉成圖片）、頁碼、浮水印（都有即時預覽）、加／移除密碼（密碼打錯會提示）、裁切、一張印多頁、小冊子、影印機翻面。結果可以「接著用」另一個工具。
+
+**圖片**：批次改尺寸（限制大小、百分比、裁成 1:1、16:9 等比例）、去背（純色背景）、拼圖（直、橫、格子，有預覽）、多張圖轉 GIF。修單張圖用 Photopea。
+
+**影片**：影片壓縮、影片截圖（原尺寸）、影片轉 GIF、加速／慢動作。
+
+**影片剪輯**（在「影片」裡，多軌）：多個影片、音樂、圖片；影片、音訊、貼圖、字幕軌；片段可以拖、裁頭尾、切開、刪除，會貼齊；「自動靠攏」；影片的聲音是獨立的音訊片段（可分離）；右鍵可以調速度、分離音訊、複製；貼圖在預覽畫面上拖、縮放、旋轉；字幕統一樣式（字型、大小、顏色、外框或底色、位置）；Alt+滾輪調長度、Shift+滾輪上下捲；輸出 MP4 或 MP3；存專案。
 
 介面可以切換中文／English（右上角）。
 

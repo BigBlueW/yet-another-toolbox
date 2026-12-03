@@ -1,0 +1,664 @@
+// Tools for any kind of file: format conversion and removing hidden information (metadata).
+
+const GENERAL_TOOLS = [
+  { id: "convert", icon: "convert", accept: "", title: { zh: "格式轉換", en: "Convert" }, brief: { zh: "圖片、影片、聲音、PDF 互轉", en: "Images, video, audio and PDF, to any format" },
+    desc: { zh: "丟進任何檔案，選要轉成什麼格式。", en: "Drop in any file and pick the format to turn it into." } },
+  { id: "meta", icon: "shield", accept: "", title: { zh: "查看・移除隱藏資訊", en: "Hidden info" }, brief: { zh: "看檔案藏了哪些資訊，再一鍵刪掉", en: "See what a file carries, then strip it" },
+    desc: { zh: "列出檔案裡看不到的資訊（拍攝地點、相機、時間、作者），可以一鍵刪掉，畫質不變。", en: "Lists what a file carries out of sight (location, camera, time, author) and removes it; the quality stays." } },
+  { id: "clipboard", icon: "copy", accept: "-", title: { zh: "剪貼簿檢視", en: "Clipboard inspector" }, brief: { zh: "看剪貼簿裡到底有什麼", en: "See what is really on the clipboard" },
+    desc: { zh: "按 Ctrl+V 或拖東西進來，列出裡面每一種格式和內容。", en: "Press Ctrl+V or drop something here to list every format it carries, and what is in each." } },
+];
+
+const G = id => GENERAL_TOOLS.find(x => x.id === id);
+
+/** What a file is: pdf, gif, image, video, audio or other. */
+function fileKind(f) {
+  const n = f.name.toLowerCase(), ty = (f.type || "").toLowerCase();
+  if (ty === "application/pdf" || n.endsWith(".pdf")) return "pdf";
+  if (ty === "image/gif" || n.endsWith(".gif")) return "gif";
+  if (ty.startsWith("image/") || /\.(heic|heif|avif|bmp|tiff?|ico|jxl)$/.test(n)) return "image";
+  if (ty.startsWith("video/") || /\.(mkv|mov|avi|webm|flv|m4v|ts|mts|wmv|3gp)$/.test(n)) return "video";
+  if (ty.startsWith("audio/") || /\.(mp3|m4a|wav|ogg|oga|opus|flac|aac|wma|aiff?)$/.test(n)) return "audio";
+  return "other";
+}
+
+// ---------------------------------------------------------------- convert
+
+/** Formats each kind of file can become; browser: done in the page (also on the web version). */
+const CONVERT = {
+  image: { browser: ["jpg", "png", "webp", "ico", "pdf"], server: ["avif", "bmp", "tiff", "gif"] },
+  gif: { browser: ["png", "jpg", "webp", "ico", "pdf"], server: ["mp4", "webm"] },
+  video: { browser: [], server: ["mp4", "webm", "mov", "mkv", "gif", "mp3", "m4a", "wav", "ogg", "flac"] },
+  audio: { browser: [], server: ["mp3", "m4a", "wav", "ogg", "flac", "opus"] },
+  pdf: { browser: ["png", "jpg"], server: [] },
+};
+const FORMAT_LABEL = { jpg: "JPG", png: "PNG", webp: "WebP", avif: "AVIF", bmp: "BMP", tiff: "TIFF", gif: "GIF", ico: { zh: "ICO（圖示）", en: "ICO (icon)" }, pdf: "PDF",
+  mp4: "MP4", webm: "WebM", mov: "MOV", mkv: "MKV", mp3: "MP3", m4a: "M4A", wav: "WAV", ogg: "OGG", flac: "FLAC", opus: "Opus" };
+const FORMAT_GROUP = { image: ["jpg", "png", "webp", "avif", "bmp", "tiff", "gif", "ico", "pdf"], video: ["mp4", "webm", "mov", "mkv"], audio: ["mp3", "m4a", "wav", "ogg", "flac", "opus"] };
+
+/** Formats every one of the files can become: [{fmt, browser}] (browser: no server needed for any of them). */
+function convertTargets(files) {
+  let common = null;
+  for (const f of files) {
+    const c = CONVERT[fileKind(f)];
+    if (!c) return [];
+    const mine = new Map([...c.browser.map(x => [x, true]), ...c.server.map(x => [x, false])]);
+    if (!common) common = mine;
+    else for (const [k, v] of [...common]) { if (!mine.has(k)) common.delete(k); else common.set(k, v && mine.get(k)); }
+  }
+  const order = [...FORMAT_GROUP.image, ...FORMAT_GROUP.video, ...FORMAT_GROUP.audio];
+  return common ? order.filter(x => common.has(x)).map(x => ({ fmt: x, browser: common.get(x) })) : [];
+}
+const serverOk = () => LOCAL && CAPS.ffmpeg;
+
+const ICO_SIZES = [256, 128, 64, 48, 32, 24, 16];
+/** An icon file holding the image at the given sizes (square, the picture centred on a clear background). */
+async function makeIco(bmp, sizes) {
+  const pngs = [];
+  for (const n of sizes) {
+    const c = el("canvas");
+    c.width = c.height = n;
+    const g = c.getContext("2d"), k = n / Math.max(bmp.width, bmp.height), w = bmp.width * k, h = bmp.height * k;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(bmp, (n - w) / 2, (n - h) / 2, w, h);
+    pngs.push(new Uint8Array(await (await toBlob(c, "image/png")).arrayBuffer()));
+  }
+  const head = new DataView(new ArrayBuffer(6 + 16 * sizes.length));
+  head.setUint16(2, 1, true); head.setUint16(4, sizes.length, true);
+  let off = head.byteLength;
+  sizes.forEach((n, i) => {
+    const e = 6 + 16 * i;
+    head.setUint8(e, n >= 256 ? 0 : n); head.setUint8(e + 1, n >= 256 ? 0 : n);
+    head.setUint16(e + 4, 1, true); head.setUint16(e + 6, 32, true);
+    head.setUint32(e + 8, pngs[i].length, true); head.setUint32(e + 12, off, true);
+    off += pngs[i].length;
+  });
+  return new Blob([head.buffer, ...pngs], { type: "image/x-icon" });
+}
+
+/** One image file -> a file in another format, in the browser. */
+async function convertImage(f, fmt, q, o) {
+  const bmp = await openImage(f);
+  if (fmt === "ico") {
+    const sizes = o.icoSize === "all" ? ICO_SIZES.filter(n => n <= Math.max(bmp.width, bmp.height) || n === 16) : [+o.icoSize || 256];
+    return { name: baseName(f.name) + ".ico", blob: await makeIco(bmp, sizes) };
+  }
+  if (fmt === "pdf") {
+    const out = await PDFDocument.create();
+    const c = drawScaled(bmp, 0, 0, bmp.width, bmp.height, bmp.width, bmp.height, "image/png");
+    const img = await out.embedPng(new Uint8Array(await (await toBlob(c, "image/png")).arrayBuffer()));
+    const w = bmp.width * 0.75, h = bmp.height * 0.75; // 96 pixels per inch
+    out.addPage([w, h]).drawImage(img, { x: 0, y: 0, width: w, height: h });
+    return { name: baseName(f.name) + ".pdf", blob: new Blob([await out.save()], { type: "application/pdf" }) };
+  }
+  const mime = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" }[fmt];
+  const c = drawScaled(bmp, 0, 0, bmp.width, bmp.height, bmp.width, bmp.height, mime);
+  return { name: baseName(f.name) + "." + fmt, blob: await toBlob(c, mime, q / 100) };
+}
+
+/** A PDF -> its pages as images (one image, or a zip of them), in the browser. */
+async function convertPdf(f, fmt, q, progress) {
+  const src = await PDFJS.doc(f), mime = fmt === "jpg" ? "image/jpeg" : "image/png", pages = [];
+  for (let i = 0; i < src.numPages; i++) {
+    const page = await src.getPage(i + 1), vp = page.getViewport({ scale: 150 / 72 });
+    const c = el("canvas");
+    c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: g, viewport: vp, annotationMode: PDFJS.lib.AnnotationMode.ENABLE_FORMS }).promise;
+    pages.push({ name: `${baseName(f.name)}_${String(i + 1).padStart(3, "0")}.${fmt}`, bytes: new Uint8Array(await (await toBlob(c, mime, q / 100)).arrayBuffer()) });
+    progress && progress((i + 1) / src.numPages);
+  }
+  if (pages.length === 1) return { name: baseName(f.name) + "." + fmt, blob: new Blob([pages[0].bytes], { type: mime }) };
+  return { name: baseName(f.name) + "_" + fmt + ".zip", blob: makeZip(pages) };
+}
+
+G("convert").mount = simpleTool(G("convert"), {
+  accept: "", multiple: true, stageIcon: "convert", runLabel: { zh: "轉換", en: "Convert" },
+  defaults: { format: "jpg", quality: 90, icoSize: "all" },
+  schemaFor(files, o) {
+    const targets = convertTargets(files);
+    if (!targets.length) return [];
+    const usable = targets.filter(x => x.browser || serverOk());
+    if (!targets.some(x => x.fmt === o.format && (x.browser || serverOk()))) o.format = (usable[0] || targets[0]).fmt;
+    const choices = [];
+    let last = null;
+    for (const x of targets) {
+      const grp = Object.keys(FORMAT_GROUP).find(k => FORMAT_GROUP[k].includes(x.fmt));
+      if (last && grp !== last) choices.push(["-"]);
+      last = grp;
+      const ok = x.browser || serverOk();
+      const lab = L(FORMAT_LABEL[x.fmt]) + (ok ? "" : L({ zh: "（本機版）", en: " (local version)" }));
+      choices.push([x.fmt, lab, !ok]);
+    }
+    return [
+      { key: "format", type: "select", dropdown: true, label: { zh: "轉成", en: "Convert to" }, choices },
+      { key: "quality", type: "number", label: { zh: "品質", en: "Quality" }, min: 1, max: 100, show: oo => ["jpg", "webp", "avif"].includes(oo.format) },
+      { key: "icoSize", type: "select", dropdown: true, label: { zh: "圖示尺寸", en: "Icon size" }, show: oo => oo.format === "ico",
+        choices: [["all", { zh: "全部（16–256，一個檔）", en: "All (16–256, one file)" }], ...ICO_SIZES.map(n => [String(n), n + " × " + n])] },
+    ];
+  },
+  aside(files) {
+    const targets = convertTargets(files);
+    if (targets.length && !targets.some(x => x.browser || serverOk()))
+      return el("p", { class: "aside" }, L({ zh: "影片和聲音要用本機版（ffmpeg）才能轉。", en: "Video and audio need the local version (ffmpeg)." }));
+    if (targets.length) return null;
+    const kinds = new Set(files.map(fileKind));
+    return el("p", { class: "aside" }, kinds.has("other") ?
+      L({ zh: "有不認得的檔案，只能轉圖片、影片、聲音和 PDF。", en: "Some files are not images, video, audio or PDF." }) :
+      L({ zh: "這幾種檔案沒有共同能轉的格式，請分開轉。", en: "These kinds of files have no format in common; convert them separately." }));
+  },
+  async run(files, o, progress) {
+    const targets = convertTargets(files), want = targets.find(x => x.fmt === o.format);
+    if (!want) throw new Error(L({ zh: "這些檔案不能轉成這個格式", en: "These files cannot become that format" }));
+    const q = clampNum(o.quality, 1, 100, 90);
+    // in the browser when every file can be done there; otherwise everything goes to the local server
+    if (want.browser) {
+      const outs = [];
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        outs.push(fileKind(f) === "pdf" ? await convertPdf(f, o.format, q, p => progress((i + p) / files.length)) : await convertImage(f, o.format, q, o));
+        progress((i + 1) / files.length);
+      }
+      return outs;
+    }
+    if (!serverOk()) throw new Error(L({ zh: "這個格式要用本機版（ffmpeg）才能轉", en: "This format needs the local version (ffmpeg)" }));
+    return serverTool("convert", files, { format: o.format, quality: q, kinds: files.map(fileKind) }, progress);
+  },
+});
+
+// ---------------------------------------------------------------- remove hidden information
+
+const FOUND_LABEL = { location: { zh: "拍攝地點", en: "location" }, device: { zh: "相機或裝置", en: "camera or device" }, time: { zh: "時間", en: "time" },
+  author: { zh: "作者", en: "author" }, software: { zh: "軟體", en: "software" }, title: { zh: "標題", en: "title" }, other: { zh: "其他", en: "other" } };
+const foundNote = found => (found.length ?
+  L({ zh: "已移除：", en: "Removed: " }) + found.map(k => L(FOUND_LABEL[k] || FOUND_LABEL.other)).join(LANG === "zh" ? "、" : ", ") :
+  L({ zh: "沒有找到隱藏資訊", en: "No hidden information found" }));
+
+/** Reads an EXIF block (starting at the TIFF header): what kinds of information it holds, and the orientation. */
+function readExif(b, found) {
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let le, orient = 1;
+  try {
+    le = dv.getUint16(0) === 0x4949;
+    const u16 = o => dv.getUint16(o, le), u32 = o => dv.getUint32(o, le);
+    const ifd = (off, depth) => {
+      if (depth > 3 || off < 8 || off + 2 > b.length) return;
+      const n = u16(off);
+      for (let i = 0; i < n; i++) {
+        const e = off + 2 + i * 12;
+        if (e + 12 > b.length) return;
+        const tag = u16(e);
+        if (tag === 0x0112) orient = u16(e + 8);
+        else if (tag === 0x8825) { if (u32(e + 8) + 2 <= b.length && u16(u32(e + 8)) > 1) found.add("location"); }
+        else if (tag === 0x8769) ifd(u32(e + 8), depth + 1);
+        else if ([0x010f, 0x0110, 0xa431, 0xa434, 0xa433, 0x927c].includes(tag)) found.add("device");
+        else if ([0x0132, 0x9003, 0x9004].includes(tag)) found.add("time");
+        else if (tag === 0x0131) found.add("software");
+        else if ([0x013b, 0x8298, 0x9c9d, 0xa430].includes(tag)) found.add("author");
+        else if ([0x010e, 0x9c9b, 0x9c9c, 0x9286].includes(tag)) found.add("title");
+      }
+    };
+    ifd(u32(4), 0);
+  } catch (e) { found.add("other"); }
+  return orient;
+}
+
+/** A JPEG without EXIF, XMP, IPTC and comments (the picture data is copied as it is; the orientation is kept). */
+function stripJpeg(b, found) {
+  if (b[0] !== 0xff || b[1] !== 0xd8) throw new Error("not a JPEG");
+  const parts = [b.subarray(0, 2)];
+  let i = 2, orient = 1;
+  while (i + 4 <= b.length) {
+    if (b[i] !== 0xff) throw new Error("broken JPEG");
+    const m = b[i + 1];
+    if (m === 0xda || m === 0xd9) { parts.push(b.subarray(i)); break; } // the picture data: copied to the end
+    if (m === 0xff) { i++; continue; }
+    const len = (b[i + 2] << 8) | b[i + 3], seg = b.subarray(i, i + 2 + len);
+    const head = String.fromCharCode(...seg.subarray(4, 18));
+    let drop = false;
+    if (m === 0xe1) {
+      drop = true;
+      if (head.startsWith("Exif\0")) orient = readExif(seg.subarray(10), found);
+      else found.add("other");
+    } else if (m === 0xfe || (m >= 0xe3 && m <= 0xed)) { drop = true; found.add("other"); } // comments, IPTC and other application blocks
+    if (!drop) parts.push(seg);
+    i += 2 + len;
+  }
+  if (orient > 1 && orient <= 8) {
+    // the only EXIF kept: which way is up (otherwise turned photos would show sideways)
+    const x = new Uint8Array([0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orient, 0, 0, 0, 0, 0, 0]);
+    parts.splice(1, 0, x);
+  }
+  return new Blob(parts, { type: "image/jpeg" });
+}
+
+/** A PNG without text chunks, EXIF and the time stamp. */
+function stripPng(b, found) {
+  const sig = [137, 80, 78, 71, 13, 10, 26, 10];
+  if (sig.some((v, i) => b[i] !== v)) throw new Error("not a PNG");
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), parts = [b.subarray(0, 8)];
+  let i = 8;
+  while (i + 12 <= b.length) {
+    const len = dv.getUint32(i), type = String.fromCharCode(...b.subarray(i + 4, i + 8)), end = i + 12 + len;
+    if (["tEXt", "zTXt", "iTXt", "eXIf", "tIME"].includes(type)) {
+      if (type === "eXIf") readExif(b.subarray(i + 8, i + 8 + len), found);
+      else if (type === "tIME") found.add("time");
+      else {
+        const key = String.fromCharCode(...b.subarray(i + 8, Math.min(i + 8 + 80, end))).split("\0")[0].toLowerCase();
+        found.add(/author|artist|copyright/.test(key) ? "author" : /software|creat/.test(key) ? "software" : /time|date/.test(key) ? "time" : /title|desc/.test(key) ? "title" : "other");
+      }
+    } else parts.push(b.subarray(i, end));
+    i = end;
+    if (type === "IEND") break;
+  }
+  return new Blob(parts, { type: "image/png" });
+}
+
+/** A WebP without its EXIF and XMP chunks. */
+function stripWebp(b, found) {
+  const tag = (o) => String.fromCharCode(...b.subarray(o, o + 4));
+  if (tag(0) !== "RIFF" || tag(8) !== "WEBP") throw new Error("not a WebP");
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), chunks = [];
+  let i = 12;
+  while (i + 8 <= b.length) {
+    const type = tag(i), len = dv.getUint32(i + 4, true), end = i + 8 + len + (len & 1);
+    if (type === "EXIF") readExif(b.subarray(i + 8 + (tag(i + 8) === "Exif" ? 6 : 0), i + 8 + len), found);
+    else if (type === "XMP ") found.add("other");
+    else chunks.push(b.slice(i, end));
+    i = end;
+  }
+  const vp8x = chunks.find(c => String.fromCharCode(...c.subarray(0, 4)) === "VP8X");
+  if (vp8x) vp8x[8] &= ~0x0c; // the "has EXIF" and "has XMP" flags
+  const size = 4 + chunks.reduce((s, c) => s + c.length, 0), head = new Uint8Array(12);
+  head.set(b.subarray(0, 12));
+  new DataView(head.buffer).setUint32(4, size, true);
+  return new Blob([head, ...chunks], { type: "image/webp" });
+}
+
+/** A GIF without comments and extra application blocks (the animation loop setting stays). */
+function stripGif(b, found) {
+  if (String.fromCharCode(...b.subarray(0, 3)) !== "GIF") throw new Error("not a GIF");
+  const parts = [];
+  let i = 13;
+  if (b[10] & 0x80) i += 3 * (1 << ((b[10] & 7) + 1));
+  parts.push(b.subarray(0, i));
+  const skipBlocks = j => { while (j < b.length && b[j]) j += b[j] + 1; return j + 1; };
+  while (i < b.length) {
+    const start = i;
+    if (b[i] === 0x3b) { parts.push(b.subarray(i, i + 1)); break; }
+    if (b[i] === 0x2c) {
+      let j = i + 10;
+      if (b[i + 9] & 0x80) j += 3 * (1 << ((b[i + 9] & 7) + 1));
+      i = skipBlocks(j + 1);
+      parts.push(b.subarray(start, i));
+    } else if (b[i] === 0x21) {
+      const label = b[i + 1];
+      i = skipBlocks(i + 2);
+      const app = label === 0xff ? String.fromCharCode(...b.subarray(start + 3, start + 14)) : "";
+      if (label === 0xfe || (label === 0xff && !/^(NETSCAPE2\.0|ANIMEXTS1\.0)$/.test(app))) found.add("other");
+      else parts.push(b.subarray(start, i));
+    } else throw new Error("broken GIF");
+  }
+  return new Blob(parts, { type: "image/gif" });
+}
+
+/** A PDF without its document information, XMP metadata and the names on comments. */
+async function stripPdf(f, found) {
+  const { PDFName, PDFDict, PDFRef } = PDFLib;
+  const doc = await PDFDocument.load(await readBytes(f), { ignoreEncryption: true, updateMetadata: false });
+  const ctx = doc.context;
+  const infoRef = ctx.trailerInfo.Info;
+  const info = infoRef && ctx.lookup(infoRef);
+  if (info instanceof PDFDict) {
+    for (const [k] of info.entries()) {
+      const key = k.asString().slice(1);
+      found.add({ Author: "author", Creator: "software", Producer: "software", CreationDate: "time", ModDate: "time", Title: "title", Subject: "title", Keywords: "title" }[key] || "other");
+    }
+    if (infoRef instanceof PDFRef) ctx.delete(infoRef);
+  }
+  ctx.trailerInfo.Info = undefined;
+  const dropKey = (dict, key) => {
+    const v = dict.get(PDFName.of(key));
+    if (!v) return false;
+    dict.delete(PDFName.of(key));
+    if (v instanceof PDFRef) ctx.delete(v);
+    return true;
+  };
+  if (dropKey(doc.catalog, "Metadata")) found.add("other");
+  dropKey(doc.catalog, "PieceInfo");
+  for (const page of doc.getPages()) {
+    if (dropKey(page.node, "Metadata")) found.add("other");
+    dropKey(page.node, "PieceInfo");
+    const annots = page.node.Annots();
+    if (!annots) continue;
+    for (let i = 0; i < annots.size(); i++) {
+      const a = annots.lookup(i);
+      if (!(a instanceof PDFDict)) continue;
+      if (a.get(PDFName.of("T"))) { a.delete(PDFName.of("T")); found.add("author"); } // who wrote a comment
+      if (a.get(PDFName.of("M"))) { a.delete(PDFName.of("M")); found.add("time"); }
+    }
+  }
+  return new Blob([await doc.save()], { type: "application/pdf" });
+}
+
+// ---------------------------------------------------------------- looking at the hidden information
+
+const EXIF_TAGS = { // tag: [kind, label]
+  0x010f: ["device", { zh: "相機廠牌", en: "Camera make" }], 0x0110: ["device", { zh: "相機型號", en: "Camera model" }],
+  0x0131: ["software", { zh: "軟體", en: "Software" }], 0x0132: ["time", { zh: "修改時間", en: "Modified" }],
+  0x013b: ["author", { zh: "作者", en: "Artist" }], 0x8298: ["author", { zh: "版權", en: "Copyright" }],
+  0x010e: ["title", { zh: "說明", en: "Description" }], 0x9c9b: ["title", { zh: "標題", en: "Title" }], 0x9c9c: ["other", { zh: "註解", en: "Comment" }],
+  0x9c9d: ["author", { zh: "作者", en: "Author" }], 0x9c9e: ["title", { zh: "關鍵字", en: "Keywords" }], 0x9c9f: ["title", { zh: "主旨", en: "Subject" }],
+  0x9003: ["time", { zh: "拍攝時間", en: "Taken" }], 0x9004: ["time", { zh: "數位化時間", en: "Digitised" }],
+  0xa431: ["device", { zh: "機身序號", en: "Serial number" }], 0xa434: ["device", { zh: "鏡頭", en: "Lens" }], 0xa433: ["device", { zh: "鏡頭廠牌", en: "Lens make" }],
+  0xa430: ["author", { zh: "相機擁有者", en: "Camera owner" }], 0x9286: ["other", { zh: "使用者註解", en: "User comment" }],
+  0x927c: ["device", { zh: "相機廠商資料", en: "Maker notes" }], 0xa420: ["other", { zh: "影像 ID", en: "Image ID" }],
+};
+
+/** EXIF (from the TIFF header on) -> [{kind, label, value}]. */
+function exifEntries(b) {
+  const out = [];
+  try {
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), le = dv.getUint16(0) === 0x4949;
+    const u16 = o => dv.getUint16(o, le), u32 = o => dv.getUint32(o, le), i32 = o => dv.getInt32(o, le);
+    const SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+    const value = e => {
+      const type = u16(e + 2), n = u32(e + 4), size = (SIZE[type] || 1) * n, off = size <= 4 ? e + 8 : u32(e + 8);
+      if (off + size > b.length) return null;
+      const bytes = b.subarray(off, off + size);
+      if (type === 2) return new TextDecoder("latin1").decode(bytes).replace(/\0+$/, "").trim();
+      if (type === 3) return Array.from({ length: n }, (_, i) => u16(off + 2 * i));
+      if (type === 4) return Array.from({ length: n }, (_, i) => u32(off + 4 * i));
+      if (type === 5 || type === 10) return Array.from({ length: n }, (_, i) => (type === 5 ? u32 : i32)(off + 8 * i) / (u32(off + 8 * i + 4) || 1));
+      return bytes;
+    };
+    const text = (tag, v) => {
+      if (typeof v === "string") return v;
+      if (v instanceof Uint8Array) {
+        if (tag >= 0x9c9b && tag <= 0x9c9f) return new TextDecoder("utf-16le").decode(v).replace(/\0+$/, "");
+        if (tag === 0x9286) return new TextDecoder(String.fromCharCode(...v.subarray(0, 5)) === "UNICO" ? "utf-16be" : "utf-8").decode(v.subarray(8)).replace(/\0+$/, "").trim();
+        return L({ zh: `${v.length} 位元組`, en: `${v.length} bytes` });
+      }
+      return v ? v.map(x => Math.round(x * 1000) / 1000).join(", ") : "";
+    };
+    const gps = off => {
+      const g = {};
+      for (let i = 0, n = u16(off); i < n; i++) { const e = off + 2 + i * 12; g[u16(e)] = value(e); }
+      const deg = (v, ref) => v && v.length === 3 ? (v[0] + v[1] / 60 + v[2] / 3600) * (/[SW]/.test(ref || "") ? -1 : 1) : null;
+      const lat = deg(g[2], g[1]), lon = deg(g[4], g[3]);
+      if (lat != null && lon != null) out.push({ kind: "location", label: { zh: "經緯度", en: "Coordinates" }, value: lat.toFixed(5) + ", " + lon.toFixed(5), map: [lat, lon] });
+      if (g[6]) out.push({ kind: "location", label: { zh: "海拔", en: "Altitude" }, value: Math.round(g[6][0]) + " m" });
+      if (g[29]) out.push({ kind: "time", label: { zh: "GPS 日期", en: "GPS date" }, value: g[29] });
+    };
+    const ifd = (off, depth) => {
+      if (depth > 3 || off < 8 || off + 2 > b.length) return;
+      for (let i = 0, n = u16(off); i < n; i++) {
+        const e = off + 2 + i * 12;
+        if (e + 12 > b.length) return;
+        const tag = u16(e);
+        if (tag === 0x8769) ifd(u32(e + 8), depth + 1);
+        else if (tag === 0x8825) gps(u32(e + 8));
+        else if (EXIF_TAGS[tag]) {
+          const v = text(tag, value(e));
+          if (v) out.push({ kind: EXIF_TAGS[tag][0], label: EXIF_TAGS[tag][1], value: v });
+        }
+      }
+    };
+    ifd(u32(4), 0);
+  } catch (e) { out.push({ kind: "other", label: "EXIF", value: L({ zh: "讀不懂的資料", en: "unreadable" }) }); }
+  return out;
+}
+
+/** XMP (an XML text) -> a few readable properties. */
+function xmpEntries(xml) {
+  const out = [], seen = new Set();
+  const add = (k, v) => {
+    if (/^(xmlns|rdf|x|stEvt|stRef|xmpMM:(Document|Instance|OriginalDocument)ID)/.test(k) || seen.has(k) || !v.trim()) return;
+    seen.add(k);
+    const kind = /GPS|Location|City|Country/i.test(k) ? "location" : /creator$|Author|Rights|Credit/i.test(k) ? "author" : /Date/i.test(k) ? "time" : /Tool|Software|Producer/i.test(k) ? "software" : /Make|Model|Lens|Serial/i.test(k) ? "device" : "other";
+    out.push({ kind, label: "XMP " + k, value: v.trim().slice(0, 200) });
+  };
+  for (const m of xml.matchAll(/\s([\w]+:[\w]+)="([^"]{1,300})"/g)) add(m[1], m[2]);
+  for (const m of xml.matchAll(/<([\w]+:[\w]+)>([^<]{1,300})<\/\1>/g)) add(m[1], m[2]);
+  for (const m of xml.matchAll(/<([\w]+:[\w]+)>\s*<rdf:(?:Seq|Bag|Alt)>\s*<rdf:li[^>]*>([^<]{1,300})</g)) add(m[1], m[2]);
+  if (!out.length) out.push({ kind: "other", label: "XMP", value: L({ zh: `${xml.length} 字元`, en: `${xml.length} characters` }) });
+  return out;
+}
+
+const latin1 = b => new TextDecoder("latin1").decode(b);
+async function inflate(b) { return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()); }
+
+/** What hidden information a file holds: [{kind, label, value, map?}]; null when the kind of file cannot be read here. */
+async function inspectFile(f) {
+  const kind = fileKind(f), out = [];
+  if (kind === "pdf") {
+    const { PDFName, PDFDict, PDFString, PDFHexString, PDFRawStream } = PDFLib;
+    const doc = await PDFDocument.load(await readBytes(f), { ignoreEncryption: true, updateMetadata: false });
+    const str = v => (v instanceof PDFString || v instanceof PDFHexString ? v.decodeText() : String(v));
+    const info = doc.context.trailerInfo.Info && doc.context.lookup(doc.context.trailerInfo.Info);
+    const PDF_KEYS = { Author: ["author", { zh: "作者", en: "Author" }], Creator: ["software", { zh: "建立的軟體", en: "Created with" }], Producer: ["software", { zh: "轉檔的軟體", en: "Produced by" }],
+      CreationDate: ["time", { zh: "建立時間", en: "Created" }], ModDate: ["time", { zh: "修改時間", en: "Modified" }], Title: ["title", { zh: "標題", en: "Title" }], Subject: ["title", { zh: "主旨", en: "Subject" }], Keywords: ["title", { zh: "關鍵字", en: "Keywords" }] };
+    if (info instanceof PDFDict) for (const [k, v] of info.entries()) {
+      const key = k.asString().slice(1), d = PDF_KEYS[key] || ["other", key];
+      let val = str(v);
+      const m = val.match(/^D:(\d{4})(\d\d)(\d\d)(\d\d)?(\d\d)?/);
+      if (m) val = `${m[1]}-${m[2]}-${m[3]}` + (m[4] ? ` ${m[4]}:${m[5] || "00"}` : "");
+      if (val.trim()) out.push({ kind: d[0], label: d[1], value: val });
+    }
+    const meta = doc.catalog.lookup(PDFName.of("Metadata"));
+    if (meta instanceof PDFRawStream) {
+      let bytes = meta.contents;
+      try { if (String(meta.dict.get(PDFName.of("Filter"))) === "/FlateDecode") bytes = await inflate(bytes); } catch (e) { /* show what there is */ }
+      out.push(...xmpEntries(new TextDecoder().decode(bytes)));
+    }
+    const names = new Set();
+    for (const page of doc.getPages()) {
+      const annots = page.node.Annots();
+      for (let i = 0; annots && i < annots.size(); i++) { const a = annots.lookup(i); const tt = a instanceof PDFDict && a.get(PDFName.of("T")); if (tt) names.add(str(tt)); }
+    }
+    if (names.size) out.push({ kind: "author", label: { zh: "註解的作者", en: "Comment authors" }, value: [...names].join("、") });
+    return out;
+  }
+  if (kind === "video" || kind === "audio") {
+    if (!serverOk()) return null;
+    if (!f._srv) f._srv = await API.upload(f);
+    const { tags } = await API.post("/api/tags", { id: f._srv.id });
+    const KINDS = [["location", "location"], ["iso6709", "location"], ["gps", "location"], ["make", "device"], ["model", "device"], ["creation_time", "time"], ["date", "time"],
+      ["artist", "author"], ["author", "author"], ["encoder", "software"], ["software", "software"], ["title", "title"]];
+    for (const [where, k, v] of tags) {
+      if (/^(language|handler_name|vendor_id|major_brand|minor_version|compatible_brands)$/i.test(k)) continue;
+      const kk = KINDS.find(([pat]) => k.toLowerCase().includes(pat));
+      out.push({ kind: kk ? kk[1] : "other", label: (where === "file" ? "" : where + " · ") + k, value: v });
+    }
+    return out;
+  }
+  if (kind !== "image" && kind !== "gif") return null;
+  const b = await readBytes(f);
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    for (let i = 2; i + 4 <= b.length;) {
+      if (b[i] !== 0xff) break;
+      const m = b[i + 1];
+      if (m === 0xda || m === 0xd9) break;
+      if (m === 0xff) { i++; continue; }
+      const len = (b[i + 2] << 8) | b[i + 3], seg = b.subarray(i + 4, i + 2 + len), head = latin1(seg.subarray(0, 30));
+      if (m === 0xe1 && head.startsWith("Exif\0")) out.push(...exifEntries(seg.subarray(6)));
+      else if (m === 0xe1 && head.startsWith("http://ns.adobe.com/xap/1.0/")) out.push(...xmpEntries(new TextDecoder().decode(seg.subarray(29))));
+      else if (m === 0xed) out.push({ kind: "other", label: "IPTC", value: L({ zh: `${seg.length} 位元組`, en: `${seg.length} bytes` }) });
+      else if (m === 0xfe) out.push({ kind: "other", label: { zh: "註解", en: "Comment" }, value: new TextDecoder().decode(seg).trim() });
+      i += 2 + len;
+    }
+  } else if (b[0] === 0x89 && b[1] === 0x50) {
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    for (let i = 8; i + 12 <= b.length;) {
+      const len = dv.getUint32(i), type = latin1(b.subarray(i + 4, i + 8)), data = b.subarray(i + 8, i + 8 + len);
+      if (type === "eXIf") out.push(...exifEntries(data));
+      else if (type === "tIME") out.push({ kind: "time", label: { zh: "修改時間", en: "Modified" }, value: `${dv.getUint16(i + 8)}-${data[2]}-${data[3]} ${data[4]}:${String(data[5]).padStart(2, "0")}` });
+      else if (type === "tEXt" || type === "zTXt" || type === "iTXt") {
+        const z = data.indexOf(0), key = latin1(data.subarray(0, z));
+        let val = "";
+        try {
+          if (type === "tEXt") val = latin1(data.subarray(z + 1));
+          else if (type === "zTXt") val = latin1(await inflate(data.subarray(z + 2)));
+          else {
+            const comp = data[z + 1];
+            let p2 = data.indexOf(0, z + 3); p2 = data.indexOf(0, p2 + 1);
+            const body = data.subarray(p2 + 1);
+            val = new TextDecoder().decode(comp ? await inflate(body) : body);
+          }
+        } catch (e) { val = "…"; }
+        if (/xmp/i.test(key)) out.push(...xmpEntries(val));
+        else {
+          const k = key.toLowerCase();
+          out.push({ kind: /author|artist|copyright/.test(k) ? "author" : /software|creat/.test(k) ? "software" : /time|date/.test(k) ? "time" : /title|desc/.test(k) ? "title" : "other", label: key, value: val.slice(0, 300) });
+        }
+      }
+      i += 12 + len;
+      if (type === "IEND") break;
+    }
+  } else if (latin1(b.subarray(0, 4)) === "RIFF" && latin1(b.subarray(8, 12)) === "WEBP") {
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    for (let i = 12; i + 8 <= b.length;) {
+      const type = latin1(b.subarray(i, i + 4)), len = dv.getUint32(i + 4, true), data = b.subarray(i + 8, i + 8 + len);
+      if (type === "EXIF") out.push(...exifEntries(latin1(data.subarray(0, 4)) === "Exif" ? data.subarray(6) : data));
+      else if (type === "XMP ") out.push(...xmpEntries(new TextDecoder().decode(data)));
+      i += 8 + len + (len & 1);
+    }
+  } else if (latin1(b.subarray(0, 3)) === "GIF") {
+    let i = 13;
+    if (b[10] & 0x80) i += 3 * (1 << ((b[10] & 7) + 1));
+    const blocks = j => { const parts = []; while (j < b.length && b[j]) { parts.push(b.subarray(j + 1, j + 1 + b[j])); j += b[j] + 1; } return [parts, j + 1]; };
+    while (i < b.length && b[i] !== 0x3b) {
+      if (b[i] === 0x2c) { let j = i + 10; if (b[i + 9] & 0x80) j += 3 * (1 << ((b[i + 9] & 7) + 1)); i = blocks(j + 1)[1]; }
+      else if (b[i] === 0x21) {
+        const label = b[i + 1], [parts, next] = blocks(i + 2);
+        if (label === 0xfe) out.push({ kind: "other", label: { zh: "註解", en: "Comment" }, value: latin1(new Uint8Array(parts.flatMap(x => [...x]))).trim() });
+        else if (label === 0xff && parts[0] && !/^(NETSCAPE2\.0|ANIMEXTS1\.0)$/.test(latin1(parts[0]))) {
+          const id = latin1(parts[0]);
+          if (/XMP/.test(id)) out.push(...xmpEntries(latin1(new Uint8Array(parts.slice(1).flatMap(x => [...x])))));
+          else out.push({ kind: "other", label: { zh: "附加資料", en: "Extra data" }, value: id });
+        }
+        i = next;
+      } else break;
+    }
+  } else return null;
+  return out;
+}
+
+/** The hidden information of the files, as a list per file. */
+async function inspectView(files) {
+  const box = el("div", { class: "metaview" });
+  for (const f of files) {
+    let entries;
+    try { entries = await inspectFile(f); } catch (e) { entries = [{ kind: "other", label: L({ zh: "讀取失敗", en: "Could not read" }), value: e.message }]; }
+    const rows = !entries ? [el("p", { class: "aside" }, fileKind(f) === "video" || fileKind(f) === "audio" ?
+        L({ zh: "網頁版看不到影片和聲音裡的資訊（本機版可以）", en: "The web version cannot read video and audio (the local version can)" }) :
+        L({ zh: "這種檔案還看不了", en: "This kind of file cannot be read yet" }))] :
+      !entries.length ? [el("p", { class: "aside" }, L({ zh: "沒有找到隱藏資訊", en: "No hidden information found" }))] :
+      entries.map(x => el("div", { class: "metarow" },
+        el("span", { class: "metakind k-" + x.kind }, L(FOUND_LABEL[x.kind] || FOUND_LABEL.other)),
+        el("span", { class: "metaname" }, L(x.label)),
+        el("span", { class: "metaval" }, x.value, x.map ? el("a", { href: `https://www.openstreetmap.org/?mlat=${x.map[0]}&mlon=${x.map[1]}#map=15/${x.map[0]}/${x.map[1]}`, target: "_blank", rel: "noopener" }, L({ zh: " 地圖 ↗", en: " map ↗" })) : null)));
+    box.append(el("section", { class: "metafile" }, el("h4", {}, icon("file", 15), f.name, entries && entries.length ? el("span", { class: "count" }, L({ zh: ` ${entries.length} 項`, en: ` ${entries.length} items` })) : null), ...rows));
+  }
+  return box;
+}
+
+G("meta").mount = simpleTool(G("meta"), {
+  accept: "", multiple: true, stageIcon: "shield", runLabel: { zh: "全部移除", en: "Remove all" },
+  preview: inspectView, previewClass: "plain",
+  async run(files, o, progress) {
+    const outs = [], toServer = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i], kind = fileKind(f), found = new Set();
+      const ext = (f.name.match(/\.[^.]+$/) || [""])[0];
+      const name = baseName(f.name) + "_clean" + ext;
+      let blob = null;
+      if (kind === "pdf") blob = await stripPdf(f, found);
+      else if (kind === "image" || kind === "gif") {
+        const b = await readBytes(f);
+        if (b[0] === 0xff && b[1] === 0xd8) blob = stripJpeg(b, found);
+        else if (b[0] === 0x89 && b[1] === 0x50) blob = stripPng(b, found);
+        else if (b[0] === 0x52 && b[8] === 0x57) blob = stripWebp(b, found);
+        else if (b[0] === 0x47 && b[1] === 0x49) blob = stripGif(b, found);
+      }
+      if (blob) outs.push({ name, blob, note: foundNote([...found]) });
+      else if (kind === "video" || kind === "audio") toServer.push(f);
+      else throw new Error(f.name + L({ zh: "：這種檔案還不能處理（可以用 JPG、PNG、WebP、GIF、PDF、影片、聲音）", en: ": this kind of file is not supported yet (JPG, PNG, WebP, GIF, PDF, video and audio are)" }));
+      progress((i + 1) / files.length);
+    }
+    if (toServer.length) {
+      if (!serverOk()) throw new Error(L({ zh: "影片和聲音要用本機版（ffmpeg）處理", en: "Video and audio need the local version (ffmpeg)" }));
+      const res = await serverTool("meta.strip", toServer, {}, progress);
+      for (const r of res) outs.push({ ...r, note: foundNote(r.note || []) });
+    }
+    return outs;
+  },
+});
+
+// ---------------------------------------------------------------- clipboard inspector
+
+/** One card per format in a paste or a drop: plain text, HTML (shown and as source), links, images and other files. */
+function inspectTransfer(dt, how) {
+  const cards = [];
+  const sizeOf = n => L({ zh: `${n.toLocaleString()} 字元`, en: `${n.toLocaleString()} characters` });
+  const card = (type, meta, body, save) => el("section", { class: "cbcard pop" },
+    el("div", { class: "cbhead" }, el("code", {}, type), el("span", { class: "count" }, meta), el("span", { class: "grow" }), save || null),
+    body);
+  const saveBtn = (blob, name) => btn("download", t("download"), () => saveBlob(blob, name), "ghost small");
+  for (const type of dt.types) {
+    if (type === "Files") continue;
+    const v = dt.getData(type);
+    if (type === "text/html") {
+      // shown in a frame that may not run scripts
+      const frame = el("iframe", { class: "cbframe", sandbox: "", srcdoc: v });
+      const src = el("pre", { class: "cbpre" }, v);
+      src.style.display = "none";
+      const seg = el("div", { class: "seg" }, [[0, { zh: "顯示", en: "Rendered" }], [1, { zh: "原始碼", en: "Source" }]].map(([i, lab]) =>
+        el("button", { class: i ? "" : "on", onclick: e => {
+          frame.style.display = i ? "none" : ""; src.style.display = i ? "" : "none";
+          $$("button", seg).forEach(b => b.classList.toggle("on", b === e.currentTarget));
+        } }, L(lab))));
+      cards.push(card(type, sizeOf(v.length), el("div", {}, seg, frame, src), saveBtn(new Blob([v], { type }), "clipboard.html")));
+    } else if (type === "text/uri-list") {
+      const links = v.split(/\r?\n/).filter(x => x && !x.startsWith("#"));
+      cards.push(card(type, L({ zh: `${links.length} 個連結`, en: `${links.length} links` }),
+        el("ul", { class: "cblinks" }, links.map(u => el("li", {}, el("a", { href: u, target: "_blank", rel: "noopener noreferrer" }, u))))));
+    } else {
+      cards.push(card(type, sizeOf(v.length), el("pre", { class: "cbpre" }, v.length > 200000 ? v.slice(0, 200000) + "\n…" : v),
+        saveBtn(new Blob([v], { type: "text/plain" }), "clipboard.txt")));
+    }
+  }
+  for (const f of dt.files) {
+    const meta = [f.type || L({ zh: "不明類型", en: "unknown type" }), fmtSize(f.size), f.lastModified ? new Date(f.lastModified).toLocaleString() : null].filter(Boolean).join(" · ");
+    let body;
+    if (f.type.startsWith("image/")) {
+      const img = el("img", { class: "cbimg", src: URL.createObjectURL(f), alt: "" });
+      const dims = el("span", { class: "count" });
+      img.onload = () => { dims.textContent = img.naturalWidth + " × " + img.naturalHeight; };
+      body = el("div", {}, img, dims);
+    } else body = el("div", { class: "cbfile" }, fileThumb(f, 90));
+    cards.push(card("File · " + f.name, meta, body, saveBtn(f, f.name)));
+  }
+  const summary = el("div", { class: "cbsum" }, el("b", {}, how),
+    dt.types.length ? dt.types.map(x => el("code", {}, x)) : L({ zh: "（是空的）", en: "(empty)" }));
+  return [summary, ...cards];
+}
+
+G("clipboard").mount = (body) => {
+  body.append(toolHead(G("clipboard")));
+  const out = el("div", { class: "cbout" });
+  const stage = el("div", { class: "stage cbstage", tabindex: 0 },
+    el("div", { class: "stage-inner" }, el("div", { class: "stage-icon" }, icon("copy", 54)),
+      el("div", { class: "stage-title" }, L({ zh: "按 Ctrl+V 貼上", en: "Press Ctrl+V" })),
+      el("div", { class: "stage-sub" }, L({ zh: "或把東西拖進來", en: "or drop something here" }))));
+  const show = (dt, how) => { out.replaceChildren(...inspectTransfer(dt, how)); stage.classList.add("small"); };
+  // this tool reads pastes and drops itself (no tool takes them while it is open)
+  const onPaste = e => { if (!body.isConnected || !e.clipboardData) return; e.preventDefault(); show(e.clipboardData, L({ zh: "貼上的格式：", en: "Pasted formats:" })); };
+  const onDrop = e => { if (!body.isConnected || !e.dataTransfer) return; show(e.dataTransfer, L({ zh: "拖進來的格式：", en: "Dropped formats:" })); };
+  window.addEventListener("paste", onPaste);
+  window.addEventListener("drop", onDrop);
+  body.append(stage, out);
+  stage.focus({ preventScroll: true });
+  return () => { window.removeEventListener("paste", onPaste); window.removeEventListener("drop", onDrop); };
+};

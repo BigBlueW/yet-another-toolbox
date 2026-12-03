@@ -1,28 +1,35 @@
 // Page setup: home page, sections, the table of contents, switching tools, language.
 
-const SECTIONS = { pdf: PDF_TOOLS, media: MEDIA_TOOLS };
-const EDITOR_CARD = { id: "editor", icon: "film", title: { zh: "影片剪輯", en: "Video editor" }, brief: { zh: "多軌剪輯影片", en: "Multi-track video editing" },
-  desc: { zh: "多軌剪輯：字幕、貼圖、變速，輸出 MP4。", en: "Multi-track editing: subtitles, stickers, speed; export MP4." } };
-/** What kind of files each tool takes (for the home page's drop suggestions). */
-const ACCEPTS = { img2pdf: IMG, imgconvert: IMG, gifimages: IMG, gifvideo: VIDEO, vcompress: VIDEO, vaudio: VIDEO + ",audio/*", vspeed: VIDEO, editor: VIDEO + ",audio/*" };
-const acceptOf = id => ACCEPTS[id] || PDF;
+const SECTIONS = { general: GENERAL_TOOLS, pdf: PDF_TOOLS, image: IMAGE_TOOLS, video: VIDEO_TOOLS };
+const SECTION_TITLE = { general: { zh: "通用", en: "Any file" }, pdf: { zh: "PDF", en: "PDF" }, image: { zh: "圖片", en: "Images" }, video: { zh: "影片", en: "Video" } };
+/** What kind of files a tool takes (for the home page's drop suggestions). */
+const acceptOf = tool => tool.accept ?? PDF;
+const findTool = (tab, id) => (SECTIONS[tab] ? SECTIONS[tab].find(x => x.id === id) : null);
+/** Old addresses (from before the sections were split) -> [tab, tool]. */
+const OLD_HASH = {
+  "media/imgconvert": ["image", "imgresize"], "media/bgremove": ["image", "bgremove"], "media/gifimages": ["image", "gifimages"],
+  "media/gifvideo": ["video", "gifvideo"], "media/vcompress": ["video", "vcompress"], "media/vaudio": ["general", "convert"],
+  "media/vspeed": ["video", "vspeed"], "media": ["image"], "editor": ["video", "editor"],
+};
 
 const App = {
   tab: "home",
-  tool: { pdf: "pages", media: "imgconvert" },
+  tool: { general: "convert", pdf: "pages", image: "imgresize", video: "vcompress" },
   cleanup: null,
   editorReady: false,
 
   /** Shows a page (and a tool in it); incoming: files handed over from another tool or the home page. */
   open(tab, toolId, incoming) {
-    if (!SECTIONS[tab] && tab !== "editor" && tab !== "home") tab = "home";
+    const old = OLD_HASH[tab + (toolId ? "/" + toolId : "")] || (tab === "media" ? OLD_HASH.media : null);
+    if (old) [tab, toolId] = old;
+    if (!SECTIONS[tab] && tab !== "home") tab = "home";
     // tools that cannot run here are not opened: explain instead (and stay where we are)
     if (SECTIONS[tab]) {
-      const want = SECTIONS[tab].find(x => x.id === (toolId || this.tool[tab]));
+      const want = findTool(tab, toolId || this.tool[tab]);
       const usable = SECTIONS[tab].filter(x => !isLocked(x));
       let popup = null;
       if (want && isLocked(want)) {
-        if (toolId || !usable.length) popup = toolId ? want.title : { zh: t("media.locked"), en: t("media.locked") };
+        if (toolId || !usable.length) popup = toolId ? want.title : SECTION_TITLE[tab];
         else toolId = usable[0].id;
       }
       if (popup) {
@@ -32,18 +39,23 @@ const App = {
       }
     }
     this.shown = true;
-    if (toolId && SECTIONS[tab] && SECTIONS[tab].some(x => x.id === toolId)) this.tool[tab] = toolId;
+    if (toolId && findTool(tab, toolId)) this.tool[tab] = toolId;
     this.tab = tab;
     const hash = "#" + tab + (SECTIONS[tab] ? "/" + this.tool[tab] : "");
     if (location.hash !== hash) history.replaceState(null, "", hash);
+    const editing = tab === "video" && this.tool.video === "editor";
     $$("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
     $("#tab-home").classList.toggle("active", tab === "home");
     $("#tab-tools").classList.toggle("active", !!SECTIONS[tab]);
-    $("#tab-editor").classList.toggle("active", tab === "editor");
+    $("#tab-tools").classList.toggle("ed", editing);
+    $("#tab-editor").classList.toggle("active", editing);
     if (this.cleanup) { this.cleanup(); this.cleanup = null; }
     setPageDrop(null);
     if (tab === "home") return home();
-    if (tab === "editor") {
+    this.drawToc();
+    const body = $("#toolbody");
+    body.innerHTML = "";
+    if (editing) {
       if (!this.editorReady) { editorInit($("#tab-editor")); this.editorReady = true; }
       editorActivate();
       if (incoming && incoming.length) tlAddFiles(incoming);
@@ -55,10 +67,7 @@ const App = {
       }
       return;
     }
-    this.drawToc();
-    const tool = SECTIONS[tab].find(x => x.id === this.tool[tab]);
-    const body = $("#toolbody");
-    body.innerHTML = "";
+    const tool = findTool(tab, this.tool[tab]);
     body.classList.remove("enter");
     void body.offsetWidth;
     body.classList.add("enter");
@@ -74,10 +83,21 @@ const App = {
     for (const tool of SECTIONS[this.tab]) {
       if (tool.group) toc.append(el("h4", {}, el("i", {}, String(++g).padStart(2, "0")), L(tool.group)));
       const locked = isLocked(tool);
-      toc.append(el("button", { class: (tool.id === this.tool[this.tab] ? "active " : "") + (locked ? "locked" : ""), title: locked ? t("locked") : null, onclick: () => this.open(this.tab, tool.id) },
+      toc.append(el("button", { class: (tool.id === this.tool[this.tab] ? "active " : "") + (locked ? "locked" : ""), title: locked ? t("locked") : L(tool.title), onclick: () => this.open(this.tab, tool.id) },
         icon(tool.icon, 18), el("span", {}, L(tool.title)), locked ? icon("lock", 13) : null));
     }
   },
+};
+
+// ---------------------------------------------------------------- favourites (kept in this browser)
+
+const Favs = {
+  get() {
+    try { return JSON.parse(localStorage.getItem("yatb.favs") || "[]").filter(k => findTool(...k.split("/"))); }
+    catch (e) { return []; }
+  },
+  set(keys) { localStorage.setItem("yatb.favs", JSON.stringify(keys)); },
+  toggle(key) { const f = this.get(); this.set(f.includes(key) ? f.filter(k => k !== key) : [...f, key]); },
 };
 
 // ---------------------------------------------------------------- home page
@@ -86,28 +106,67 @@ function home() {
   const root = $("#tab-home");
   document.title = "Yet Another Toolbox";
   let pending = null;   // files dropped on the home page, waiting for a tool
-  const cards = [];
+  let cards = [];
   const search = el("input", { type: "text", class: "home-search", placeholder: t("home.search"), oninput: () => filter() });
   const dropped = el("div", { class: "home-dropped" });
   const empty = el("p", { class: "home-empty" }, t("home.nomatch"));
+  const openTool = (tab, tool) => {
+    const files = pending && pending.filter(f => accepts(acceptOf(tool), f));
+    App.open(tab, tool.id, files && files.length ? files : null);
+  };
 
-  const card = (tab, tool, n) => {
-    const locked = isLocked(tool);
+  const card = (tab, tool, n, inFavs) => {
+    const locked = isLocked(tool), key = tab + "/" + tool.id;
+    const fav = Favs.get().includes(key);
+    const star = el("span", { class: "hstar nodrag" + (fav ? " on" : ""), role: "button", title: L(fav ? { zh: "從我的最愛移除", en: "Remove from favourites" } : { zh: "加到我的最愛", en: "Add to favourites" }),
+      onclick: e => { e.stopPropagation(); Favs.toggle(key); drawFavs(); syncStars(); } }, icon("star", 17));
     const c = el("button", { class: "hcard" + (locked ? " locked" : ""), title: locked ? t("locked") : null, style: { animationDelay: Math.min(n * 30, 500) + "ms" }, onclick: () => {
-      const files = pending && pending.filter(f => accepts(acceptOf(tool.id), f));
-      App.open(tab, tool.id, files && files.length ? files : null);
+      if (performance.now() - (SortList.lastDrop || 0) < 300) return; // the click that ends a drag does not open the tool
+      openTool(tab, tool);
     } }, el("span", { class: "hicon" }, icon(tool.icon, 24)),
       el("span", { class: "htitle" }, L(tool.title), locked ? icon("lock", 14) : null, tool.id === "editor" && !LOCAL ? el("span", { class: "partial" }, t("partial")) : null),
-      el("span", { class: "hdesc" }, L(tool.brief || tool.desc))); // the home page only says what a tool is
+      el("span", { class: "hdesc" }, L(tool.brief || tool.desc)), star); // the home page only says what a tool is
     c._locked = locked;
     c._text = [L(tool.title), L(tool.desc), tool.title.zh, tool.title.en, tool.desc.zh, tool.desc.en, tool.id].join(" ").toLowerCase();
-    c._id = tool.id;
+    c._tool = tool;
+    c._key = key;
+    c._fav = inFavs;
     cards.push(c);
     return c;
   };
-  const section = (title, tab, tools, start, extra) => el("section", { class: "hsec" },
-    el("h3", {}, el("i", {}, String(start).padStart(2, "0")), title),
-    el("div", { class: "hgrid" }, tools.map((tool, i) => card(tab, tool, start * 6 + i))),
+  const syncStars = () => {
+    const f = Favs.get();
+    for (const c of cards) {
+      const on = f.includes(c._key), s = c.querySelector(".hstar");
+      s.classList.toggle("on", on);
+      s.title = L(on ? { zh: "從我的最愛移除", en: "Remove from favourites" } : { zh: "加到我的最愛", en: "Add to favourites" });
+    }
+  };
+
+  // my favourites: drag to reorder; the section is not shown while it is empty
+  const favNodes = new Map();
+  const favGrid = el("div", { class: "hgrid favgrid" });
+  const favSec = el("section", { class: "hsec favsec" }, el("h3", {}, el("i", {}, "★"), L({ zh: "我的最愛", en: "Favourites" })), favGrid);
+  const favList = new SortList(favGrid, {
+    group: "favs",
+    node: k => {
+      if (!favNodes.has(k)) { const [tab, id] = k.split("/"); favNodes.set(k, card(tab, findTool(tab, id), 0, true)); }
+      return favNodes.get(k);
+    },
+    onChange: l => Favs.set(l.keys),
+  });
+  const drawFavs = () => {
+    const keys = Favs.get();
+    for (const [k, n] of favNodes) if (!keys.includes(k)) { favNodes.delete(k); cards = cards.filter(c => c !== n); }
+    favList.set(keys);
+    favList.select([]);
+    favSec.classList.toggle("none", !keys.length);
+    filter();
+  };
+
+  const section = (tab, start, extra) => el("section", { class: "hsec" },
+    el("h3", {}, el("i", {}, String(start).padStart(2, "0")), L(SECTION_TITLE[tab])),
+    el("div", { class: "hgrid" }, SECTIONS[tab].map((tool, i) => card(tab, tool, start * 6 + i))),
     extra || null);
 
   const filter = () => {
@@ -115,11 +174,11 @@ function home() {
     let shown = 0;
     for (const c of cards) {
       const okText = !q || q.split(/\s+/).every(w => c._text.includes(w));
-      const okFile = !pending || (!c._locked && pending.some(f => accepts(acceptOf(c._id), f)));
+      const okFile = !pending || (!c._locked && pending.some(f => accepts(acceptOf(c._tool), f)));
       c.classList.toggle("hide", !okText);
       c.classList.toggle("dim", !okFile);
       c.classList.toggle("match", !!pending && okFile);
-      if (okText) shown++;
+      if (okText && !c._fav) shown++;
     }
     $$(".hsec", root).forEach(s => s.classList.toggle("hide", !$$(".hcard:not(.hide)", s).length));
     empty.style.display = shown ? "none" : "";
@@ -141,15 +200,16 @@ function home() {
         el("a", { href: "https://github.com/BigBlueW/yet-another-toolbox", target: "_blank", rel: "noopener" }, "GitHub ↗")),
       el("div", { class: "home-searchwrap" }, icon("zoomIn", 20), search),
       dropped),
-    section(L({ zh: "PDF", en: "PDF" }), "pdf", PDF_TOOLS, 1),
-    section(L({ zh: "圖片・影片", en: "Images & video" }), "media", MEDIA_TOOLS, 2,
+    favSec,
+    section("general", 1),
+    section("pdf", 2),
+    section("image", 3,
       el("p", { class: "home-foot" }, L({ zh: "要修單張圖片，可以用 ", en: "To edit a single image, try " }),
         el("a", { href: "https://www.photopea.com/", target: "_blank", rel: "noopener" }, "Photopea ↗"), L({ zh: "（外部網站）。", en: " (an outside website)." }))),
-    section(L({ zh: "剪輯", en: "Editing" }), "editor", [EDITOR_CARD], 3),
+    section("video", 4),
     empty,
     credits()));
-  // tools of the editor section open the editor itself
-  $$(".hsec:nth-of-type(3) .hcard", root).forEach(c => { c.onclick = () => App.open("editor", null, pending && pending.filter(f => accepts(acceptOf("editor"), f))); });
+  drawFavs();
   setPageDrop("", fs => setPending(fs));
   filter();
   search.focus({ preventScroll: true });
@@ -165,6 +225,7 @@ function credits() {
       a("PDF.js", "https://github.com/mozilla/pdf.js", L({ zh: "畫 PDF 頁面（Apache 2.0）", en: "drawing PDF pages (Apache 2.0)" })),
       a("FFmpeg", "https://ffmpeg.org/", L({ zh: "影片、聲音、GIF（本機版）", en: "video, audio, GIF (local version)" })),
       a("Ghostscript", "https://www.ghostscript.com/", L({ zh: "壓縮 PDF、密碼（本機版）", en: "PDF compression, passwords (local version)" })),
+      a("MuPDF", "https://mupdf.com/", L({ zh: "塗黑時刪掉文字（本機版，有裝才用）", en: "removing text when redacting (local version, if installed)" })),
       a("ImageMagick", "https://imagemagick.org/", L({ zh: "圖片轉檔（本機版，有裝才用）", en: "image conversion (local version, if installed)" })),
       a("Noto Serif TC", "https://fonts.google.com/noto/specimen/Noto+Serif+TC", L({ zh: "字型（OFL）", en: "font (OFL)" })),
       a("LXGW WenKai TC", "https://github.com/lxgw/LxgwWenkaiTC", L({ zh: "字型（OFL）", en: "font (OFL)" })),
@@ -183,9 +244,13 @@ function setLang(lang) {
   if (App.editorReady) editorRelabel();
 }
 
+const editingNow = () => App.tab === "video" && App.tool.video === "editor";
 $$("#tabs button").forEach(b => b.onclick = () => App.open(b.dataset.tab));
-$("#lang").onclick = () => { setLang(LANG === "zh" ? "en" : "zh"); if (App.tab !== "editor") App.open(App.tab); };
-window.addEventListener("hashchange", () => { const [tab, tool] = location.hash.slice(1).split("/"); if (tab !== App.tab || (tool && tool !== App.tool[tab])) App.open(tab, tool); });
+$("#lang").onclick = () => { setLang(LANG === "zh" ? "en" : "zh"); if (editingNow()) App.drawToc(); else App.open(App.tab); };
+window.addEventListener("hashchange", () => {
+  const [tab, tool] = location.hash.slice(1).split("/");
+  if (tab !== App.tab || (tool && tool !== App.tool[tab])) App.open(tab, tool);
+});
 
 setLang(LANG);
 (async () => {

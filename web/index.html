@@ -23,9 +23,10 @@
   <a class="brand" href="#home">Yet Another <em>Toolbox</em></a>
   <nav id="tabs">
     <button data-tab="home"><span data-i18n="tab.home"></span></button>
+    <button data-tab="general"><span data-i18n="tab.general"></span></button>
     <button data-tab="pdf"><span data-i18n="tab.pdf"></span></button>
-    <button data-tab="media"><span data-i18n="tab.media"></span></button>
-    <button data-tab="editor"><span data-i18n="tab.editor"></span></button>
+    <button data-tab="image"><span data-i18n="tab.image"></span></button>
+    <button data-tab="video"><span data-i18n="tab.video"></span></button>
   </nav>
   <span class="grow"></span>
   <button id="lang" type="button"></button>
@@ -36,8 +37,8 @@
   <section id="tab-tools" class="tab">
     <aside class="toc" id="toc"></aside>
     <div class="toolbody" id="toolbody"></div>
+    <div id="tab-editor" class="tab"></div>
   </section>
-  <section id="tab-editor" class="tab"></section>
 </main>
 
 <div id="dropveil"><div><span data-i18n="drop.release"></span></div></div>
@@ -48,7 +49,9 @@
 <script src="js/icons.js"></script>
 <script src="js/core.js"></script>
 <script src="js/pdf-tools.js"></script>
+<script src="js/pdf-edit.js"></script>
 <script src="js/media.js"></script>
+<script src="js/general.js"></script>
 <script src="js/editor.js"></script>
 <script src="js/app.js"></script>
 </body>

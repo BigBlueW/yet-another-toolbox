@@ -53,6 +53,8 @@ const pdfOut = (bytes, name) => ({ name, blob: new Blob([bytes], { type: "applic
 
 /**
  * cfg: {accept, multiple, ordered, autorun, schema, defaults, needs, runLabel, run(files, opts, progress) -> outputs}
+ * optional: schemaFor(files) -> schema (options that depend on the files), preview(files, opts) -> element (live preview),
+ * aside(files, opts) -> element or null (a short note under the options).
  */
 function simpleTool(tool, cfg) {
   return (body, incoming) => {
@@ -73,7 +75,22 @@ function simpleTool(tool, cfg) {
     const list = new SortList(grid, {
       group: tool.id, sortable: !!cfg.ordered, tail: cfg.multiple ? tail : null,
       node: k => nodes.get(k) || nodes.set(k, fileCard(files.get(k), k)).get(k),
+      onChange: () => refreshPreview(),
     });
+    const pvBox = el("div", { class: "livepv " + (cfg.previewClass || "") });
+    let pvTimer = 0, pvGen = 0;
+    const refreshPreview = () => {
+      if (!cfg.preview) return;
+      clearTimeout(pvTimer);
+      pvTimer = setTimeout(async () => {
+        const my = ++pvGen, fs = list.keys.map(k => files.get(k));
+        if (!fs.length) return;
+        pvBox.classList.add("busy");
+        try { const e = await cfg.preview(fs, opts); if (my === pvGen) pvBox.replaceChildren(e); }
+        catch (e) { if (my === pvGen) pvBox.replaceChildren(el("div", { class: "error" }, String(e.message || e))); }
+        pvBox.classList.remove("busy");
+      }, 200);
+    };
     const fileCard = (f, k) => el("div", { class: "fcard pop" },
       el("div", { class: "fthumb" }, fileThumb(f, 160)),
       el("div", { class: "fname", title: f.name }, f.name),
@@ -83,10 +100,20 @@ function simpleTool(tool, cfg) {
     const prog = progressBar();
     const results = el("div", { class: "results" });
     const runBtn = btn("sparkle", L(cfg.runLabel) || t("run"), () => run(), "primary big");
+    const optBox = el("div", {}), asideBox = el("div", {});
+    const changed = () => { persist(); refreshPreview(); drawAside(); };
+    const drawAside = () => { asideBox.replaceChildren(cfg.aside ? cfg.aside(list.keys.map(k => files.get(k)), opts) || "" : ""); };
+    let lastSchema = null;
+    const drawOptions = () => {
+      const schema = cfg.schemaFor ? cfg.schemaFor(list.keys.map(k => files.get(k)), opts) : cfg.schema;
+      const sig = JSON.stringify(schema && schema.map(o => [o.key, o.choices]));
+      if (sig === lastSchema) return;
+      lastSchema = sig;
+      optBox.replaceChildren(schema && schema.length ? optionsPanel(schema, opts, changed) : "");
+    };
     const side = el("div", { class: "side note-paper" },
       el("div", { class: "side-title" }, icon("sliders", 16), t("options")),
-      cfg.schema && cfg.schema.length ? optionsPanel(cfg.schema, opts, persist) : null,
-      runBtn, prog);
+      optBox, asideBox, runBtn, prog);
     const clearBtn = btn("x", t("clear"), () => { files.clear(); list.set([]); results.innerHTML = ""; draw(); }, "ghost small");
     const add = fs => {
       fs = fs.filter(f => accepts(cfg.accept, f));
@@ -120,7 +147,10 @@ function simpleTool(tool, cfg) {
       work.innerHTML = "";
       if (!list.keys.length) { work.append(stage, results); return; }
       grid.classList.toggle("ordered", !!cfg.ordered);
-      work.append(el("div", { class: "split2" }, el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "count" }, list.keys.length + " " + L({ zh: "個檔案", en: "files" })), el("span", { class: "grow" }), clearBtn), grid, results), side));
+      drawOptions();
+      drawAside();
+      refreshPreview();
+      work.append(el("div", { class: "split2" }, el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "count" }, list.keys.length + " " + L({ zh: "個檔案", en: "files" })), el("span", { class: "grow" }), clearBtn), cfg.preview ? pvBox : null, grid, results), side));
     };
     onCardMenu(list, e => {
       const sel = list.selected();
@@ -974,25 +1004,29 @@ async function buildWatermark(bytes, o) {
 // the list
 
 const PDF_TOOLS = [
-  { id: "pages", icon: "layers", group: { zh: "整理", en: "Arrange" }, title: { zh: "合併・整理頁面", en: "Merge & arrange" }, brief: { zh: "合併 PDF、調整頁面順序與方向", en: "Merge PDFs, reorder and rotate pages" },
+  { id: "pages", group: { zh: "常用", en: "Common" }, icon: "layers", title: { zh: "合併・整理頁面", en: "Merge & arrange" }, brief: { zh: "合併 PDF、調整頁面順序與方向", en: "Merge PDFs, reorder and rotate pages" },
     desc: { zh: "", en: "" } },
-  { id: "flip", icon: "printer", title: { zh: "影印機翻面", en: "Printer flip" }, brief: { zh: "雙面列印背面預先轉 180°", en: "Pre-rotate back sides for duplex printing" },
-    desc: { zh: "雙面列印的背面預先轉 180°。", en: "Pre-rotate the back sides for duplex printing." } },
-  { id: "split", icon: "scissors", title: { zh: "拆分", en: "Split" }, brief: { zh: "把 PDF 拆成多個檔案", en: "Split a PDF into several files" },
-    desc: { zh: "在上面選頁（Shift 多選、Ctrl 加選），拖到下面的檔案裡。每一列存成一個 PDF。", en: "Select pages above (Shift for a range, Ctrl to add) and drag them into the files below. Each row becomes a PDF." } },
-  { id: "crop", icon: "crop", title: { zh: "裁切", en: "Crop" }, brief: { zh: "裁掉頁面邊界", en: "Trim page margins" },
-    desc: { zh: "拖框或輸入邊界，可鎖定 A4、Letter 等比例；按住 Shift 以中心縮放。", en: "Drag the box or type the margins; lock to A4, Letter and more. Hold Shift to resize from the centre." } },
-  { id: "booklet", icon: "book", group: { zh: "排版", en: "Layout" }, title: { zh: "小冊子", en: "Booklet" }, brief: { zh: "排成對折小冊子", en: "Lay out a folded booklet" },
-    desc: { zh: "排成對折裝訂的小冊子，雙面列印選「短邊翻頁」。", en: "Lay out pages for a folded booklet; print duplex, flipping on the short edge." } },
-  { id: "nup", icon: "grid", title: { zh: "一張印多頁", en: "Pages per sheet" }, brief: { zh: "多頁印在一張紙上", en: "Several pages on one sheet" }, desc: { zh: "多頁縮印在同一張紙上。", en: "Several pages on one sheet." } },
-  { id: "pagenum", icon: "hash", title: { zh: "頁碼", en: "Page numbers" }, brief: { zh: "加上頁碼", en: "Add page numbers" }, desc: { zh: "加上頁碼。", en: "Add page numbers." } },
-  { id: "watermark", icon: "stamp", title: { zh: "浮水印", en: "Watermark" }, brief: { zh: "加上文字或圖片浮水印", en: "Add a text or image watermark" }, desc: { zh: "加上文字或圖片浮水印。", en: "Add a text or image watermark." } },
-  { id: "img2pdf", icon: "imagesToPdf", group: { zh: "轉換", en: "Convert" }, title: { zh: "圖片轉 PDF", en: "Images to PDF" }, brief: { zh: "圖片合成 PDF", en: "Images into a PDF" }, chain: false,
+  { id: "compress", icon: "compress", needs: ["gs"], title: { zh: "壓縮", en: "Compress" }, brief: { zh: "讓 PDF 變小", en: "Make a PDF smaller" }, desc: { zh: "降低圖片解析度，讓 PDF 變小。", en: "Make a PDF smaller by lowering image resolution." } },
+  { id: "img2pdf", icon: "imagesToPdf", accept: IMG, title: { zh: "圖片轉 PDF", en: "Images to PDF" }, brief: { zh: "圖片合成 PDF", en: "Images into a PDF" }, chain: false,
     desc: { zh: "多張圖片合成 PDF，一張一頁。", en: "Images into one PDF, one per page." } },
   { id: "pdfimg", icon: "pdfToImage", title: { zh: "轉圖片・平面化", en: "To images / flatten" }, brief: { zh: "PDF 轉圖片，或平面化", en: "PDF to images, or flatten" }, desc: { zh: "每頁轉成圖片下載，或存回 PDF：將文字、元件與多層圖層合併到不可編輯的單一圖層（平面化）。", en: "Turn pages into images, or save them back as a PDF that merges text, form fields and layers into a single uneditable layer (flatten)." } },
-  { id: "compress", icon: "compress", needs: ["gs"], title: { zh: "壓縮", en: "Compress" }, brief: { zh: "讓 PDF 變小", en: "Make a PDF smaller" }, desc: { zh: "降低圖片解析度，讓 PDF 變小。", en: "Make a PDF smaller by lowering image resolution." } },
-  { id: "protect", icon: "lock", needs: ["gs"], group: { zh: "密碼", en: "Password" }, title: { zh: "加密碼", en: "Add password" }, brief: { zh: "設定開啟密碼", en: "Set an open password" }, desc: { zh: "設定開啟密碼。", en: "Set a password to open the PDF." } },
+  { id: "split", icon: "scissors", title: { zh: "拆分", en: "Split" }, brief: { zh: "把 PDF 拆成多個檔案", en: "Split a PDF into several files" },
+    desc: { zh: "在上面選頁（Shift 多選、Ctrl 加選），拖到下面的檔案裡。每一列存成一個 PDF。", en: "Select pages above (Shift for a range, Ctrl to add) and drag them into the files below. Each row becomes a PDF." } },
+  { id: "pdfedit", group: { zh: "編輯", en: "Edit" }, icon: "pen", title: { zh: "編輯 PDF", en: "Edit PDF" }, brief: { zh: "加文字、圖片、簽名", en: "Add text, images and signatures" },
+    desc: { zh: "在頁面上加文字、圖片或簽名，可以拖動、縮放。", en: "Put text, images or a signature on the pages; drag and resize them." } },
+  { id: "redact", icon: "redact", title: { zh: "塗黑遮蔽", en: "Redact" }, brief: { zh: "把文字真的刪掉並塗黑", en: "Remove text for good and black it out" },
+    desc: { zh: "選取文字、拉框或搜尋，把內容刪掉並蓋上黑框。", en: "Select text, drag boxes or search, then remove the content under black boxes." } },
+  { id: "pagenum", icon: "hash", title: { zh: "頁碼", en: "Page numbers" }, brief: { zh: "加上頁碼", en: "Add page numbers" }, desc: { zh: "加上頁碼。", en: "Add page numbers." } },
+  { id: "watermark", icon: "stamp", title: { zh: "浮水印", en: "Watermark" }, brief: { zh: "加上文字或圖片浮水印", en: "Add a text or image watermark" }, desc: { zh: "加上文字或圖片浮水印。", en: "Add a text or image watermark." } },
+  { id: "protect", group: { zh: "密碼", en: "Password" }, icon: "lock", needs: ["gs"], title: { zh: "加密碼", en: "Add password" }, brief: { zh: "設定開啟密碼", en: "Set an open password" }, desc: { zh: "設定開啟密碼。", en: "Set a password to open the PDF." } },
   { id: "unlock", icon: "unlock", needs: ["gs"], title: { zh: "移除密碼", en: "Remove password" }, brief: { zh: "移除開啟密碼", en: "Remove the password" }, desc: { zh: "移除開啟密碼。", en: "Remove the password." } },
+  { id: "crop", group: { zh: "列印排版", en: "Print layout" }, icon: "crop", title: { zh: "裁切", en: "Crop" }, brief: { zh: "裁掉頁面邊界", en: "Trim page margins" },
+    desc: { zh: "拖框或輸入邊界，可鎖定 A4、Letter 等比例；按住 Shift 以中心縮放。", en: "Drag the box or type the margins; lock to A4, Letter and more. Hold Shift to resize from the centre." } },
+  { id: "nup", icon: "grid", title: { zh: "一張印多頁", en: "Pages per sheet" }, brief: { zh: "多頁印在一張紙上", en: "Several pages on one sheet" }, desc: { zh: "多頁縮印在同一張紙上。", en: "Several pages on one sheet." } },
+  { id: "booklet", icon: "book", title: { zh: "小冊子", en: "Booklet" }, brief: { zh: "排成對折小冊子", en: "Lay out a folded booklet" },
+    desc: { zh: "排成對折裝訂的小冊子，雙面列印選「短邊翻頁」。", en: "Lay out pages for a folded booklet; print duplex, flipping on the short edge." } },
+  { id: "flip", icon: "printer", title: { zh: "影印機翻面", en: "Printer flip" }, brief: { zh: "雙面列印背面預先轉 180°", en: "Pre-rotate back sides for duplex printing" },
+    desc: { zh: "雙面列印的背面預先轉 180°。", en: "Pre-rotate the back sides for duplex printing." } },
 ];
 
 const T = id => PDF_TOOLS.find(x => x.id === id);
@@ -1163,5 +1197,16 @@ T("protect").mount = simpleTool(T("protect"), {
 T("unlock").mount = simpleTool(T("unlock"), {
   accept: PDF, multiple: true, needs: ["gs"], stageIcon: "unlock", defaults: { password: "" }, runLabel: { zh: "移除密碼", en: "Unlock" },
   schema: [{ key: "password", type: "password", label: { zh: "密碼", en: "Password" } }],
-  run: (files, o, progress) => serverTool("pdf.unlock", files, o, progress),
+  async run(files, o, progress) {
+    // check the password here first: a wrong one gets a clear message instead of an empty file
+    const lib = await PDFJS.load();
+    for (const f of files) {
+      try { await (await lib.getDocument({ data: await readBytes(f), password: o.password, isEvalSupported: false }).promise).destroy(); }
+      catch (e) {
+        if (e.name === "PasswordException") throw new Error(f.name + L(o.password ? { zh: "：密碼不對", en: ": wrong password" } : { zh: "：請輸入密碼", en: ": enter the password" }));
+        throw e;
+      }
+    }
+    return serverTool("pdf.unlock", files, o, progress);
+  },
 });
