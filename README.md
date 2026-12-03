@@ -3,6 +3,9 @@
 A toolbox that runs in your browser and keeps your files on your own computer: PDF tools, image and video tools,
 and a small video editor with subtitles. Yes, many tools like this exist; this one is built for my own needs.
 
+**Web version: <https://bigbluew.github.io/yet-another-toolbox/>** (the PDF tools and video editing work there;
+tools that need ffmpeg or Ghostscript need the local version below).
+
 [中文說明在下面](#中文說明)
 
 ## Start
@@ -27,9 +30,10 @@ Nothing is uploaded to the internet. The page talks only to the small server sta
 
 ### Without the server
 
-The `web/` folder also works as a static site (for example GitHub Pages, or `python3 -m http.server -d web`).
-Then everything that runs in the browser works: all PDF tools except compress and passwords, and editing in the
-video editor. The ffmpeg / Ghostscript tools say that they need the local version.
+The `web/` folder also works as a static site; `.github/workflows/pages.yml` publishes it to GitHub Pages on every
+push. There everything that runs in the browser works: all PDF tools except compress and passwords, and editing in
+the video editor (but not its export). The other tools are shown crossed out. `python3 yatb.py --static` shows the
+page that way on your own computer.
 
 ## Tools
 
@@ -82,7 +86,7 @@ video editor. The ffmpeg / Ghostscript tools say that they need the local versio
 
 **需要**：Python 3（不用另外裝套件）、Ghostscript、ffmpeg。Ubuntu：`sudo apt install ghostscript ffmpeg imagemagick`。
 
-**不開伺服器也能用**：`web/` 資料夾可以直接當靜態網站（例如 GitHub Pages）。這時在瀏覽器裡跑的功能都能用（PDF 工具除了壓縮和密碼、影片剪輯的編輯），要 ffmpeg 或 Ghostscript 的功能會說要用本機版。
+**網頁版**：<https://bigbluew.github.io/yet-another-toolbox/>（每次推上 GitHub 會自動更新）。在瀏覽器裡跑的功能都能用（PDF 工具除了壓縮和密碼、影片剪輯的編輯但不能輸出），要 ffmpeg 或 Ghostscript 的功能會劃掉。在自己電腦上用 `python3 yatb.py --static` 可以看網頁版的樣子。
 
 **PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、影印機翻面（放進來就轉好偶數頁）、拆分（上面選頁拖到下面的檔案）、裁切（拖框，按住 Shift 以中心縮放，可鎖 A4 等比例、自動切白邊）、小冊子、一張印多頁、頁碼、浮水印（都有即時預覽）、圖片轉 PDF、PDF 轉圖片、平面化（每頁變成圖片，不能再改）、壓縮、加／移除密碼。結果可以「接著用」另一個工具。
 
