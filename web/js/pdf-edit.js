@@ -374,7 +374,7 @@ function pdfEditor(tool) {
       work.innerHTML = "";
       if (!st.file) { work.append(dropStage({ accept: PDF, multiple: false, onFiles: load, iconName: "pen" })); return; }
       work.append(el("div", { class: "split2" },
-        el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline" }, icon("file", 16), st.file.name)), results, host),
+        el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline", title: st.file.name }, icon("file", 16), st.file.name)), results, host),
         el("div", { class: "side note-paper" },
           el("div", { class: "side-title" }, icon("plus", 16), L({ zh: "加上", en: "Add" })),
           el("div", { class: "addrow" },
@@ -682,7 +682,7 @@ function redactor(tool) {
       const modeSeg = el("div", { class: "seg modeseg" }, [["text", { zh: "選文字", en: "Select text" }], ["box", { zh: "拉框", en: "Draw boxes" }]].map(([m, lab]) =>
         el("button", { "data-m": m, class: st.mode === m ? "on" : "", onclick: () => setMode(m) }, L(lab))));
       work.append(el("div", { class: "split2" },
-        el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline" }, icon("file", 16), st.file.name), el("span", { class: "grow" }), count), results, host),
+        el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline", title: st.file.name }, icon("file", 16), st.file.name), el("span", { class: "grow" }), count), results, host),
         el("div", { class: "side note-paper" },
           el("div", { class: "side-title" }, icon("sliders", 16), t("options")),
           el("div", { class: "optgrid" },

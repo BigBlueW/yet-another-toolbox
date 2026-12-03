@@ -559,7 +559,7 @@ async function inspectView(files) {
         el("span", { class: "metakind k-" + x.kind }, L(FOUND_LABEL[x.kind] || FOUND_LABEL.other)),
         el("span", { class: "metaname" }, L(x.label)),
         el("span", { class: "metaval" }, x.value, x.map ? el("a", { href: `https://www.openstreetmap.org/?mlat=${x.map[0]}&mlon=${x.map[1]}#map=15/${x.map[0]}/${x.map[1]}`, target: "_blank", rel: "noopener" }, L({ zh: " 地圖 ↗", en: " map ↗" })) : null)));
-    box.append(el("section", { class: "metafile" }, el("h4", {}, icon("file", 15), f.name, entries && entries.length ? el("span", { class: "count" }, L({ zh: ` ${entries.length} 項`, en: ` ${entries.length} items` })) : null), ...rows));
+    box.append(el("section", { class: "metafile" }, el("h4", { title: f.name }, icon("file", 15), f.name, entries && entries.length ? el("span", { class: "count" }, L({ zh: ` ${entries.length} 項`, en: ` ${entries.length} items` })) : null), ...rows));
   }
   return box;
 }

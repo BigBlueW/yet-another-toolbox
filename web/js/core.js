@@ -711,7 +711,7 @@ function showResults(box, outs, inputSize) {
     }
     const card = el("div", { class: "res", style: { animationDelay: i * 60 + "ms" } },
       prev,
-      el("div", { class: "res-info" }, el("div", { class: "res-name" }, o.name), el("div", { class: "res-size" }, sizeText), o.note ? el("div", { class: "res-note" }, o.note) : null),
+      el("div", { class: "res-info" }, el("div", { class: "res-name", title: o.name }, o.name), el("div", { class: "res-size" }, sizeText), o.note ? el("div", { class: "res-note" }, o.note) : null),
       el("div", { class: "res-actions" },
         isPdf && thenMenu(o),
         isMd && MarkdownEditor.thenButton(o),
