@@ -26,6 +26,8 @@ import uuid
 import webbrowser
 import zipfile
 
+import yatb_ai
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")
 TOKEN = secrets.token_urlsafe(24)
@@ -807,7 +809,32 @@ def t_pdf_redact(job, inp, o):
     return [out]
 
 
+
+def t_asr(job, inp, o):
+    """Speech to text: faster-whisper in its own environment (see yatb_ai.py and workers/asr_worker.py)."""
+    need(FFMPEG, "ffmpeg")
+    d = new_dir()
+    ins = [{"path": file_path(fid), "name": FILES[fid]["name"]} for fid in inp]
+    fmts = [f for f in ("txt", "srt", "vtt") if o.get(f, f != "vtt")] or ["txt"]
+    lang = str(o.get("language") or "")
+    spec = {"inputs": ins, "outdir": d, "model": str(o.get("model") or "large-v3-turbo"), "language": lang if lang != "auto" else "",
+            "vad": bool(o.get("vad", True)), "formats": fmts, "traditional": bool(o.get("traditional", True)), "device": "auto", "ffmpeg": FFMPEG}
+    result = []
+
+    def event(e):
+        if e.get("type") == "progress":
+            job["progress"] = max(0.0, min(0.99, float(e.get("p", 0))))
+            job["label"] = e.get("msg", "")
+        elif e.get("type") == "result":
+            result.extend(e["files"])
+    yatb_ai.run_worker(job, "asr", "asr_worker.py", spec, event)
+    if not result:
+        raise RuntimeError("no output")
+    return result[0:1] if len(result) == 1 else result if len(inp) == 1 else [zip_outputs(result, "transcripts.zip")]
+
+
 TOOLS = {
+    "asr": t_asr,
     "pdf.compress": t_pdf_compress, "pdf.images": t_pdf_images, "pdf.protect": t_pdf_protect,
     "pdf.unlock": t_pdf_unlock, "img.convert": t_img_convert, "gif.images": t_gif_images,
     "gif.video": t_gif_video, "video.compress": t_video_compress,
@@ -818,19 +845,19 @@ TOOLS = {
 
 def start_job(tool, inputs, opts):
     jid = uuid.uuid4().hex
-    job = {"state": "running", "progress": 0.0, "outputs": [], "error": None}
+    job = {"id": jid, "state": "running", "progress": 0.0, "outputs": [], "error": None}
     JOBS[jid] = job
 
     def work():
         try:
-            outs = TOOLS[tool](job, inputs, opts)
+            outs = tool(job, inputs, opts) if callable(tool) else TOOLS[tool](job, inputs, opts)
             # a tool may return (path, note) to say something about an output
             job["outputs"] = [dict(register(p[0]), note=p[1]) if isinstance(p, tuple) else register(p) for p in outs]
             job["progress"] = 1.0
             job["state"] = "done"
         except Exception as e:  # reported to the page
             job["error"] = str(e)
-            job["state"] = "error"
+            job["state"] = "cancelled" if job.get("cancel") else "error"
 
     threading.Thread(target=work, daemon=True).start()
     return jid
@@ -902,9 +929,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if q.get("t", [""])[0] != TOKEN:
                 return self.send_error(403)
             if url.path == "/api/caps":
-                return self.send_json({"gs": bool(GS), "ffmpeg": bool(FFMPEG), "qpdf": bool(QPDF),
-                                       "magick": bool(MAGICK), "mutool": bool(MUTOOL),
-                                       "pdfcrypt": bool(QPDF or MUTOOL or GS)})
+                return self.send_json(dict({"gs": bool(GS), "ffmpeg": bool(FFMPEG), "qpdf": bool(QPDF),
+                                            "magick": bool(MAGICK), "mutool": bool(MUTOOL),
+                                            "pdfcrypt": bool(QPDF or MUTOOL or GS)}, **yatb_ai.available()))
+            if url.path == "/api/ai/status":
+                return self.send_json(yatb_ai.status({"gs": GS, "ffmpeg": FFMPEG, "mutool": MUTOOL, "qpdf": QPDF}))
             m = re.fullmatch(r"/api/job/(\w+)", url.path)
             if m:
                 job = JOBS.get(m.group(1))
@@ -995,6 +1024,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     file_path(fid)
                 return self.send_json({"job": start_job(body["tool"], body.get("inputs", []),
                                                         body.get("options", {}))})
+            if url.path == "/api/ai/install":
+                if body.get("id") not in yatb_ai.COMPONENTS:
+                    return self.send_json({"error": "unknown component"}, 400)
+                return self.send_json({"job": start_job(lambda job, _i, _o: yatb_ai.install(job, body["id"]) or [], [], {})})
+            if url.path == "/api/ai/remove":
+                yatb_ai.remove(str(body.get("id")))
+                return self.send_json({"ok": True})
+            if url.path == "/api/ai/python":
+                yatb_ai.set_python(str(body.get("id")), str(body.get("path") or ""))
+                return self.send_json({"ok": True})
+            if url.path == "/api/cancel":
+                job = JOBS.get(str(body.get("job")))
+                if job and job["state"] == "running":
+                    job["cancel"] = True
+                    yatb_ai.kill(job["id"])
+                return self.send_json({"ok": True})
             if url.path == "/api/grab":
                 return self.send_json(grab(str(body.get("src", ""))))
             if url.path == "/api/page":

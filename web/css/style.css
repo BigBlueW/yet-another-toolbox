@@ -615,3 +615,26 @@ dialog.signmodal { max-width: 640px; }
   .xf-qr { width: 190px; height: 190px; }
   .xf-input { font-size: 30px; }
 }
+
+/* ---------------------------------------------------------------- settings panel, AI tools */
+#settings { margin-right: -10px; color: var(--ink-2); }
+dialog.settings { max-width: 560px; width: min(560px, 92vw); }
+dialog.settings h3 { display: flex; align-items: center; gap: 10px; font-size: 22px; margin-bottom: 14px; }
+dialog.settings h3 .ic { color: var(--red); }
+.setlist { display: flex; flex-direction: column; gap: 14px; }
+.setrow { padding: 12px 14px 14px; background: var(--card); border: 1.5px solid var(--rule); border-radius: 6px; display: flex; flex-direction: column; gap: 8px; }
+.sethead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.sethead b { font-size: 17px; }
+.setnote { font-family: var(--kai); font-size: 14px; color: var(--ink-3); }
+.setstatus { font-family: var(--mono); font-size: 12.5px; color: var(--ink-3); }
+.setstatus.ok { color: var(--blue); }
+.setact { display: flex; gap: 8px; flex-wrap: wrap; }
+.setact:empty { display: none; }
+.setrow .prog { margin-top: 14px; }
+.setlog { font-family: var(--mono); font-size: 11px; line-height: 1.4; color: var(--ink-2); max-height: 120px; overflow: auto; white-space: pre-wrap; word-break: break-all; background: rgba(214, 202, 179, .25); padding: 6px 8px; border-radius: 4px; }
+.setpy { display: flex; gap: 8px; align-items: center; }
+.setpy input { flex: 1; min-width: 0; font-family: var(--mono); font-size: 12px; padding: 5px 8px; background: var(--white); border: 1.5px solid var(--rule); border-radius: 4px; }
+.settools { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 14px; font-family: var(--mono); font-size: 12px; }
+.settool { display: inline-flex; align-items: center; gap: 3px; color: var(--ink-3); text-decoration: line-through; }
+.settool.ok { color: var(--blue); text-decoration: none; }
+.res-text { max-width: 900px; margin: -4px 0 14px; padding: 10px 14px; max-height: 260px; overflow: auto; white-space: pre-wrap; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; background: var(--white); border: 1.5px solid var(--rule); border-radius: 4px; color: var(--ink-2); }

@@ -241,6 +241,7 @@ function credits() {
       a("Vditor", "https://github.com/Vanessa219/vditor", L({ zh: "Markdown 編輯器（MIT，含 Lute、KaTeX、highlight.js）", en: "Markdown editor (MIT, with Lute, KaTeX, highlight.js)" })),
       a("Turndown", "https://github.com/mixmark-io/turndown", L({ zh: "網頁轉 Markdown（MIT）", en: "web page to Markdown (MIT)" })),
       a("Readability", "https://github.com/mozilla/readability", L({ zh: "抓出網頁主要內容（Apache 2.0）", en: "finding a page's main content (Apache 2.0)" })),
+      a("faster-whisper", "https://github.com/SYSTRAN/faster-whisper", L({ zh: "語音轉文字（本機版，要另外安裝，MIT）", en: "speech to text (local version, installed separately, MIT)" })),
       a("Noto Serif TC", "https://fonts.google.com/noto/specimen/Noto+Serif+TC", L({ zh: "字型（OFL）", en: "font (OFL)" })),
       a("LXGW WenKai TC", "https://github.com/lxgw/LxgwWenkaiTC", L({ zh: "字型（OFL）", en: "font (OFL)" })),
       a("Trystero", "https://github.com/dmotz/trystero", L({ zh: "裝置互傳：讓兩台裝置找到彼此（MIT）", en: "send to device: lets two devices find each other (MIT)" })),
