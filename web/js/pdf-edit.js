@@ -375,7 +375,7 @@ function pdfEditor(tool) {
       if (!st.file) { work.append(dropStage({ accept: PDF, multiple: false, onFiles: load, iconName: "pen" })); return; }
       work.append(el("div", { class: "split2" },
         el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline" }, icon("file", 16), st.file.name)), results, host),
-        el("div", { class: "side note-paper sticky" },
+        el("div", { class: "side note-paper" },
           el("div", { class: "side-title" }, icon("plus", 16), L({ zh: "加上", en: "Add" })),
           el("div", { class: "addrow" },
             btn("text", L({ zh: "文字", en: "Text" }), () => addText(), "ghost"),
@@ -683,7 +683,7 @@ function redactor(tool) {
         el("button", { "data-m": m, class: st.mode === m ? "on" : "", onclick: () => setMode(m) }, L(lab))));
       work.append(el("div", { class: "split2" },
         el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline" }, icon("file", 16), st.file.name), el("span", { class: "grow" }), count), results, host),
-        el("div", { class: "side note-paper sticky" },
+        el("div", { class: "side note-paper" },
           el("div", { class: "side-title" }, icon("sliders", 16), t("options")),
           el("div", { class: "optgrid" },
             el("div", { class: "opt" }, el("label", {}, L({ zh: "方式", en: "How" })), modeSeg),
