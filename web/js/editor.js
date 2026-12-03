@@ -1220,7 +1220,7 @@ function renderStyle() {
   p.append(slider(t("ed.size"), st.size, 16, 160, 1, "px", v => { st.size = v; }));
   if (!st.box) p.append(slider(t("ed.outline"), st.outline, 0, 10, 0.5, "px", v => { st.outline = v; }));
   p.append(slider(t("ed.pos"), st.marginV, 0, 900, 1, "px", v => { st.marginV = v; }));
-  p.append(el("p", { class: "aside" }, L({ zh: "大小和位置以 1080p 畫面計算。也可以在預覽畫面上直接上下拖字幕。", en: "Sizes are for a 1080p frame. You can also drag the subtitle up and down on the preview." })));
+  p.append(el("p", { class: "aside" }, L({ zh: "以 1080p 計算；可在預覽上拖動字幕。", en: "Sizes for 1080p; drag the subtitle on the preview." })));
 }
 
 function renderKeys() {

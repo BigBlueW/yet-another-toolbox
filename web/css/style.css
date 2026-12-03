@@ -265,6 +265,8 @@ body.dragging .phover { display: none; }
 @keyframes slidein { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
 .res-thumb { width: 58px; height: 64px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--ink-3); overflow: hidden; }
 .res-thumb img, .res-thumb video { max-width: 58px; max-height: 64px; box-shadow: 0 0 0 1px var(--rule); }
+/* transparent images on a checkerboard */
+.res-thumb img.thumbimg { background: repeating-conic-gradient(#e6e0d3 0 25%, #fffdf7 0 50%) 0 0 / 10px 10px; }
 .res-info { flex: 1; min-width: 0; }
 .res-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .res-size { font-family: var(--mono); font-size: 12px; color: var(--ink-3); }

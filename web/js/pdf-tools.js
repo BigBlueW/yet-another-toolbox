@@ -974,25 +974,25 @@ async function buildWatermark(bytes, o) {
 // the list
 
 const PDF_TOOLS = [
-  { id: "pages", icon: "layers", group: { zh: "整理", en: "Arrange" }, title: { zh: "合併・整理頁面", en: "Merge & arrange" },
+  { id: "pages", icon: "layers", group: { zh: "整理", en: "Arrange" }, title: { zh: "合併・整理頁面", en: "Merge & arrange" }, brief: { zh: "合併 PDF、調整頁面順序與方向", en: "Merge PDFs, reorder and rotate pages" },
     desc: { zh: "", en: "" } },
-  { id: "flip", icon: "printer", title: { zh: "影印機翻面", en: "Printer flip" },
+  { id: "flip", icon: "printer", title: { zh: "影印機翻面", en: "Printer flip" }, brief: { zh: "雙面列印背面預先轉 180°", en: "Pre-rotate back sides for duplex printing" },
     desc: { zh: "雙面列印的背面預先轉 180°。", en: "Pre-rotate the back sides for duplex printing." } },
-  { id: "split", icon: "scissors", title: { zh: "拆分", en: "Split" },
+  { id: "split", icon: "scissors", title: { zh: "拆分", en: "Split" }, brief: { zh: "把 PDF 拆成多個檔案", en: "Split a PDF into several files" },
     desc: { zh: "在上面選頁（Shift 多選、Ctrl 加選），拖到下面的檔案裡。每一列存成一個 PDF。", en: "Select pages above (Shift for a range, Ctrl to add) and drag them into the files below. Each row becomes a PDF." } },
-  { id: "crop", icon: "crop", title: { zh: "裁切", en: "Crop" },
+  { id: "crop", icon: "crop", title: { zh: "裁切", en: "Crop" }, brief: { zh: "裁掉頁面邊界", en: "Trim page margins" },
     desc: { zh: "拖框或輸入邊界，可鎖定 A4、Letter 等比例；按住 Shift 以中心縮放。", en: "Drag the box or type the margins; lock to A4, Letter and more. Hold Shift to resize from the centre." } },
-  { id: "booklet", icon: "book", group: { zh: "排版", en: "Layout" }, title: { zh: "小冊子", en: "Booklet" },
+  { id: "booklet", icon: "book", group: { zh: "排版", en: "Layout" }, title: { zh: "小冊子", en: "Booklet" }, brief: { zh: "排成對折小冊子", en: "Lay out a folded booklet" },
     desc: { zh: "排成對折裝訂的小冊子，雙面列印選「短邊翻頁」。", en: "Lay out pages for a folded booklet; print duplex, flipping on the short edge." } },
-  { id: "nup", icon: "grid", title: { zh: "一張印多頁", en: "Pages per sheet" }, desc: { zh: "多頁縮印在同一張紙上。", en: "Several pages on one sheet." } },
-  { id: "pagenum", icon: "hash", title: { zh: "頁碼", en: "Page numbers" }, desc: { zh: "加上頁碼。", en: "Add page numbers." } },
-  { id: "watermark", icon: "stamp", title: { zh: "浮水印", en: "Watermark" }, desc: { zh: "加上文字或圖片浮水印。", en: "Add a text or image watermark." } },
-  { id: "img2pdf", icon: "imagesToPdf", group: { zh: "轉換", en: "Convert" }, title: { zh: "圖片轉 PDF", en: "Images to PDF" }, chain: false,
+  { id: "nup", icon: "grid", title: { zh: "一張印多頁", en: "Pages per sheet" }, brief: { zh: "多頁印在一張紙上", en: "Several pages on one sheet" }, desc: { zh: "多頁縮印在同一張紙上。", en: "Several pages on one sheet." } },
+  { id: "pagenum", icon: "hash", title: { zh: "頁碼", en: "Page numbers" }, brief: { zh: "加上頁碼", en: "Add page numbers" }, desc: { zh: "加上頁碼。", en: "Add page numbers." } },
+  { id: "watermark", icon: "stamp", title: { zh: "浮水印", en: "Watermark" }, brief: { zh: "加上文字或圖片浮水印", en: "Add a text or image watermark" }, desc: { zh: "加上文字或圖片浮水印。", en: "Add a text or image watermark." } },
+  { id: "img2pdf", icon: "imagesToPdf", group: { zh: "轉換", en: "Convert" }, title: { zh: "圖片轉 PDF", en: "Images to PDF" }, brief: { zh: "圖片合成 PDF", en: "Images into a PDF" }, chain: false,
     desc: { zh: "多張圖片合成 PDF，一張一頁。", en: "Images into one PDF, one per page." } },
-  { id: "pdfimg", icon: "pdfToImage", title: { zh: "轉圖片・平面化", en: "To images / flatten" }, desc: { zh: "每頁轉成圖片下載，或存回 PDF：將文字、元件與多層圖層合併到不可編輯的單一圖層（平面化）。", en: "Turn pages into images, or save them back as a PDF that merges text, form fields and layers into a single uneditable layer (flatten)." } },
-  { id: "compress", icon: "compress", needs: ["gs"], title: { zh: "壓縮", en: "Compress" }, desc: { zh: "降低圖片解析度，讓 PDF 變小。", en: "Make a PDF smaller by lowering image resolution." } },
-  { id: "protect", icon: "lock", needs: ["gs"], group: { zh: "密碼", en: "Password" }, title: { zh: "加密碼", en: "Add password" }, desc: { zh: "設定開啟密碼。", en: "Set a password to open the PDF." } },
-  { id: "unlock", icon: "unlock", needs: ["gs"], title: { zh: "移除密碼", en: "Remove password" }, desc: { zh: "移除開啟密碼。", en: "Remove the password." } },
+  { id: "pdfimg", icon: "pdfToImage", title: { zh: "轉圖片・平面化", en: "To images / flatten" }, brief: { zh: "PDF 轉圖片，或平面化", en: "PDF to images, or flatten" }, desc: { zh: "每頁轉成圖片下載，或存回 PDF：將文字、元件與多層圖層合併到不可編輯的單一圖層（平面化）。", en: "Turn pages into images, or save them back as a PDF that merges text, form fields and layers into a single uneditable layer (flatten)." } },
+  { id: "compress", icon: "compress", needs: ["gs"], title: { zh: "壓縮", en: "Compress" }, brief: { zh: "讓 PDF 變小", en: "Make a PDF smaller" }, desc: { zh: "降低圖片解析度，讓 PDF 變小。", en: "Make a PDF smaller by lowering image resolution." } },
+  { id: "protect", icon: "lock", needs: ["gs"], group: { zh: "密碼", en: "Password" }, title: { zh: "加密碼", en: "Add password" }, brief: { zh: "設定開啟密碼", en: "Set an open password" }, desc: { zh: "設定開啟密碼。", en: "Set a password to open the PDF." } },
+  { id: "unlock", icon: "unlock", needs: ["gs"], title: { zh: "移除密碼", en: "Remove password" }, brief: { zh: "移除開啟密碼", en: "Remove the password" }, desc: { zh: "移除開啟密碼。", en: "Remove the password." } },
 ];
 
 const T = id => PDF_TOOLS.find(x => x.id === id);

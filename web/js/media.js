@@ -1,16 +1,18 @@
-// Image and video tools; they run on the local server (ffmpeg, ImageMagick).
+// Image and video tools. Most run on the local server (ffmpeg, ImageMagick); background removal runs in the browser.
 
 const VIDEO = "video/*,.mkv,.mov,.avi,.webm,.flv,.m4v,.ts";
 
 const MEDIA_TOOLS = [
-  { id: "imgconvert", needs: ["ffmpeg"], icon: "image", group: { zh: "圖片", en: "Images" }, title: { zh: "圖片轉檔・縮小", en: "Convert & resize" },
+  { id: "imgconvert", needs: ["ffmpeg"], icon: "image", group: { zh: "圖片", en: "Images" }, title: { zh: "圖片轉檔・縮小", en: "Convert & resize" }, brief: { zh: "批次轉檔、縮小圖片", en: "Batch convert and resize images" },
     desc: { zh: "批次轉成 JPG、PNG、WebP 並縮小，可讀 HEIC。", en: "Batch convert to JPG, PNG or WebP and resize; reads HEIC." } },
-  { id: "gifimages", needs: ["ffmpeg"], icon: "gif", title: { zh: "多張圖片轉 GIF", en: "Images to GIF" },
+  { id: "bgremove", icon: "wand", title: { zh: "去背", en: "Remove background" }, brief: { zh: "去除圖片的純色背景", en: "Remove a plain background" },
+    desc: { zh: "去除純色背景，存成透明 PNG。適合商標、截圖、白底照片。", en: "Remove a plain background and save a transparent PNG. Suits logos, screenshots and white-background photos." } },
+  { id: "gifimages", needs: ["ffmpeg"], icon: "gif", title: { zh: "多張圖片轉 GIF", en: "Images to GIF" }, brief: { zh: "圖片做成 GIF", en: "Images into a GIF" },
     desc: { zh: "多張圖片做成 GIF 或 MP4。", en: "Images into a GIF or MP4." } },
-  { id: "gifvideo", needs: ["ffmpeg"], icon: "film", group: { zh: "影片", en: "Video" }, title: { zh: "影片轉 GIF", en: "Video to GIF" }, desc: { zh: "影片的一段做成 GIF。", en: "Part of a video as a GIF." } },
-  { id: "vcompress", needs: ["ffmpeg"], icon: "compress", title: { zh: "影片壓縮", en: "Compress video" }, desc: { zh: "壓到指定大小或畫質。", en: "Shrink to a target size or quality." } },
-  { id: "vaudio", needs: ["ffmpeg"], icon: "music", title: { zh: "影片轉音訊", en: "Video to audio" }, desc: { zh: "取出影片的聲音。", en: "Extract the sound." } },
-  { id: "vspeed", needs: ["ffmpeg"], icon: "gauge", title: { zh: "加速・慢動作", en: "Speed" }, desc: { zh: "加速或慢動作，音高不變。", en: "Speed up or slow down; the pitch stays." } },
+  { id: "gifvideo", needs: ["ffmpeg"], icon: "film", group: { zh: "影片", en: "Video" }, title: { zh: "影片轉 GIF", en: "Video to GIF" }, brief: { zh: "影片片段做成 GIF", en: "A video clip as a GIF" }, desc: { zh: "影片的一段做成 GIF。", en: "Part of a video as a GIF." } },
+  { id: "vcompress", needs: ["ffmpeg"], icon: "compress", title: { zh: "影片壓縮", en: "Compress video" }, brief: { zh: "讓影片變小", en: "Make a video smaller" }, desc: { zh: "壓到指定大小或畫質。", en: "Shrink to a target size or quality." } },
+  { id: "vaudio", needs: ["ffmpeg"], icon: "music", title: { zh: "影片轉音訊", en: "Video to audio" }, brief: { zh: "取出影片的聲音", en: "Extract a video's sound" }, desc: { zh: "取出影片的聲音。", en: "Extract the sound." } },
+  { id: "vspeed", needs: ["ffmpeg"], icon: "gauge", title: { zh: "加速・慢動作", en: "Speed" }, brief: { zh: "影片加速或慢動作", en: "Speed up or slow down a video" }, desc: { zh: "加速或慢動作，音高不變。", en: "Speed up or slow down; the pitch stays." } },
 ];
 
 const M = id => MEDIA_TOOLS.find(x => x.id === id);
@@ -25,6 +27,94 @@ M("imgconvert").mount = simpleTool(M("imgconvert"), {
     { key: "quality", type: "number", label: { zh: "品質", en: "Quality" }, min: 1, max: 100 },
   ],
   run: (files, o, progress) => serverTool("img.convert", files, o, progress),
+});
+
+/**
+ * Makes the background of an image transparent: the background colour is the most common colour on the border
+ * (or the given one); pixels within `tol` of it become clear, up to `tol + soft` partly clear.
+ * edgeOnly: only background connected to the border (white inside a logo stays).
+ */
+async function removeBackground(file, o) {
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+  catch (e) { throw new Error(file.name + L({ zh: "：瀏覽器打不開這張圖片", en: ": the browser cannot open this image" })); }
+  const W = bmp.width, H = bmp.height, c = el("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  g.drawImage(bmp, 0, 0);
+  const img = g.getImageData(0, 0, W, H), d = img.data;
+  // background colour: the most common colour on the border, in steps of 16
+  let bg;
+  if (o.mode === "pick") {
+    const h = o.color.replace("#", "");
+    bg = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+  } else {
+    const count = new Map(), sum = new Map();
+    const add = i => {
+      if (d[i + 3] < 128) return;
+      const key = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4);
+      count.set(key, (count.get(key) || 0) + 1);
+      const s = sum.get(key) || [0, 0, 0];
+      s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2];
+      sum.set(key, s);
+    };
+    for (let x = 0; x < W; x++) { add(x * 4); add(((H - 1) * W + x) * 4); }
+    for (let y = 0; y < H; y++) { add(y * W * 4); add((y * W + W - 1) * 4); }
+    if (!count.size) return c; // already transparent all around
+    const best = [...count.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    bg = sum.get(best).map(v => v / count.get(best));
+  }
+  const tol = Math.max(0, Math.min(100, +o.tolerance || 0)), soft = Math.max(0.01, Math.min(60, +o.soft || 0.01));
+  const scale = 100 / (Math.sqrt(3) * 255);
+  const dist = p => Math.hypot(d[p] - bg[0], d[p + 1] - bg[1], d[p + 2] - bg[2]) * scale;
+  const clear = p => {
+    const k = dist(p * 4);
+    if (k > tol + soft) return false;
+    const a = k <= tol ? 0 : Math.round(255 * (k - tol) / soft);
+    d[p * 4 + 3] = Math.min(d[p * 4 + 3], a);
+    return true;
+  };
+  if (o.edgeOnly) {
+    // flood fill from the border through background-like pixels
+    const seen = new Uint8Array(W * H), stack = [];
+    const push = p => { if (!seen[p]) { seen[p] = 1; stack.push(p); } };
+    for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); }
+    for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
+    while (stack.length) {
+      const p = stack.pop();
+      if (d[p * 4 + 3] !== 0 && !clear(p)) continue;
+      const x = p % W, y = (p - x) / W;
+      if (x > 0) push(p - 1);
+      if (x < W - 1) push(p + 1);
+      if (y > 0) push(p - W);
+      if (y < H - 1) push(p + W);
+    }
+  } else {
+    for (let p = 0; p < W * H; p++) clear(p);
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+M("bgremove").mount = simpleTool(M("bgremove"), {
+  accept: "image/*", multiple: true, stageIcon: "wand", runLabel: { zh: "去背", en: "Remove" },
+  defaults: { mode: "auto", color: "#ffffff", tolerance: 12, soft: 8, edgeOnly: true },
+  schema: [
+    { key: "mode", type: "select", label: { zh: "背景顏色", en: "Background colour" }, choices: [["auto", { zh: "自動（看邊緣）", en: "Auto (from the edges)" }], ["pick", { zh: "自己選", en: "Pick" }]] },
+    { key: "color", type: "color", label: { zh: "顏色", en: "Colour" }, show: o => o.mode === "pick" },
+    { key: "tolerance", type: "number", label: { zh: "容許差異", en: "Tolerance" }, min: 0, max: 100, hint: { zh: "越大去掉越多顏色", en: "Higher removes more colours" } },
+    { key: "soft", type: "number", label: { zh: "邊緣柔化", en: "Soft edge" }, min: 0, max: 60 },
+    { key: "edgeOnly", type: "check", label: { zh: "只去掉跟邊緣相連的背景", en: "Only background touching the edges" } },
+  ],
+  async run(files, o, progress) {
+    const outs = [];
+    for (let i = 0; i < files.length; i++) {
+      const c = await removeBackground(files[i], o);
+      outs.push({ name: baseName(files[i].name) + "_nobg.png", blob: await new Promise(r => c.toBlob(r, "image/png")) });
+      progress((i + 1) / files.length);
+    }
+    return outs;
+  },
 });
 
 M("gifimages").mount = simpleTool(M("gifimages"), {

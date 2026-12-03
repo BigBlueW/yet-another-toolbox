@@ -542,17 +542,20 @@ function setPageDrop(accept, fn) { PAGE_DROP = fn ? { accept, fn } : null; }
  */
 function optionsPanel(schema, opts, onChange) {
   const box = el("div", { class: "optgrid" });
+  const rows = [];
+  // every control is made once; a change only shows or hides rows, so nothing being typed in is replaced
+  const visible = () => rows.forEach(([o, row]) => { row.style.display = o.show && !o.show(opts) ? "none" : ""; });
   const draw = () => {
-    box.innerHTML = "";
     for (const o of schema) {
-      if (o.show && !o.show(opts)) continue;
       const row = el("div", { class: "opt" }, el("label", {}, L(o.label)));
       row.append(control(o));
       if (o.hint) row.append(el("div", { class: "hint" }, L(o.hint)));
+      rows.push([o, row]);
       box.append(row);
     }
+    visible();
   };
-  const set = (o, v) => { opts[o.key] = v; onChange && onChange(o.key); if (schema.some(s => s.show)) draw(); };
+  const set = (o, v) => { opts[o.key] = v; onChange && onChange(o.key); visible(); };
   const control = o => {
     if (o.type === "select" && o.choices.length <= 4 && !o.dropdown) {
       return el("div", { class: "seg" }, o.choices.map(([v, lab]) => el("button", {
@@ -568,10 +571,15 @@ function optionsPanel(schema, opts, onChange) {
       return el("label", { class: "switch" }, c, el("span"));
     }
     if (o.type === "file") {
-      const f = opts[o.key];
-      return el("div", { class: "inp filepick" },
-        btn("folder", f instanceof Blob ? L({ zh: "換一張", en: "Change" }) : L({ zh: "選檔案…", en: "Choose…" }), async () => { const [x] = await pickFiles(o.accept, false); if (x) set(o, x); }, "ghost small"),
-        el("span", { class: "fname" }, f instanceof Blob ? f.name : ""));
+      const box2 = el("div", { class: "inp filepick" });
+      const show = () => {
+        const f = opts[o.key];
+        box2.replaceChildren(
+          btn("folder", f instanceof Blob ? L({ zh: "換一張", en: "Change" }) : L({ zh: "選檔案…", en: "Choose…" }), async () => { const [x] = await pickFiles(o.accept, false); if (x) { set(o, x); show(); } }, "ghost small"),
+          el("span", { class: "fname" }, f instanceof Blob ? f.name : ""));
+      };
+      show();
+      return box2;
     }
     if (o.type === "color") {
       // while the picker is open only o.live (if any) sees the colour; it is set when the picker is closed

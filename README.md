@@ -49,6 +49,7 @@ page that way on your own computer.
 
 **Images and video**
 - Convert and resize many images at once (JPG / PNG / WebP, HEIC input)
+- Remove a plain background (transparent PNG; runs in the browser, also on the web version)
 - Images to GIF (or MP4), video to GIF
 - Compress a video (to a target size), extract the audio, speed up / slow down
 - A link to [Photopea](https://www.photopea.com/) for editing single images
@@ -90,7 +91,7 @@ page that way on your own computer.
 
 **PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、影印機翻面（放進來就轉好偶數頁）、拆分（上面選頁拖到下面的檔案）、裁切（拖框，按住 Shift 以中心縮放，可鎖 A4 等比例、自動切白邊）、小冊子、一張印多頁、頁碼、浮水印（都有即時預覽）、圖片轉 PDF、轉圖片・平面化（下載圖片、zip 或平面化 PDF）、壓縮、加／移除密碼。浮水印可以用文字或圖片。結果可以「接著用」另一個工具。
 
-**圖片・影片**：批次轉檔縮圖（可讀 HEIC）、多張圖轉 GIF、影片轉 GIF、影片壓縮、轉音訊、加速／慢動作。修單張圖用 Photopea。
+**圖片・影片**：批次轉檔縮圖（可讀 HEIC）、去背（純色背景，網頁版也能用）、多張圖轉 GIF、影片轉 GIF、影片壓縮、轉音訊、加速／慢動作。修單張圖用 Photopea。
 
 **影片剪輯**（多軌）：多個影片、音樂、圖片；影片、音訊、貼圖、字幕軌；片段可以拖、裁頭尾、切開、刪除，會貼齊；「自動靠攏」；影片的聲音是獨立的音訊片段（可分離）；右鍵可以調速度、分離音訊、複製；貼圖在預覽畫面上拖、縮放、旋轉；字幕統一樣式（字型、大小、顏色、外框或底色、位置）；Alt+滾輪調長度、Shift+滾輪上下捲；輸出 MP4 或 MP3；存專案。
 
