@@ -760,3 +760,11 @@ nav#tabs button, #lang, .brand { white-space: nowrap; }
 .conv-list td span { display: inline-block; margin: 0 12px 2px 0; }
 .conv-list td span.off { color: var(--ink-3); text-decoration: line-through; }
 .conv-list p { font-family: var(--kai); color: var(--ink-3); font-size: 14px; margin: 8px 0 0; }
+
+/* Markdown editor: table "+" buttons, right-click rows */
+.md-plus-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+.md-plus { position: absolute; width: 22px; height: 22px; padding: 0; border-radius: 50%; display: none; align-items: center; justify-content: center; pointer-events: auto; cursor: pointer;
+  background: var(--white); color: var(--blue); border: 1.5px solid var(--blue); box-shadow: 1.5px 2px 0 var(--shade); }
+.md-plus:hover { background: var(--blue); color: var(--white); }
+.md-ctxrow { display: flex; gap: 2px; padding: 0 4px; }
+.md-ctxrow button { flex: 1; justify-content: center; padding: 6px 4px; font-family: var(--mono); font-size: 13px; font-weight: 700; min-width: 30px; }

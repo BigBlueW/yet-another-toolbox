@@ -62,8 +62,9 @@ const MDE = { init: false, name: "", text: "", saved: "", fresh: true, handle: n
 const MD_DRAFT = "yatb.md.draft";
 const mdDirty = () => MDE.text !== MDE.saved;
 
+// saved is stored as null when it equals the text (nothing to restore, and pictures are not stored twice)
 function mdSaveDraft() {
-  try { localStorage.setItem(MD_DRAFT, JSON.stringify({ name: MDE.name, text: MDE.text, saved: MDE.saved })); }
+  try { localStorage.setItem(MD_DRAFT, JSON.stringify({ name: MDE.name, text: MDE.text, saved: MDE.saved === MDE.text ? null : MDE.saved })); }
   catch (e) {
     if (!MDE.warned) { MDE.warned = true; toast(L({ zh: "草稿太大，沒辦法自動保存（記得存檔）", en: "The draft is too big to keep automatically (remember to save)" }), 5000); }
   }
@@ -77,7 +78,8 @@ function mdInit() {
   try {
     const d = JSON.parse(localStorage.getItem(MD_DRAFT) || "null");
     if (d && typeof d.text === "string") {
-      Object.assign(MDE, { name: d.name || "", text: d.text, saved: typeof d.saved === "string" ? d.saved : d.text, fresh: d.saved === d.text, restored: d.saved !== d.text });
+      const saved = typeof d.saved === "string" ? d.saved : d.text;
+      Object.assign(MDE, { name: d.name || "", text: d.text, saved, fresh: saved === d.text, restored: saved !== d.text });
     }
   } catch (e) { /* no draft */ }
   if (!MDE.name) MDE.name = L({ zh: "未命名.md", en: "untitled.md" });
@@ -119,13 +121,13 @@ const MarkdownEditor = {
 const imageToMd = async f => {
   const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
   const alt = (f.name || "image").replace(/\.\w+$/, "").replace(/[\[\]()]/g, "");
-  return `![${alt}](${url})\n\n`;
+  return mdBlobify(`![${alt}](${url})\n\n`); // the editor only sees a short blob: address; saving puts the data back
 };
 
 MDT("markdown").mount = (body, incoming) => {
   mdInit();
   body.classList.add("mdfull");
-  let gone = false, ready = false;
+  let gone = false, ready = false, offExtras = null;
   const nameIn = el("input", { class: "md-name", value: MDE.name, spellcheck: "false", title: L({ zh: "檔名", en: "File name" }),
     onchange: () => { MDE.name = nameIn.value.trim() || MDE.name; MDE.handle = null; mdDraftSoon(); } });
   const dot = el("span", { class: "md-dot", title: L({ zh: "還沒存", en: "Not saved" }) }, "●");
@@ -135,11 +137,13 @@ MDT("markdown").mount = (body, incoming) => {
   const vdEl = el("div");
   host.append(vdEl);
 
+  /** The document as it is saved: the editor's short picture addresses turned back into the pictures' own data. */
+  const vdText = () => mdUnblob(MDE.vd.getValue());
   /** Puts MDE.text into the editor and treats it as saved (the editor may tidy the Markdown a little). */
   const show = () => {
     if (!ready || !MDE.vd) return;
-    MDE.vd.setValue(MDE.text, true);
-    const norm = MDE.vd.getValue();
+    MDE.vd.setValue(mdBlobify(MDE.text), true);
+    const norm = vdText();
     if (MDE.fresh) { MDE.text = MDE.saved = norm; MDE.fresh = false; }
     else MDE.text = norm;
     refresh();
@@ -148,7 +152,7 @@ MDT("markdown").mount = (body, incoming) => {
   MDE.root = body;
 
   const save = async as => {
-    const text = MDE.vd ? MDE.vd.getValue() : MDE.text;
+    const text = MDE.vd ? vdText() : MDE.text;
     const name = withMd(MDE.name);
     const done = () => { MDE.text = MDE.saved = text; mdSaveDraft(); refresh(); toast(L({ zh: "已存：", en: "Saved: " }) + MDE.name); };
     if (hasFsApi()) {
@@ -191,6 +195,7 @@ MDT("markdown").mount = (body, incoming) => {
       icon("markdown", 26), nameIn, dot, el("span", { class: "grow" }),
       btn("filePlus", L({ zh: "新增", en: "New" }), newDoc, "ghost"),
       btn("upload", L({ zh: "開啟", en: "Open" }), pick, "ghost"),
+      btn("printer", L({ zh: "匯出 PDF", en: "Export PDF" }), () => mdExportPdf(MDE.vd ? vdText() : MDE.text, MDE.name).catch(e => toast(e.message, 5000)), "ghost"),
       hasFsApi() ? btn("download", L({ zh: "另存新檔", en: "Save as" }), () => save(true), "ghost") : null,
       btn("download", hasFsApi() ? L({ zh: "儲存", en: "Save" }) : L({ zh: "下載 .md", en: "Download .md" }), () => save(false), "primary")),
     host);
@@ -203,7 +208,7 @@ MDT("markdown").mount = (body, incoming) => {
   const onKey = e => { if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "s") { e.preventDefault(); save(false); } };
   window.addEventListener("keydown", onKey);
   // the editor reports changes after a short pause: write the last ones down before the page goes away
-  const flush = () => { if (MDE.vd) { MDE.text = MDE.vd.getValue(); mdSaveDraft(); } };
+  const flush = () => { if (MDE.vd) { MDE.text = vdText(); mdSaveDraft(); } };
   window.addEventListener("pagehide", flush);
 
   const start = async () => {
@@ -223,10 +228,11 @@ MDT("markdown").mount = (body, incoming) => {
           return null;
         },
       },
-      input: v => { MDE.text = v; refresh(); mdDraftSoon(); },
+      input: v => { MDE.text = mdUnblob(v); refresh(); mdDraftSoon(); },
       after: () => {
         if (gone) return;
         ready = true; MDE.vd = vd;
+        offExtras = mdSetupExtras(vd, vdEl, host);
         show();
         if (MDE.restored) { MDE.restored = false; toast(L({ zh: "已還原上次的草稿", en: "Restored your last draft" })); }
         if (incoming && incoming.length) MarkdownEditor.openFile(incoming[0]);
@@ -238,10 +244,11 @@ MDT("markdown").mount = (body, incoming) => {
 
   return () => {
     gone = true;
+    if (offExtras) offExtras();
     window.removeEventListener("keydown", onKey);
     window.removeEventListener("pagehide", flush);
     body.classList.remove("mdfull");
-    if (MDE.vd) { MDE.text = MDE.vd.getValue(); try { MDE.vd.destroy(); } catch (e) { /* already gone */ } }
+    if (MDE.vd) { MDE.text = vdText(); try { MDE.vd.destroy(); } catch (e) { /* already gone */ } }
     mdSaveDraft();
     MDE.vd = MDE.root = MDE.onDoc = null;
   };
