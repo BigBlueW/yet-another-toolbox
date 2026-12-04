@@ -946,12 +946,14 @@ function lockedPopup(title) {
   return d;
 }
 
+/** "Download it from GitHub…" with the word GitHub as the link. */
+const githubLine = () => t("local.how").split("GitHub").flatMap((part, i) => i ? [el("a", { href: "https://github.com/BigBlueW/yet-another-toolbox", target: "_blank", rel: "noopener" }, "GitHub"), part] : [part]);
+
 /** Notice for tools that need the local server or a missing program; returns null when the tool can run. */
 const COMPONENT_NAME = { asr: { zh: "語音辨識", en: "Speech recognition" } };
 function needsNotice(needs) {
   if (!needs || !needs.length) return null;
-  if (!LOCAL) return el("div", { class: "notice locked-note" }, icon("lock", 22), el("div", {}, el("b", {}, t("local.only")), el("div", {}, t("local.how")),
-    el("a", { href: "https://github.com/BigBlueW/yet-another-toolbox", target: "_blank", rel: "noopener" }, t("local.get"))));
+  if (!LOCAL) return el("div", { class: "notice locked-note" }, icon("lock", 22), el("div", {}, el("b", {}, t("local.only")), el("div", {}, ...githubLine())));
   const missing = needs.filter(n => !CAPS[n]);
   if (!missing.length) return null;
   const parts = missing.filter(n => INSTALLABLE.includes(n));
