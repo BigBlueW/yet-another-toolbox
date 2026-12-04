@@ -149,7 +149,7 @@ function simpleTool(tool, cfg) {
     };
     const draw = () => {
       work.innerHTML = "";
-      if (!list.keys.length) { work.append(stage, results); return; }
+      if (!list.keys.length) { work.append(stage, cfg.below ? cfg.below() : "", results); return; }
       grid.classList.toggle("ordered", !!cfg.ordered);
       drawOptions();
       drawAside();

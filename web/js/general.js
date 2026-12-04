@@ -138,6 +138,21 @@ G("convert").mount = simpleTool(G("convert"), {
         choices: [["all", { zh: "全部（16–256，一個檔）", en: "All (16–256, one file)" }], ...ICO_SIZES.map(n => [String(n), n + " × " + n])] },
     ];
   },
+  below() { // what each kind of file can become; greyed: needs the local version (ffmpeg)
+    const kinds = [["image", { zh: "圖片", en: "Images" }], ["gif", "GIF"], ["video", { zh: "影片", en: "Video" }], ["audio", { zh: "聲音", en: "Audio" }], ["pdf", "PDF"]];
+    let greyed = false;
+    const rows = kinds.map(([k, label]) => {
+      const c = CONVERT[k], order = [...FORMAT_GROUP.image, ...FORMAT_GROUP.video, ...FORMAT_GROUP.audio];
+      const fmts = order.filter(x => c.browser.includes(x) || c.server.includes(x)).map(x => {
+        const ok = c.browser.includes(x) || serverOk();
+        if (!ok) greyed = true;
+        return el("span", { class: ok ? "" : "off" }, L(FORMAT_LABEL[x]).replace(/[（(].*$/, "").trim());
+      });
+      return el("tr", {}, el("th", {}, L(label)), el("td", {}, ...fmts));
+    });
+    return el("div", { class: "conv-list" }, el("table", {}, ...rows),
+      greyed ? el("p", {}, L(LOCAL ? { zh: "灰色的要裝 ffmpeg。", en: "Greyed ones need ffmpeg." } : { zh: "灰色的要用本機版。", en: "Greyed ones need the local version." })) : null);
+  },
   aside(files) {
     const targets = convertTargets(files);
     if (targets.length && !targets.some(x => x.browser || serverOk()))

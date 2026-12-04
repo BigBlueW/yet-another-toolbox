@@ -161,10 +161,15 @@ async function tlAddFiles(files) {
     // a file that a loaded project is missing
     const missing = TL.media.find(m => m.missing && m.name === f.name);
     const m = missing || { id: uid(), name: f.name, kind: mediaKind(f), duration: 0, w: 0, h: 0, hasAudio: false };
-    m.file = f; m.url = URL.createObjectURL(f); m.missing = false; m.srv = null;
+    m.file = f; m.url = URL.createObjectURL(f); m.missing = false; m.srv = null; m.proxied = false; m.thumbs = null;
     if (!missing) TL.media.push(m);
     edRenderBin();
-    try { await loadMedia(m); } catch (e) { toast(f.name + ": " + e.message, 4000); TL.media.splice(TL.media.indexOf(m), 1); edRenderBin(); continue; }
+    try { await loadMedia(m); }
+    catch (e) {
+      // the browser cannot play it (e.g. HEVC, old formats): preview a converted copy instead
+      try { if (m.kind !== "video" || !CAPS.ffmpeg) throw e; await previewCopy(m); }
+      catch (e2) { edStatus(""); toast(f.name + ": " + e2.message, 4000); TL.media.splice(TL.media.indexOf(m), 1); edRenderBin(); continue; }
+    }
     $("#ed-empty").style.display = "none";
     if (!missing) placeNew(m);
     edChanged();
@@ -186,15 +191,7 @@ function loadMedia(m) {
     v.muted = true;
     v.onloadedmetadata = () => { m.duration = v.duration; m.w = v.videoWidth || 0; m.h = v.videoHeight || 0; m.el = v; resolve(); };
     v.onerror = () => reject(new Error(L({ zh: "瀏覽器打不開這個檔案（可以先用「影片壓縮」轉成 MP4）", en: "the browser cannot open this file (convert it to MP4 with \"Compress video\" first)" })));
-    v.addEventListener("seeking", () => { v._seekAt = performance.now(); });
-    v.addEventListener("seeked", () => {
-      TL.dirty = true;
-      if (!m.slowSeek && v._seekAt && performance.now() - v._seekAt > 1500) {
-        m.slowSeek = true;
-        toast(L({ zh: m.name + "：這個檔案的關鍵影格很少（螢幕錄影常這樣），跳時間會慢。用「影片壓縮」轉一次 MP4 就會順。",
-                  en: m.name + ": this file has few keyframes (common for screen recordings), so jumping around is slow. Converting it once with \"Compress video\" fixes that." }), 7000);
-      }
-    });
+    v.addEventListener("seeked", () => { TL.dirty = true; });
     v.addEventListener("loadeddata", () => { TL.dirty = true; });
     v.src = m.url;
   });
@@ -241,26 +238,46 @@ function tlAddTrack(kind, quiet) {
   return tr;
 }
 
+/** Sends the file to the local server once (the export and the conversions use it there). */
+async function upload(m) {
+  if (!m.srv) {
+    edStatus(t("uploading") + " · " + m.name);
+    m.srv = await API.upload(m.file, p => edStatus(t("uploading") + " " + Math.round(p * 100) + "% · " + m.name));
+  }
+  return m.srv;
+}
+
+/** The preview plays a converted copy (H.264, a keyframe every second); the export still uses the original. */
+async function previewCopy(m) {
+  await upload(m);
+  if (!m.w) { const info = await API.post("/api/probe", { id: m.srv.id }); m.w = info.width; m.h = info.height; }
+  const w = m.w, h = m.h, say = p => edStatus(L({ zh: "轉成順暢剪輯用的格式", en: "Converting for smooth editing" }) + " " + Math.round(p * 100) + "% · " + m.name);
+  say(0);
+  const [o] = await API.job("video.proxy", [m.srv.id], {}, p => say(p || 0));
+  m.url = API.fileUrl(o.id); m.proxied = true;
+  if (m.el && m.el.pause) { m.el.pause(); m.el.removeAttribute("src"); m.el.load(); }
+  await loadMedia(m);
+  m.w = w; m.h = h; // the copy may be smaller: the frame keeps the original's size
+  m.last = null;
+  TL.dirty = true;
+  edStatus("");
+}
+
 /** Background work per media: send to the server (for export), sound levels for the waveform, thumbnails. */
 async function analyse(m) {
-  makeThumbs(m);
   try {
-    if (LOCAL) {
-      edStatus(t("uploading") + " · " + m.name);
-      m.srv = m.srv || await API.upload(m.file, p => edStatus(t("uploading") + " " + Math.round(p * 100) + "% · " + m.name));
-      if (m.kind !== "image") {
-        const info = await API.post("/api/probe", { id: m.srv.id });
-        m.hasAudio = info.hasAudio;
-        const firstVideo = TL.clips.find(c => kindOf(c) === "video");
-        if (info.fps && m.kind === "video" && TL.canvas.auto && firstVideo && firstVideo.media === m.id) TL.canvas.fps = Math.round(info.fps * 100) / 100;
-        if (m.hasAudio) { edStatus(t("ed.peaks")); m.peaks = await API.post("/api/peaks", { id: m.srv.id }); }
-      }
-    } else if (m.kind !== "image") {
-      edStatus(t("ed.peaks"));
-      m.peaks = await browserPeaks(m.file);
-      m.hasAudio = !!m.peaks;
+    await upload(m);
+    if (m.kind !== "image") {
+      const info = await API.post("/api/probe", { id: m.srv.id, keyframes: m.kind === "video" && !m.proxied });
+      // few keyframes (screen recordings often have one a minute, or only one): every jump would take seconds
+      if (info.keyframeGap > 8) await previewCopy(m);
+      m.hasAudio = info.hasAudio;
+      const firstVideo = TL.clips.find(c => kindOf(c) === "video");
+      if (info.fps && m.kind === "video" && TL.canvas.auto && firstVideo && firstVideo.media === m.id) TL.canvas.fps = Math.round(info.fps * 100) / 100;
+      makeThumbs(m);
+      if (m.hasAudio) { edStatus(t("ed.peaks")); m.peaks = await API.post("/api/peaks", { id: m.srv.id }); }
     }
-  } catch (e) { console.warn(e); }
+  } catch (e) { console.warn(e); makeThumbs(m); }
   edStatus("");
   // a video's sound goes on an audio track, linked to the video clip
   if (m.kind === "video" && m.hasAudio) {
@@ -271,21 +288,6 @@ async function analyse(m) {
     }
   }
   edChanged();
-}
-
-async function browserPeaks(file) {
-  if (file.size > 500 * 1048576) return null;
-  try {
-    const ctx = new OfflineAudioContext(1, 1, 8000);
-    const buf = await ctx.decodeAudioData(await file.arrayBuffer());
-    const per = 50, step = Math.floor(buf.sampleRate / per), ch = buf.getChannelData(0), out = [];
-    for (let i = 0; i < ch.length; i += step) {
-      let mx = 0;
-      for (let j = i; j < i + step && j < ch.length; j += 4) { const a = Math.abs(ch[j]); if (a > mx) mx = a; }
-      out.push(Math.min(255, Math.round(mx * 255)));
-    }
-    return { perSecond: buf.sampleRate / step, peaks: out };
-  } catch (e) { return null; }
 }
 
 /** Up to 24 small frames per video, drawn on its clips. */

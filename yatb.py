@@ -198,6 +198,22 @@ def probe(path):
             "fps": fps, "vcodec": v.get("codec_name") if v else None, "acodec": a.get("codec_name") if a else None}
 
 
+# H.264 in yuv420p needs even width and height (screen recordings are often odd, e.g. 1641x927)
+EVEN = "scale=trunc(iw/2)*2:trunc(ih/2)*2"
+
+
+def keyframe_gap(path, span=120.0):
+    """The longest stretch without a keyframe in the first `span` seconds: a seek has to decode from the keyframe
+    before it, so files with one keyframe per minute (screen recordings) seek slowly in the browser."""
+    out = run([FFPROBE, "-v", "error", "-select_streams", "v:0", "-skip_frame", "nokey", "-read_intervals", f"%+{span:g}",
+               "-show_entries", "frame=pts_time", "-of", "csv=p=0", path])
+    ts = sorted(float(x) for x in out.decode("utf-8", "replace").split() if x.replace(".", "", 1).isdigit())
+    if not ts:
+        return 0.0
+    end = min(span, float(probe(path)["duration"] or 0))
+    return max([b - a for a, b in zip(ts, ts[1:])] + [end - ts[-1]])
+
+
 def ffmpeg(job, args, duration, cwd=None):
     """Runs ffmpeg with progress reports (duration: expected output length in seconds)."""
     need(FFMPEG, "ffmpeg")
@@ -401,7 +417,7 @@ def t_video_compress(job, inp, o):
         info = probe(file_path(fid))
         out = os.path.join(new_dir(), stem(fid) + "_small.mp4")
         h = int(num(o.get("height"), 0, 4320, 0))
-        vf = ["-vf", f"scale=-2:'min({h},ih)'"] if h else []
+        vf = ["-vf", f"scale=-2:'trunc(min({h},ih)/2)*2'" if h else EVEN]
         args = ["-i", file_path(fid)] + vf + ["-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
                                               "-movflags", "+faststart"]
         target = num(o.get("targetMB"), 0, 1e6, 0)
@@ -437,7 +453,7 @@ def t_video_speed(job, inp, o):
     for fid in inp:
         info = probe(file_path(fid))
         out = os.path.join(new_dir(), f"{stem(fid)}_x{sp:g}.mp4")
-        args = ["-i", file_path(fid), "-filter:v", f"setpts=PTS/{sp}", "-c:v", "libx264", "-crf", "20",
+        args = ["-i", file_path(fid), "-filter:v", f"setpts=PTS/{sp},{EVEN}", "-c:v", "libx264", "-crf", "20",
                 "-pix_fmt", "yuv420p"]
         args += (["-filter:a", atempo_chain(sp), "-c:a", "aac"] if info["hasAudio"] else ["-an"]) + [out]
         ffmpeg(job, args, info["duration"] / sp)
@@ -446,12 +462,14 @@ def t_video_speed(job, inp, o):
 
 
 def t_video_proxy(job, inp, o):
-    """A small H.264 copy for previewing videos the browser cannot play (the export still uses the original)."""
+    """An H.264 copy for the editor's preview, for videos the browser cannot play or seeks slowly in (few keyframes);
+    a keyframe every second, so jumping around is quick. The export still uses the original."""
     fid = inp[0]
     info = probe(file_path(fid))
     out = os.path.join(new_dir(), stem(fid) + "_preview.mp4")
-    args = ["-i", file_path(fid), "-vf", "scale=-2:'min(540,ih)'", "-c:v", "libx264", "-preset", "veryfast",
-            "-crf", "28", "-pix_fmt", "yuv420p", "-g", "15"]
+    g = str(max(1, round(info["fps"] or 30)))
+    args = ["-i", file_path(fid), "-vf", "scale=-2:'trunc(min(720,ih)/2)*2'", "-c:v", "libx264", "-preset", "veryfast",
+            "-crf", "26", "-pix_fmt", "yuv420p", "-g", g]
     args += (["-c:a", "aac", "-b:a", "128k"] if info["hasAudio"] else ["-an"]) + [out]
     ffmpeg(job, args, info["duration"])
     return [out]
@@ -1045,7 +1063,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if url.path == "/api/page":
                 return self.send_json(fetch_page(str(body.get("src", ""))))
             if url.path == "/api/probe":
-                return self.send_json(probe(file_path(body["id"])))
+                info = probe(file_path(body["id"]))
+                if body.get("keyframes") and info["hasVideo"]:
+                    info["keyframeGap"] = keyframe_gap(file_path(body["id"]))
+                return self.send_json(info)
             if url.path == "/api/tags":
                 return self.send_json({"tags": media_tags(file_path(body["id"]))})
             if url.path == "/api/peaks":
@@ -1085,7 +1106,12 @@ def main():
     args = ap.parse_args()
     STATIC[0] = args.static
     port = free_port(args.port)
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    class Server(http.server.ThreadingHTTPServer):
+        def handle_error(self, request, client_address):
+            if not isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):  # the browser dropped a video load
+                super().handle_error(request, client_address)
+
+    srv = Server(("127.0.0.1", port), Handler)
     srv.daemon_threads = True
     url = f"http://127.0.0.1:{port}/"
     missing = [n for n, t in (("Ghostscript", GS), ("ffmpeg", FFMPEG)) if not t]

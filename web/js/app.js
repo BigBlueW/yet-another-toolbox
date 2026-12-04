@@ -43,7 +43,7 @@ const App = {
     this.tab = tab;
     const hash = "#" + tab + (SECTIONS[tab] ? "/" + this.tool[tab] : "");
     if (location.hash !== hash) history.replaceState(null, "", hash);
-    const editing = tab === "video" && this.tool.video === "editor";
+    const editing = tab === "video" && this.tool.video === "editor" && !isLocked(findTool("video", "editor"));
     $$("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
     $("#tab-home").classList.toggle("active", tab === "home");
     $("#tab-tools").classList.toggle("active", !!SECTIONS[tab]);
@@ -59,12 +59,6 @@ const App = {
       if (!this.editorReady) { editorInit($("#tab-editor")); this.editorReady = true; }
       editorActivate();
       if (incoming && incoming.length) tlAddFiles(incoming);
-      // the web version cannot export: say so once per visit
-      if (!LOCAL && !sessionStorage.getItem("yatb.edweb")) {
-        sessionStorage.setItem("yatb.edweb", "1");
-        const d = modal(el("div", { class: "modal-icon" }, icon("film", 28)), el("h3", {}, t("ed.web.title")), el("p", {}, t("ed.web.body")),
-          el("div", { class: "ed-pane-actions", style: { marginTop: "16px" } }, btn(null, t("ok"), () => d.close(), "primary")));
-      }
       return;
     }
     const tool = findTool(tab, this.tool[tab]);
@@ -127,7 +121,7 @@ function home() {
       if (performance.now() - (SortList.lastDrop || 0) < 300) return; // the click that ends a drag does not open the tool
       openTool(tab, tool);
     } }, el("span", { class: "hicon" }, icon(tool.icon, 24)),
-      el("span", { class: "htitle" }, L(tool.title), locked ? icon("lock", 14) : null, tool.id === "editor" && !LOCAL ? el("span", { class: "partial" }, t("partial")) : null),
+      el("span", { class: "htitle" }, L(tool.title), locked ? icon("lock", 14) : null),
       el("span", { class: "hdesc" }, L(tool.brief || tool.desc)), star); // the home page only says what a tool is
     c._locked = locked;
     c._text = [L(tool.title), L(tool.desc), tool.title.zh, tool.title.en, tool.desc.zh, tool.desc.en, tool.id].join(" ").toLowerCase();
@@ -264,7 +258,7 @@ function setLang(lang) {
   if (App.editorReady) editorRelabel();
 }
 
-const editingNow = () => App.tab === "video" && App.tool.video === "editor";
+const editingNow = () => App.tab === "video" && App.tool.video === "editor" && $("#tab-editor").classList.contains("active");
 $$("#tabs button").forEach(b => b.onclick = () => App.open(b.dataset.tab));
 $("#lang").onclick = () => { setLang(LANG === "zh" ? "en" : "zh"); if (editingNow()) App.drawToc(); else App.open(App.tab); };
 window.addEventListener("hashchange", () => {

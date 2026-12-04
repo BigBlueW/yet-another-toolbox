@@ -337,7 +337,6 @@ body.dragging .phover { display: none; }
 .hcard.match { border-color: var(--red); box-shadow: 0 0 0 2px rgba(178, 58, 42, .25), 3px 4px 0 var(--shade); }
 .home-empty { font-family: var(--kai); font-size: 20px; color: var(--ink-3); }
 .home-foot { margin-top: 14px; font-family: var(--kai); color: var(--blue); font-size: 16px; }
-.htitle .partial { font-family: var(--kai); font-size: 12.5px; font-weight: 400; color: var(--red); border: 1.5px solid var(--red); border-radius: 4px; padding: 0 6px; margin-left: 8px; transform: rotate(-2deg); display: inline-block; white-space: nowrap; }
 dialog.modal { max-width: 460px; text-align: left; }
 dialog.modal .modal-icon { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(243, 217, 122, .55); color: var(--red); margin-bottom: 12px; }
 dialog.modal p { color: var(--ink-2); line-height: 1.7; }
@@ -645,7 +644,6 @@ dialog.settings h3 .ic { color: var(--red); }
 .hdesc, .notice, .xf-status, .home-dropped span, .error, .res-note, .xf-empty, .setnote, .home-foot, .aside, .opt .hint { overflow-wrap: anywhere; }
 code { overflow-wrap: anywhere; }
 .htitle { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; overflow-wrap: anywhere; }
-.htitle .partial { margin-left: 0; white-space: normal; }
 .fname { display: block; }
 .fname .dot { margin-right: 5px; }
 .fileline { display: inline-block; vertical-align: middle; max-width: min(420px, 100%); min-width: 0; }
@@ -752,3 +750,13 @@ nav#tabs button, #lang, .brand { white-space: nowrap; }
 #lang, #settings { flex: none; }
 @media (max-width: 360px) { .brand { font-size: 17px; } header.top { gap: 6px 8px; } #settings { margin-right: -6px; } }
 .metafile h4 .count { white-space: nowrap; flex: none; }
+
+/* convert: what each kind of file can become */
+.conv-list { max-width: 640px; margin: 18px auto 0; }
+.conv-list table { border-collapse: collapse; width: 100%; }
+.conv-list th { font-family: var(--kai); font-weight: 400; color: var(--ink-2); text-align: left; white-space: nowrap; padding: 5px 16px 5px 0; vertical-align: top; }
+.conv-list td { padding: 5px 0; border-bottom: 1px dashed var(--rule); }
+.conv-list tr:last-child td { border-bottom: 0; }
+.conv-list td span { display: inline-block; margin: 0 12px 2px 0; }
+.conv-list td span.off { color: var(--ink-3); text-decoration: line-through; }
+.conv-list p { font-family: var(--kai); color: var(--ink-3); font-size: 14px; margin: 8px 0 0; }

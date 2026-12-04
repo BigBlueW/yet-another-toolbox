@@ -20,7 +20,7 @@ const VIDEO_TOOLS = [
     desc: { zh: "播到想要的地方，按「截圖」，原尺寸存成圖片。", en: "Play to the spot and press Grab: the frame is saved at full size." } },
   { id: "gifvideo", needs: ["ffmpeg"], icon: "gif", accept: VIDEO, title: { zh: "影片轉 GIF", en: "Video to GIF" }, brief: { zh: "影片片段做成 GIF", en: "A video clip as a GIF" }, desc: { zh: "影片的一段做成 GIF。", en: "Part of a video as a GIF." } },
   { id: "vspeed", needs: ["ffmpeg"], icon: "gauge", accept: VIDEO, title: { zh: "加速・慢動作", en: "Speed" }, brief: { zh: "影片加速或慢動作", en: "Speed up or slow down a video" }, desc: { zh: "加速或慢動作，音高不變。", en: "Speed up or slow down; the pitch stays." } },
-  { id: "editor", icon: "film", accept: VIDEO + ",audio/*,image/*", group: { zh: "剪輯", en: "Editing" }, title: { zh: "影片剪輯", en: "Video editor" }, brief: { zh: "多軌剪輯影片", en: "Multi-track video editing" },
+  { id: "editor", needs: ["ffmpeg"], icon: "film", accept: VIDEO + ",audio/*,image/*", group: { zh: "剪輯", en: "Editing" }, title: { zh: "影片剪輯", en: "Video editor" }, brief: { zh: "多軌剪輯影片", en: "Multi-track video editing" },
     desc: { zh: "多軌剪輯：字幕、貼圖、變速，輸出 MP4。", en: "Multi-track editing: subtitles, stickers, speed; export MP4." } },
 ];
 // the first video tools get a group heading too, so the editor's heading does not look like the only one
@@ -255,6 +255,8 @@ function frameGrabber(tool) {
   };
 }
 M("vframe").mount = frameGrabber(M("vframe"));
+// the editor has its own page; this only shows when it is locked (the web version: exporting needs ffmpeg)
+M("editor").mount = body => { body.append(toolHead(M("editor")), needsNotice(M("editor").needs)); };
 
 // ---------------------------------------------------------------- background removal
 

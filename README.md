@@ -36,7 +36,7 @@ Nothing is uploaded to the internet. The page talks only to the small server sta
 The `web/` folder also works as a static site; `.github/workflows/pages.yml` publishes it to GitHub Pages on every
 push. There everything that runs in the browser works: all PDF tools except compress and passwords; converting
 images and PDFs, hidden information in images and PDFs, the clipboard inspector; resizing, collages, background removal
-and frame grabs; editing in the video editor (but not its export). The other tools are shown crossed out. `python3 yatb.py --static` shows the
+and frame grabs. The other tools (the video editor too, as it exports with ffmpeg) are shown crossed out. `python3 yatb.py --static` shows the
 page that way on your own computer.
 
 ## Tools
@@ -118,6 +118,8 @@ in `workers/` run in that environment and report progress to the page.
   import / export `.srt`; **Auto subtitles** fills the subtitle track from the selected clip's speech (local version)
 - Wheel scrolls the timeline, Shift+wheel scrolls the tracks, Ctrl+wheel zooms, Alt+wheel over a clip changes its length
 - Export MP4 (choose the frame size) or MP3; save and open the project as a `.json` file; undo / redo
+- Videos the browser cannot play, or that seek slowly (few keyframes, e.g. screen recordings), are previewed from an
+  H.264 copy made on import (a keyframe every second); the export still uses the original
 
 ## Files
 
@@ -140,7 +142,7 @@ in `workers/` run in that environment and report progress to the page.
 
 **需要**：Python 3（不用另外裝套件）、Ghostscript、ffmpeg。有裝 MuPDF（`mutool`）的話，塗黑只會刪掉框裡的內容。Ubuntu：`sudo apt install ghostscript ffmpeg imagemagick mupdf-tools`。
 
-**網頁版**：<https://bigbluew.github.io/yet-another-toolbox/>（每次推上 GitHub 會自動更新）。在瀏覽器裡跑的功能都能用（PDF 工具除了壓縮和密碼；圖片和 PDF 的格式轉換、隱藏資訊、剪貼簿檢視、Markdown 編輯器、網頁轉 Markdown；改尺寸、拼圖、去背、影片截圖；影片剪輯的編輯但不能輸出），要 ffmpeg 或 Ghostscript 的功能會劃掉。在自己電腦上用 `python3 yatb.py --static` 可以看網頁版的樣子。
+**網頁版**：<https://bigbluew.github.io/yet-another-toolbox/>（每次推上 GitHub 會自動更新）。在瀏覽器裡跑的功能都能用（PDF 工具除了壓縮和密碼；圖片和 PDF 的格式轉換、隱藏資訊、剪貼簿檢視、Markdown 編輯器、網頁轉 Markdown；改尺寸、拼圖、去背、影片截圖），要 ffmpeg 或 Ghostscript 的功能會劃掉（影片剪輯輸出要 ffmpeg，所以也劃掉）。在自己電腦上用 `python3 yatb.py --static` 可以看網頁版的樣子。
 
 **放檔案**：拖到頁面任何地方、點一下選，或 Ctrl+V 貼上（複製的檔案、截圖、檔案連結、檔案路徑都可以；本機版會自己下載連結、讀路徑，網頁版只能抓允許的網站）。
 
@@ -158,7 +160,7 @@ in `workers/` run in that environment and report progress to the page.
 
 **設定**（右上角齒輪，本機版）：安裝可選的元件（各自放在 `~/.local/share/yatb/` 底下的獨立 venv，Windows 在 `%LOCALAPPDATA%\yatb`）、看大小、移除，或指定自己已有的 Python。影片剪輯的字幕軌有「自動字幕」。
 
-**影片剪輯**（在「影片」裡，多軌）：多個影片、音樂、圖片；影片、音訊、貼圖、字幕軌；片段可以拖、裁頭尾、切開、刪除，會貼齊；「自動靠攏」；影片的聲音是獨立的音訊片段（可分離）；右鍵可以調速度、分離音訊、複製；貼圖在預覽畫面上拖、縮放、旋轉；字幕統一樣式（字型、大小、顏色、外框或底色、位置）；Alt+滾輪調長度、Shift+滾輪上下捲；輸出 MP4 或 MP3；存專案。
+**影片剪輯**（在「影片」裡，多軌）：多個影片、音樂、圖片；影片、音訊、貼圖、字幕軌；片段可以拖、裁頭尾、切開、刪除，會貼齊；「自動靠攏」；影片的聲音是獨立的音訊片段（可分離）；右鍵可以調速度、分離音訊、複製；貼圖在預覽畫面上拖、縮放、旋轉；字幕統一樣式（字型、大小、顏色、外框或底色、位置）；Alt+滾輪調長度、Shift+滾輪上下捲；輸出 MP4 或 MP3；存專案；瀏覽器播不了或跳時間很慢的影片（例如螢幕錄影，關鍵影格很少）匯入時會自動轉一份預覽用的 H.264，輸出還是用原檔。
 
 介面可以切換中文／English（右上角）。
 
