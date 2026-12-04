@@ -293,6 +293,11 @@ async function mdExportPdf(md, name) {
     p, li { orphans: 3; widows: 3; }
     table { border-collapse: collapse; max-width: 100%; }
     thead { display: table-header-group; }
+    th, td { border: 1px solid #bbb; padding: 4px 10px; }
+    th { background: #f2f2f2; }
+    blockquote { margin: .8em 0; padding: .1em 1em; border-left: 3px solid #bbb; color: #555; }
+    code { font-size: 90%; }
+    pre { padding: 8px 12px; border-radius: 4px; }
     tr { break-inside: avoid; page-break-inside: avoid; }
     img { max-width: 100%; max-height: 250mm; object-fit: contain; }
     .vditor-copy, .vditor-anchor, textarea, button { display: none !important; }
