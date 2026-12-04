@@ -64,7 +64,10 @@ kept in this browser.
   source, links, images, files)
 - Markdown editor (Vditor, instant rendering): one view that is both reader and editor, like Typora. Open a file
   (button, drop, paste), save back to the same file with Ctrl+S (Chrome; elsewhere it downloads), pasted images are
-  embedded in the file, maths (KaTeX) and code colouring work offline, the draft survives a reload. Diagrams
+  embedded in the file (the editor shows them as short links, so big pictures do not slow it down), maths (KaTeX) and code
+  colouring work offline, the draft survives a reload. Round "+" buttons near a table's edges add rows and columns, the
+  right-click menu has formatting, insert and table actions (Shift+right-click for the browser's own menu), and
+  "Export PDF" opens the print window with the rendered document (choose "Save as PDF"). Diagrams
   (Mermaid etc.) are not included. Other tools can send `.md` results to it ("Continue with")
 - Web page to Markdown (Turndown + Readability): an `.html` file, pasted page content (Ctrl+V) or a link; tables and
   code are kept, "Main content only" keeps just the article; preview, copy, download or open in the editor. The local
@@ -148,7 +151,7 @@ in `workers/` run in that environment and report progress to the page.
 
 **我的最愛**：首頁卡片右上角的星星可以加到最上面的「我的最愛」，拖動排順序（存在這個瀏覽器）。
 
-**通用**：格式轉換（任何圖片、影片、聲音、PDF，只列出全部檔案都能轉的格式；ICO 可選尺寸）、查看・移除隱藏資訊（列出拍攝地點、相機、時間、作者等，再一鍵刪掉，畫質不變）、剪貼簿檢視（Ctrl+V 或拖進來，列出每一種格式的內容）、Markdown 編輯器（Vditor；看和改在同一個畫面，像 Typora；可開啟、拖進來、Ctrl+S 存回原檔（Chrome，其他瀏覽器是下載）、貼圖片會嵌進檔案、數學式和程式碼上色可離線用、草稿重新整理不會不見；不含流程圖等圖表；別的工具產生的 .md 可以「接著用」）、網頁轉 Markdown（Turndown + Readability；.html 檔、貼上網頁內容或網址，表格和程式碼會保留，可只留文章主體；可預覽、複製、下載或在編輯器開啟；本機版自己下載網址，網頁版只能讀允許的網站）、裝置互傳（加檔案拿到 6 位數代碼和 QR code，另一台裝置輸入代碼或掃描就能收，檔案在兩個瀏覽器之間直接傳，手機開網頁版也行；代碼 10 分鐘內有效、一台裝置連上就失效，還要代碼的主人按允許）。
+**通用**：格式轉換（任何圖片、影片、聲音、PDF，只列出全部檔案都能轉的格式；ICO 可選尺寸）、查看・移除隱藏資訊（列出拍攝地點、相機、時間、作者等，再一鍵刪掉，畫質不變）、剪貼簿檢視（Ctrl+V 或拖進來，列出每一種格式的內容）、Markdown 編輯器（Vditor；看和改在同一個畫面，像 Typora；可開啟、拖進來、Ctrl+S 存回原檔（Chrome，其他瀏覽器是下載）、貼圖片會嵌進檔案（編輯器裡只顯示短連結，大圖不會卡）、表格邊緣的「+」可加列加欄、右鍵選單（格式、插入、表格操作；Shift+右鍵是瀏覽器原本的選單）、匯出 PDF（開列印視窗，選「另存為 PDF」）、數學式和程式碼上色可離線用、草稿重新整理不會不見；不含流程圖等圖表；別的工具產生的 .md 可以「接著用」）、網頁轉 Markdown（Turndown + Readability；.html 檔、貼上網頁內容或網址，表格和程式碼會保留，可只留文章主體；可預覽、複製、下載或在編輯器開啟；本機版自己下載網址，網頁版只能讀允許的網站）、裝置互傳（加檔案拿到 6 位數代碼和 QR code，另一台裝置輸入代碼或掃描就能收，檔案在兩個瀏覽器之間直接傳，手機開網頁版也行；代碼 10 分鐘內有效、一台裝置連上就失效，還要代碼的主人按允許）。
 
 **PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、壓縮、圖片轉 PDF、轉圖片・平面化、拆分（上面選頁拖到下面的檔案）、編輯 PDF（加文字、圖片、簽名，可拖動縮放）、塗黑遮蔽（選文字、拉框或搜尋；有 MuPDF 只刪框裡的內容，沒有的話有塗黑的頁面轉成圖片）、頁碼、浮水印（都有即時預覽）、加／移除密碼（密碼打錯會提示）、裁切（比例選單的形狀照真實比例畫出）、一張印多頁、小冊子、影印機翻面。結果可以「接著用」另一個工具。
 
