@@ -90,11 +90,62 @@ function saveBlob(blob, name) {
 }
 
 function pickFiles(accept, multiple) {
+  const zip = multiple && accept && !takesZip(accept);
   return new Promise(resolve => {
-    const inp = el("input", { type: "file", accept, multiple });
-    inp.onchange = () => resolve([...inp.files]);
+    const inp = el("input", { type: "file", accept: zip ? accept + ",.zip,application/zip" : accept, multiple });
+    inp.onchange = async () => resolve(zip ? (await openZips([...inp.files])).filter(f => accepts(accept, f)) : [...inp.files]);
     inp.click();
   });
+}
+
+// ---------------------------------------------------------------- zip files dropped, pasted or picked: their files are used
+
+const isZip = f => /\.zip$/i.test(f.name) || f.type === "application/zip" || f.type === "application/x-zip-compressed";
+const takesZip = accept => accepts(accept, new File([], "a.zip", { type: "application/zip" }));
+const EXT_MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp", svg: "image/svg+xml",
+  avif: "image/avif", heic: "image/heic", heif: "image/heif", tif: "image/tiff", tiff: "image/tiff", ico: "image/x-icon", pdf: "application/pdf",
+  mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", mkv: "video/x-matroska", avi: "video/x-msvideo",
+  mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", opus: "audio/ogg", flac: "audio/flac",
+  md: "text/markdown", markdown: "text/markdown", txt: "text/plain", srt: "text/plain", vtt: "text/vtt", html: "text/html", htm: "text/html" };
+
+/** The files in a zip (folders flattened, in the zip's order). Stored and deflated entries; not encrypted or zip64 ones. */
+async function unzip(file) {
+  const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer);
+  let e = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error(L({ zh: "不是正常的 zip 檔", en: "Not a valid zip file" }));
+  const count = dv.getUint16(e + 10, true);
+  let p = dv.getUint32(e + 16, true), skipped = 0;
+  const out = [], utf8 = new TextDecoder("utf-8", { fatal: true });
+  const nameOf = (bytes, flags) => {
+    if (flags & 0x800) return new TextDecoder().decode(bytes);
+    try { return utf8.decode(bytes); } catch (err) { /* older Windows zips: try Big5 */ }
+    try { return new TextDecoder("big5").decode(bytes); } catch (err) { return new TextDecoder("latin1").decode(bytes); }
+  };
+  for (let k = 0; k < count && dv.getUint32(p, true) === 0x02014b50; k++) {
+    const flags = dv.getUint16(p + 8, true), method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+    const path = nameOf(buf.subarray(p + 46, p + 46 + nlen), flags);
+    p += 46 + nlen + xlen + clen;
+    const base = path.split("/").pop();
+    if (!base || path.startsWith("__MACOSX/") || base.startsWith(".")) continue;
+    if ((flags & 1) || csize === 0xffffffff || (method !== 0 && method !== 8)) { skipped++; continue; }
+    const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true), raw = buf.subarray(start, start + csize);
+    const bytes = method === 0 ? raw : new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    out.push(new File([bytes], base, { type: EXT_MIME[base.split(".").pop().toLowerCase()] || "", lastModified: file.lastModified }));
+  }
+  if (skipped) toast(L({ zh: `zip 裡有 ${skipped} 個檔案打不開（加密或太大）`, en: `${skipped} files in the zip could not be opened (encrypted or too large)` }), 5000);
+  return out;
+}
+
+/** Zips replaced by the files inside them. */
+async function openZips(files) {
+  const out = [];
+  for (const f of files) {
+    if (!isZip(f)) { out.push(f); continue; }
+    try { out.push(...await unzip(f)); } catch (err) { toast(f.name + "：" + err.message, 5000); }
+  }
+  return out;
 }
 
 function accepts(accept, f) {
@@ -531,17 +582,18 @@ function setPageDrop(accept, fn) { PAGE_DROP = fn ? { accept, fn } : null; }
     depth = 0;
     over().classList.remove("show");
     if (!PAGE_DROP || !e.dataTransfer) return;
-    const fs = [...e.dataTransfer.files].filter(f => accepts(PAGE_DROP.accept, f));
-    if (fs.length) PAGE_DROP.fn(fs);
-    else if (e.dataTransfer.files.length) toast(L({ zh: "這個工具不收這種檔案", en: "This tool does not take that kind of file" }));
+    giveFiles([...e.dataTransfer.files]);
   });
 })();
 
 /** Hands files to the current tool, like a drop. */
-function giveFiles(files) {
+async function giveFiles(files) {
   if (!PAGE_DROP || !files.length) return;
-  const fs = files.filter(f => accepts(PAGE_DROP.accept, f));
-  if (fs.length) PAGE_DROP.fn(fs);
+  const drop = PAGE_DROP;
+  if (!takesZip(drop.accept) && files.some(isZip)) files = await openZips(files);
+  if (PAGE_DROP !== drop) return; // the tool changed meanwhile
+  const fs = files.filter(f => accepts(drop.accept, f));
+  if (fs.length) drop.fn(fs);
   else toast(L({ zh: "這個工具不收這種檔案", en: "This tool does not take that kind of file" }));
 }
 
@@ -603,9 +655,9 @@ window.addEventListener("paste", async e => {
  */
 function optionsPanel(schema, opts, onChange) {
   const box = el("div", { class: "optgrid" });
-  const rows = [];
+  const rows = [], refresh = [];
   // every control is made once; a change only shows or hides rows, so nothing being typed in is replaced
-  const visible = () => rows.forEach(([o, row]) => { row.style.display = o.show && !o.show(opts) ? "none" : ""; });
+  const visible = () => { rows.forEach(([o, row]) => { row.style.display = o.show && !o.show(opts) ? "none" : ""; }); refresh.forEach(f => f()); };
   const draw = () => {
     for (const o of schema) {
       const row = el("div", { class: "opt" }, el("label", {}, L(o.label)));
@@ -644,6 +696,12 @@ function optionsPanel(schema, opts, onChange) {
       const put = v => { v = Math.max(lo, Math.min(hi, v)); r.value = num.value = v; set(o, v); };
       r.oninput = () => put(+r.value);
       num.oninput = () => { const v = parseFloat(num.value); if (isFinite(v)) put(v); };
+      // opacity: the band goes from see-through (a checkerboard) to the colour itself, which may be another option
+      if (o.alpha) {
+        const paint = () => { const c = typeof o.alpha === "function" ? o.alpha(opts) : "#24211c"; r.style.background = `linear-gradient(90deg, transparent, ${c}), repeating-conic-gradient(#d8d2c4 0 25%, #fffdf7 0 50%) 0 0 / 8px 8px`; };
+        paint();
+        refresh.push(paint);
+      }
       const marks = el("div", { class: "spec-marks" }, (o.marks || []).map(m => el("button", { type: "button", style: { left: pos(m) }, onclick: () => put(m) }, String(m))));
       return el("div", { class: "spectrum" + (o.reverse ? " rev" : "") },
         el("div", { class: "spec-row" }, el("div", { class: "spec-track" }, r, marks,

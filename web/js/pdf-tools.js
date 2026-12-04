@@ -1123,7 +1123,7 @@ T("watermark").mount = previewTool(T("watermark"), {
     { key: "image", type: "file", accept: "image/*", label: { zh: "圖片", en: "Image" }, show: o => o.kind === "image" },
     { key: "width", type: "number", label: { zh: "寬度", en: "Width" }, min: 2, max: 100, unit: { zh: "% 頁寬", en: "% of page" }, show: o => o.kind === "image" },
     { key: "angle", type: "number", label: { zh: "角度", en: "Angle" }, min: -180, max: 180, unit: "°" },
-    { key: "opacity", type: "number", label: { zh: "不透明度", en: "Opacity" }, min: 0.02, max: 1, step: 0.05 },
+    { key: "opacity", type: "spectrum", alpha: o => o.kind === "image" ? "#24211c" : o.color, label: { zh: "不透明度", en: "Opacity" }, min: 0.05, max: 1, step: 0.05, marks: [0.15, 0.3, 0.5, 1], ends: [{ zh: "透明", en: "Clear" }, { zh: "不透明", en: "Solid" }] },
     { key: "tile", type: "check", label: { zh: "鋪滿整頁", en: "Tile" } },
   ],
 });

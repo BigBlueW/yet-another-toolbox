@@ -43,7 +43,8 @@ page that way on your own computer.
 
 Files can be dropped anywhere on the page, chosen with a click, or pasted with Ctrl+V: copied files, screenshots,
 links to files and file paths (the local version downloads links and reads paths itself; the web version can only
-fetch links from sites that allow it).
+fetch links from sites that allow it). A zip file given to a tool that takes several files is opened and the
+files inside it are used.
 
 The home page starts with **Favourites**: hover a card and click its star; drag the favourites to order them. They are
 kept in this browser.
@@ -159,7 +160,7 @@ in `workers/` run in that environment and report progress to the page.
 
 **網頁版**：<https://bigbluew.github.io/yet-another-toolbox/>（每次推上 GitHub 會自動更新）。在瀏覽器裡跑的功能都能用（PDF 工具除了壓縮和密碼；圖片和 PDF 的格式轉換、隱藏資訊、剪貼簿檢視、Markdown 編輯器、網頁轉 Markdown；改尺寸、拼圖、去背、影片截圖），要 ffmpeg 或 Ghostscript 的功能會劃掉（影片剪輯輸出要 ffmpeg，所以也劃掉）。在自己電腦上用 `python3 yatb.py --static` 可以看網頁版的樣子。
 
-**放檔案**：拖到頁面任何地方、點一下選，或 Ctrl+V 貼上（複製的檔案、截圖、檔案連結、檔案路徑都可以；本機版會自己下載連結、讀路徑，網頁版只能抓允許的網站）。
+**放檔案**：拖到頁面任何地方、點一下選，或 Ctrl+V 貼上（複製的檔案、截圖、檔案連結、檔案路徑都可以；本機版會自己下載連結、讀路徑，網頁版只能抓允許的網站）。可以放多個檔案的工具也收 zip，會自動解壓縮、讀裡面的檔案。
 
 **我的最愛**：首頁卡片右上角的星星可以加到最上面的「我的最愛」，拖動排順序（存在這個瀏覽器）。
 

@@ -434,7 +434,7 @@ function editCore(cfg) {
       { ...color, label: { zh: "線的顏色", en: "Line colour" } }, { ...lw, min: 0, zero: { zh: "無", en: "None" } },
       { key: "fill", type: "check", label: { zh: "填色", en: "Fill" } },
       { key: "fillColor", type: "color", label: { zh: "填色的顏色", en: "Fill colour" }, show: o => o.fill },
-      { key: "fillA", type: "spectrum", label: { zh: "填色不透明度", en: "Fill opacity" }, min: 5, max: 100, marks: [25, 50, 75, 100], ends: [{ zh: "透明", en: "Clear" }, { zh: "不透", en: "Solid" }], show: o => o.fill }];
+      { key: "fillA", type: "spectrum", alpha: o => o.fillColor, label: { zh: "填色不透明度", en: "Fill opacity" }, min: 5, max: 100, marks: [25, 50, 75, 100], ends: [{ zh: "透明", en: "Clear" }, { zh: "不透明", en: "Solid" }], show: o => o.fill }];
     else if (type === "arrow" || type === "pen") schema = [color, lw];
     else if (x && x.svg) schema = [color];
     if (x && EC_ROTATABLE.includes(type)) schema.push(rot);
