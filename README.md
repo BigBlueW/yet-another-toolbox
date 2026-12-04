@@ -93,6 +93,7 @@ kept in this browser.
 - Batch resize: limit the size, scale by percent, or change to a shape (A4 / A5 / Letter at 72–300 dpi, 16:9, 1:1, custom ratio or exact pixels) by cropping, padding with white / black / transparent / a colour, or stretching; live preview (HEIC input with the local version)
 - Remove a plain background (transparent PNG)
 - Collage: images in a column, a row or a grid, with a live preview; drag the cards to reorder
+- Annotate image (arrows, boxes, ellipses, pen, text, mosaic, blur, pictures, signature; move, resize, undo; saved at the original size as PNG or JPG)
 - Images to GIF (or MP4)
 - A link to [Photopea](https://www.photopea.com/) for editing single images
 
@@ -156,7 +157,7 @@ in `workers/` run in that environment and report progress to the page.
 
 **PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、壓縮、圖片轉 PDF、轉圖片・平面化、拆分（上面選頁拖到下面的檔案）、編輯 PDF（加文字、圖片、簽名，可拖動縮放）、塗黑遮蔽（選文字、拉框或搜尋；有 MuPDF 只刪框裡的內容，沒有的話有塗黑的頁面轉成圖片）、頁碼、浮水印（都有即時預覽）、加／移除密碼（密碼打錯會提示）、裁切（比例選單的形狀照真實比例畫出）、一張印多頁、小冊子、影印機翻面。結果可以「接著用」另一個工具。
 
-**圖片**：批次改尺寸（限制大小、百分比，或改成 A4、A5、Letter、16:9、1:1、自訂比例、自訂像素；可裁切、補邊〔白、黑、透明、自選色〕或拉伸，有即時預覽）、去背（純色背景）、拼圖（直、橫、格子，有預覽）、多張圖轉 GIF。修單張圖用 Photopea。
+**圖片**：批次改尺寸（限制大小、百分比，或改成 A4、A5、Letter、16:9、1:1、自訂比例、自訂像素；可裁切、補邊〔白、黑、透明、自選色〕或拉伸，有即時預覽）、去背（純色背景）、拼圖（直、橫、格子，有預覽）、標註圖片（箭頭、方框、橢圓、畫筆、文字、馬賽克、模糊、圖片、簽名；可拖動縮放、復原；用原尺寸存成 PNG 或 JPG）、多張圖轉 GIF。修單張圖用 Photopea。
 
 **影片**：影片壓縮、影片截圖（原尺寸）、影片轉 GIF（有播放器和時間軸，拖兩個把手選片段，播放會循環該段，I／O 鍵、逐格）、加速／慢動作。
 
