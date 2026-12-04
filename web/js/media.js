@@ -5,7 +5,7 @@ const VIDEO = "video/*,.mkv,.mov,.avi,.webm,.flv,.m4v,.ts";
 
 const IMAGE_TOOLS = [
   { id: "imgresize", icon: "resize", accept: IMG, title: { zh: "批次改尺寸", en: "Batch resize" }, brief: { zh: "一次縮放或裁切很多張圖片", en: "Resize or crop many images at once" },
-    desc: { zh: "限制大小、按百分比縮放，或裁成 1:1、16:9 等比例。", en: "Fit within a size, scale by percent, or crop to 1:1, 16:9 and more." } },
+    desc: { zh: "限制大小、按百分比縮放，或改成 A4、16:9、1:1 等形狀（裁切或補邊）。", en: "Limit the size, scale by percent, or change to A4, 16:9, 1:1 and more (crop or pad)." } },
   { id: "bgremove", icon: "wand", accept: "image/*", title: { zh: "去背", en: "Remove background" }, brief: { zh: "去除圖片的純色背景", en: "Remove a plain background" },
     desc: { zh: "去除純色背景，存成透明 PNG。適合商標、截圖、白底照片。", en: "Remove a plain background and save a transparent PNG. Suits logos, screenshots and white-background photos." } },
   { id: "collage", icon: "collage", accept: IMG, title: { zh: "拼圖", en: "Collage" }, brief: { zh: "多張圖片拼成一張", en: "Several images in one" },
@@ -18,7 +18,7 @@ const VIDEO_TOOLS = [
   { id: "vcompress", needs: ["ffmpeg"], icon: "compress", accept: VIDEO, title: { zh: "影片壓縮", en: "Compress video" }, brief: { zh: "讓影片變小", en: "Make a video smaller" }, desc: { zh: "壓到指定大小或畫質。", en: "Shrink to a target size or quality." } },
   { id: "vframe", icon: "camera", accept: VIDEO, title: { zh: "影片截圖", en: "Grab a frame" }, brief: { zh: "把影片的一格存成圖片", en: "Save a video frame as an image" },
     desc: { zh: "播到想要的地方，按「截圖」，原尺寸存成圖片。", en: "Play to the spot and press Grab: the frame is saved at full size." } },
-  { id: "gifvideo", needs: ["ffmpeg"], icon: "gif", accept: VIDEO, title: { zh: "影片轉 GIF", en: "Video to GIF" }, brief: { zh: "影片片段做成 GIF", en: "A video clip as a GIF" }, desc: { zh: "影片的一段做成 GIF。", en: "Part of a video as a GIF." } },
+  { id: "gifvideo", needs: ["ffmpeg"], icon: "gif", accept: VIDEO, title: { zh: "影片轉 GIF", en: "Video to GIF" }, brief: { zh: "影片片段做成 GIF", en: "A video clip as a GIF" }, desc: { zh: "播放影片，拖動時間軸上的兩個把手選出片段。", en: "Play the video and drag the two handles on the timeline to pick the part." } },
   { id: "vspeed", needs: ["ffmpeg"], icon: "gauge", accept: VIDEO, title: { zh: "加速・慢動作", en: "Speed" }, brief: { zh: "影片加速或慢動作", en: "Speed up or slow down a video" }, desc: { zh: "加速或慢動作，音高不變。", en: "Speed up or slow down; the pitch stays." } },
   { id: "editor", needs: ["ffmpeg"], icon: "film", accept: VIDEO + ",audio/*,image/*", group: { zh: "剪輯", en: "Editing" }, title: { zh: "影片剪輯", en: "Video editor" }, brief: { zh: "多軌剪輯影片", en: "Multi-track video editing" },
     desc: { zh: "多軌剪輯：字幕、貼圖、變速，輸出 MP4。", en: "Multi-track editing: subtitles, stickers, speed; export MP4." } },
@@ -69,37 +69,108 @@ function drawScaled(bmp, sx, sy, sw, sh, w, h, mime) {
 
 // ---------------------------------------------------------------- batch resize
 
+try { // an older version had "Crop to ratio" as a mode of its own; it is now part of "Target shape"
+  const k = "yatb.opt.imgresize", s = JSON.parse(localStorage.getItem(k) || "{}");
+  if (s.mode === "ratio") { s.mode = "shape"; localStorage.setItem(k, JSON.stringify(s)); }
+} catch (e) { /* no stored options */ }
+
+const RESIZE_SHAPES = ["custom", "px", "a4p", "a4l", "a5p", "a5l", "ltp", "ltl", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "1:1"];
+const isShapeMode = o => o.mode === "shape" || o.mode === "ratio";
+
+/** Where the picture goes: the canvas size (cw, ch), the part of the source used and where it is drawn. */
+function resizePlan(W, H, o) {
+  if (!isShapeMode(o)) {
+    let k = 1, w = W, h = H;
+    if (o.mode === "scale") k = clampNum(o.percent, 1, 400, 50) / 100;
+    else {
+      const mw = clampNum(o.width, 0, 30000, 0) || Infinity, mh = clampNum(o.height, 0, 30000, 0) || Infinity;
+      k = Math.min(1, mw / W, mh / H);
+    }
+    return { cw: Math.max(1, Math.round(w * k)), ch: Math.max(1, Math.round(h * k)), src: [0, 0, W, H], dst: null };
+  }
+  const how = o.fill || "crop", pr = ratioPreset(o.ratio) || ratioPreset("1:1");
+  // the shape as [width, height] (a ratio, or pixels for "px" / a paper size with a DPI)
+  let sw0, sh0, exact = false;
+  if (o.ratio === "px") { sw0 = clampNum(o.ew, 1, 16000, 1080); sh0 = clampNum(o.eh, 1, 16000, 1350); exact = true; }
+  else if (pr.id === "custom") { sw0 = clampNum(o.rw, .01, 1e4, 4); sh0 = clampNum(o.rh, .01, 1e4, 5); }
+  else if (pr.mm && +o.dpi > 0) { sw0 = pr.w / 25.4 * o.dpi; sh0 = pr.h / 25.4 * o.dpi; exact = true; }
+  else { sw0 = pr.w; sh0 = pr.h; }
+  if (o.autoRot && W !== H && (W > H) !== (sw0 > sh0)) [sw0, sh0] = [sh0, sw0];
+  let cw = sw0, ch = sh0;
+  if (!exact) {
+    // no pixel size given: as large as the picture allows, at most `long` on the longer side
+    const q = sw0 / sh0;
+    if (how === "crop") { if (W / H > q) { ch = H; cw = H * q; } else { cw = W; ch = W / q; } }
+    else if (W / H > q) { cw = W; ch = W / q; } else { ch = H; cw = H * q; }
+    const lg = clampNum(o.long, 0, 16000, 0);
+    if (lg) { const k = Math.min(1, lg / Math.max(cw, ch)); cw *= k; ch *= k; }
+  }
+  return finishPlan(W, H, cw, ch, how);
+}
+function finishPlan(W, H, cw, ch, how) {
+  cw = Math.max(1, Math.round(cw)); ch = Math.max(1, Math.round(ch));
+  if (how === "pad") {
+    const k = Math.min(cw / W, ch / H), dw = W * k, dh = H * k;
+    return { cw, ch, src: [0, 0, W, H], dst: [(cw - dw) / 2, (ch - dh) / 2, dw, dh], pad: true };
+  }
+  if (how === "stretch") return { cw, ch, src: [0, 0, W, H], dst: null };
+  const q = cw / ch;
+  let sw = W, sh = H;
+  if (W / H > q) sw = H * q; else sh = W / q;
+  return { cw, ch, src: [(W - sw) / 2, (H - sh) / 2, sw, sh], dst: null };
+}
+
+/** Draws the plan on a canvas; f < 1 makes a small copy for the preview. */
+function resizeDraw(bmp, p, o, mime, f = 1) {
+  const c = el("canvas");
+  c.width = Math.max(1, Math.round(p.cw * f)); c.height = Math.max(1, Math.round(p.ch * f));
+  const g = c.getContext("2d"), jpg = mime === "image/jpeg";
+  const fill = o.pad === "black" ? "#000" : o.pad === "custom" ? o.padColor || "#fff" : o.pad === "clear" && !jpg ? null : "#fff";
+  if (jpg) { g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); }
+  if (p.pad && fill) { g.fillStyle = fill; g.fillRect(0, 0, c.width, c.height); }
+  g.imageSmoothingQuality = "high";
+  const [sx, sy, sw, sh] = p.src, [dx, dy, dw, dh] = p.dst || [0, 0, p.cw, p.ch];
+  g.drawImage(bmp, sx, sy, sw, sh, dx * f, dy * f, dw * f, dh * f);
+  return c;
+}
+
 M("imgresize").mount = simpleTool(M("imgresize"), {
   accept: IMG, multiple: true, stageIcon: "resize", runLabel: { zh: "改尺寸", en: "Resize" },
-  defaults: { mode: "fit", width: 1920, height: 0, percent: 50, ratio: "1:1", format: "same", quality: 85 },
+  defaults: { mode: "fit", width: 1920, height: 0, percent: 50, ratio: "1:1", rw: 4, rh: 5, ew: 1080, eh: 1350, fill: "crop", pad: "white", padColor: "#ffffff", dpi: "300", long: 0, autoRot: false, format: "same", quality: 85 },
   schema: [
-    { key: "mode", type: "select", label: { zh: "方式", en: "How" }, choices: [["fit", { zh: "限制大小", en: "Fit within" }], ["scale", { zh: "百分比", en: "Percent" }], ["ratio", { zh: "裁成比例", en: "Crop to ratio" }]] },
-    { key: "ratio", type: "select", dropdown: true, label: { zh: "比例", en: "Ratio" }, show: o => o.mode === "ratio",
-      choices: [["1:1", "1:1"], ["4:3", "4:3"], ["3:4", "3:4"], ["3:2", "3:2"], ["2:3", "2:3"], ["16:9", "16:9"], ["9:16", "9:16"]], hint: { zh: "從中間裁", en: "Cropped from the centre" } },
-    { key: "width", type: "number", label: { zh: "最大寬度", en: "Max width" }, min: 0, unit: "px", show: o => o.mode !== "scale", hint: { zh: "0 = 不限；小圖不會放大", en: "0 = no limit; small images are not enlarged" } },
+    { key: "mode", type: "select", label: { zh: "方式", en: "How" }, choices: [["fit", { zh: "限制大小", en: "Max size" }], ["scale", { zh: "百分比", en: "Percent" }], ["shape", { zh: "目標形狀", en: "Shape" }]] },
+    { key: "ratio", type: "ratio", ids: RESIZE_SHAPES, label: { zh: "形狀", en: "Target" }, show: isShapeMode },
+    { key: "rw", keys: ["rw", "rh"], sep: ":", type: "pair", min: 0.01, label: { zh: "比例", en: "Ratio" }, show: o => isShapeMode(o) && o.ratio === "custom" },
+    { key: "ew", keys: ["ew", "eh"], type: "pair", min: 1, max: 16000, unit: "px", label: { zh: "大小", en: "Size" }, show: o => isShapeMode(o) && o.ratio === "px" },
+    { key: "dpi", type: "select", dropdown: true, label: { zh: "大小", en: "Size" }, choices: [["300", "300 dpi"], ["150", "150 dpi"], ["72", "72 dpi"], ["0", { zh: "依原圖", en: "From the image" }]], show: o => isShapeMode(o) && !!(ratioPreset(o.ratio) || {}).mm },
+    { key: "long", type: "number", label: { zh: "最長邊", en: "Longest side" }, min: 0, unit: "px", show: o => isShapeMode(o) && o.ratio !== "px" && (!(ratioPreset(o.ratio) || {}).mm || +o.dpi === 0), hint: { zh: "0 = 不限；小圖不會放大", en: "0 = no limit; small images are not enlarged" } },
+    { key: "fill", type: "select", label: { zh: "對不上時", en: "If it does not fit" }, choices: [["crop", { zh: "裁切", en: "Crop" }], ["pad", { zh: "補邊", en: "Pad" }], ["stretch", { zh: "拉伸", en: "Stretch" }]], show: isShapeMode },
+    { key: "pad", type: "select", label: { zh: "補邊顏色", en: "Padding" }, choices: [["white", { zh: "白", en: "White" }], ["black", { zh: "黑", en: "Black" }], ["clear", { zh: "透明", en: "Clear" }], ["custom", { zh: "自選", en: "Pick" }]], show: o => isShapeMode(o) && o.fill === "pad" },
+    { key: "padColor", type: "color", label: { zh: "顏色", en: "Colour" }, show: o => isShapeMode(o) && o.fill === "pad" && o.pad === "custom" },
+    { key: "autoRot", type: "check", label: { zh: "橫直跟著圖片", en: "Match each image's orientation" }, show: o => isShapeMode(o) && o.ratio !== "1:1" },
+    { key: "width", type: "number", label: { zh: "最大寬度", en: "Max width" }, min: 0, unit: "px", show: o => o.mode === "fit", hint: { zh: "0 = 不限；小圖不會放大", en: "0 = no limit; small images are not enlarged" } },
     { key: "height", type: "number", label: { zh: "最大高度", en: "Max height" }, min: 0, unit: "px", show: o => o.mode === "fit" },
     { key: "percent", type: "number", label: { zh: "縮放", en: "Scale" }, min: 1, max: 400, unit: "%", show: o => o.mode === "scale" },
     { key: "format", type: "select", label: { zh: "存成", en: "Save as" }, choices: [["same", { zh: "原格式", en: "Same" }], ["jpg", "JPG"], ["png", "PNG"], ["webp", "WebP"]] },
     { key: "quality", type: "number", label: { zh: "品質", en: "Quality" }, min: 1, max: 100, show: o => o.format !== "png" },
   ],
+  aside: (files, o) => {
+    // JPG has no transparency: say so only when it matters
+    if (!isShapeMode(o) || o.fill !== "pad" || o.pad !== "clear") return "";
+    if (!files.some(f => imageOut(f, o.format).mime === "image/jpeg")) return "";
+    return el("div", { class: "hint" }, L({ zh: "JPG 沒有透明，會補白色", en: "JPG has no transparency; it gets white" }));
+  },
+  preview: async (files, o) => {
+    const f = files[0], bmp = await openImage(f), p = resizePlan(bmp.width, bmp.height, o), out = imageOut(f, o.format);
+    const c = resizeDraw(bmp, p, o, out.mime, Math.min(1, 520 / Math.max(p.cw, p.ch)));
+    c.className = "rvcanvas";
+    return el("div", { class: "pvwrap" }, c, el("div", { class: "count" }, bmp.width + " × " + bmp.height + " → " + p.cw + " × " + p.ch + " px"));
+  },
   async run(files, o, progress) {
     const outs = [];
     for (let i = 0; i < files.length; i++) {
-      const f = files[i], bmp = await openImage(f), W = bmp.width, H = bmp.height;
-      let sx = 0, sy = 0, sw = W, sh = H, w = W, h = H;
-      if (o.mode === "scale") { const k = clampNum(o.percent, 1, 400, 50) / 100; w = W * k; h = H * k; }
-      else {
-        if (o.mode === "ratio") {
-          const [a, b] = String(o.ratio).split(":").map(Number), q = a / b;
-          if (W / H > q) { sw = H * q; sx = (W - sw) / 2; } else { sh = W / q; sy = (H - sh) / 2; }
-          w = sw; h = sh;
-        }
-        const mw = clampNum(o.width, 0, 30000, 0) || Infinity, mh = o.mode === "fit" ? clampNum(o.height, 0, 30000, 0) || Infinity : Infinity;
-        const k = Math.min(1, mw / w, mh / h);
-        w *= k; h *= k;
-      }
-      const out = imageOut(f, o.format);
-      const c = drawScaled(bmp, sx, sy, sw, sh, w, h, out.mime);
+      const f = files[i], bmp = await openImage(f), out = imageOut(f, o.format);
+      const p = resizePlan(bmp.width, bmp.height, o), c = resizeDraw(bmp, p, o, out.mime);
       outs.push({ name: baseName(f.name) + "_" + c.width + "x" + c.height + "." + out.ext, blob: await toBlob(c, out.mime, clampNum(o.quality, 1, 100, 85) / 100) });
       progress((i + 1) / files.length);
     }
@@ -355,18 +426,6 @@ M("gifimages").mount = simpleTool(M("gifimages"), {
     { key: "format", type: "select", label: { zh: "輸出", en: "Output" }, choices: [["gif", "GIF"], ["mp4", { zh: "MP4（小很多）", en: "MP4 (much smaller)" }]] },
   ],
   run: (files, o, progress) => serverTool("gif.images", files, o, progress),
-});
-
-M("gifvideo").mount = simpleTool(M("gifvideo"), {
-  accept: VIDEO, multiple: false, needs: ["ffmpeg"], stageIcon: "film", runLabel: { zh: "做 GIF", en: "Make GIF" },
-  defaults: { start: "0:00", duration: 5, fps: 12, width: 480 },
-  schema: [
-    { key: "start", type: "text", label: { zh: "從哪裡開始", en: "Start at" }, hint: { zh: "秒數或 分:秒，例如 1:23.5", en: "Seconds or m:ss, e.g. 1:23.5" } },
-    { key: "duration", type: "number", label: { zh: "長度", en: "Length" }, min: 0.1, max: 600, step: 0.5, unit: "s" },
-    { key: "fps", type: "number", label: { zh: "每秒幾格", en: "Frames / s" }, min: 1, max: 50 },
-    { key: "width", type: "number", label: { zh: "寬度", en: "Width" }, min: 16, unit: "px" },
-  ],
-  run: (files, o, progress) => serverTool("gif.video", files, { ...o, start: parseTime(o.start) || 0 }, progress),
 });
 
 M("vcompress").mount = simpleTool(M("vcompress"), {

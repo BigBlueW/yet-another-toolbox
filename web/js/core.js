@@ -628,6 +628,16 @@ function optionsPanel(schema, opts, onChange) {
         el("option", { value: v, selected: String(opts[o.key]) === String(v), disabled: !!off }, L(lab)))));
       return s;
     }
+    if (o.type === "pair") { // two numbers, e.g. a ratio 4 : 5 or a size 1080 x 1350
+      const box2 = el("div", { class: "inp pair" });
+      o.keys.forEach((k, j) => {
+        if (j) box2.append(el("span", { class: "unit" }, o.sep || "×"));
+        box2.append(el("input", { type: "number", value: opts[k] ?? "", min: o.min, max: o.max, step: o.step, oninput: e => { const v = parseFloat(e.target.value); if (isFinite(v)) set({ key: k }, v); } }));
+      });
+      if (o.unit) box2.append(el("span", { class: "unit" }, o.unit));
+      return box2;
+    }
+    if (o.type === "ratio") return ratioPicker({ ids: o.ids, value: opts[o.key], onChange: v => set(o, v) });
     if (o.type === "check") {
       const c = el("input", { type: "checkbox", checked: !!opts[o.key], onchange: () => set(o, c.checked) });
       return el("label", { class: "switch" }, c, el("span"));
@@ -666,6 +676,91 @@ function optionsPanel(schema, opts, onChange) {
   };
   draw();
   return box;
+}
+
+// ---------------------------------------------------------------- shape / ratio picker (PDF crop, batch resize)
+
+/** Shared target shapes. w, h: proportions (paper in mm); mm: a paper size (can be given a DPI); dash: no fixed shape. */
+const RATIO_PRESETS = [
+  { id: "free", dash: true, label: { zh: "自由", en: "Free" } },
+  { id: "page", page: true, label: { zh: "原頁面比例", en: "Page ratio" } },
+  { id: "custom", dash: true, label: { zh: "自訂比例", en: "Custom ratio" } },
+  { id: "px", dash: true, label: { zh: "自訂像素", en: "Exact pixels" } },
+  "-",
+  { id: "a4p", w: 210, h: 297, mm: true, label: { zh: "A4 直式", en: "A4 portrait" } },
+  { id: "a4l", w: 297, h: 210, mm: true, label: { zh: "A4 橫式", en: "A4 landscape" } },
+  { id: "a5p", w: 148, h: 210, mm: true, label: { zh: "A5 直式", en: "A5 portrait" } },
+  { id: "a5l", w: 210, h: 148, mm: true, label: { zh: "A5 橫式", en: "A5 landscape" } },
+  { id: "ltp", w: 215.9, h: 279.4, mm: true, label: { zh: "Letter 直式", en: "Letter portrait" } },
+  { id: "ltl", w: 279.4, h: 215.9, mm: true, label: { zh: "Letter 橫式", en: "Letter landscape" } },
+  "-",
+  ...[[16, 9], [9, 16], [4, 3], [3, 4], [3, 2], [2, 3], [1, 1]].map(([w, h]) => ({ id: w + ":" + h, w, h, label: w + ":" + h })),
+];
+const ratioPreset = id => RATIO_PRESETS.find(r => r.id === id);
+/** width / height of a preset (the page's own for "page"); null when it has no fixed shape. */
+function ratioOfId(id, pw, ph) {
+  const r = ratioPreset(id);
+  if (!r || r.dash) return null;
+  return r.page ? pw / ph : r.w / r.h;
+}
+
+const SVGNS = "http://www.w3.org/2000/svg";
+/** A small rectangle drawn at the true proportions w : h (a dashed one for shapes that are not fixed). */
+function ratioSvg(r, size = 24) {
+  const [w, h] = r.page ? [3, 4] : r.dash ? [4, 3] : [r.w, r.h];
+  const k = (size - 4) / Math.max(w, h), rw = w * k, rh = h * k;
+  const s = document.createElementNS(SVGNS, "svg");
+  s.setAttribute("viewBox", `0 0 ${size} ${size}`); s.setAttribute("width", size); s.setAttribute("height", size); s.setAttribute("class", "ratiosvg");
+  const rect = document.createElementNS(SVGNS, "rect");
+  for (const [a, v] of Object.entries({ x: (size - rw) / 2, y: (size - rh) / 2, width: rw, height: rh, rx: 1 })) rect.setAttribute(a, v);
+  if (r.dash) rect.setAttribute("stroke-dasharray", "3 2");
+  s.append(rect);
+  if (r.page) { // a folded corner
+    const p = document.createElementNS(SVGNS, "path"), x = (size + rw) / 2, y = (size - rh) / 2;
+    p.setAttribute("d", `M${x - 5} ${y}v5h5`); s.append(p);
+  }
+  return s;
+}
+
+/**
+ * A button that opens a small popover of shapes, each drawn at its true proportions.
+ * ids: which presets to offer; value: the selected id; onChange(id). Returns the button, with .set(id).
+ */
+function ratioPicker({ ids, value, onChange }) {
+  const items = RATIO_PRESETS.filter(r => r === "-" || ids.includes(r.id));
+  const clean = items.filter((r, i) => r !== "-" || (i > 0 && items[i - 1] !== "-"));
+  while (clean.length && clean[clean.length - 1] === "-") clean.pop();
+  const cur = el("span", { class: "ratio-cur" });
+  const b = el("button", { class: "ratiobtn", type: "button", "aria-haspopup": "true" }, cur, icon("chevDown", 14));
+  const show = () => { const r = ratioPreset(value) || ratioPreset(ids[0]); cur.replaceChildren(ratioSvg(r), el("span", {}, L(r.label))); };
+  const pick = id => { value = id; show(); closeMenu(); b.focus(); onChange && onChange(id); };
+  const open = () => {
+    closeMenu();
+    const menu = el("div", { class: "menu floating ratiomenu", role: "listbox" });
+    for (const r of clean) {
+      if (r === "-") { menu.append(el("hr")); continue; }
+      menu.append(el("button", { type: "button", role: "option", class: r.id === value ? "on" : "", "data-id": r.id, onclick: () => pick(r.id) }, ratioSvg(r), el("span", {}, L(r.label))));
+    }
+    menu.addEventListener("keydown", e => {
+      const bs = [...menu.querySelectorAll("button")], i = bs.indexOf(document.activeElement);
+      const go = d => { e.preventDefault(); bs[Math.max(0, Math.min(bs.length - 1, i + d))].focus(); };
+      if (e.key === "Escape") b.focus();
+      else if (e.key === "ArrowDown") go(2);
+      else if (e.key === "ArrowUp") go(-2);
+      else if (e.key === "ArrowRight") go(1);
+      else if (e.key === "ArrowLeft") go(-1);
+    });
+    document.body.append(menu);
+    const r = b.getBoundingClientRect(), h = menu.offsetHeight, w = menu.offsetWidth, below = innerHeight - r.bottom;
+    menu.style.top = Math.max(8, Math.min(innerHeight - h - 8, below >= h + 12 || r.top < below ? r.bottom + 6 : r.top - h - 6)) + "px";
+    menu.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + "px";
+    MENU.el = menu; MENU.owner = b; MENU.at = Date.now();
+    requestAnimationFrame(() => { menu.classList.add("open"); (menu.querySelector("button.on") || menu.querySelector("button")).focus({ preventScroll: true }); });
+  };
+  b.onclick = e => { e.stopPropagation(); if (MENU.owner === b) closeMenu(); else open(); };
+  b.set = id => { value = id; show(); };
+  show();
+  return b;
 }
 
 /** A progress bar with a label; .set(p, label), .hide(). */
@@ -765,7 +860,7 @@ function thenMenu(o) {
 }
 document.addEventListener("click", e => { if (MENU.el && !MENU.el.contains(e.target)) closeMenu(); });
 window.addEventListener("resize", closeMenu);
-document.addEventListener("scroll", closeMenu, true);
+document.addEventListener("scroll", e => { if (MENU.el && (MENU.el.contains(e.target) || Date.now() - (MENU.at || 0) < 250)) return; closeMenu(); }, true); // not for the menu's own scrolling, nor the scroll that brought the button into view
 window.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
 
 /** A right-click menu at a screen point; items: {icon, label, fn, key} | {row: element} | "-" (falsy items are skipped). */

@@ -44,6 +44,7 @@ const ICONS = {
   arrowRight: '<path d="M4.5 12h15"/><path d="m13.5 6 6 6-6 6"/>',
   chevLeft: '<path d="m15 5-7 7 7 7"/>',
   chevRight: '<path d="m9 5 7 7-7 7"/>',
+  chevDown: '<path d="m5 9 7 7 7-7"/>',
   selectAll: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="m8 12 3 3 5-6"/>',
   volume: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>',
   mute: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/>',

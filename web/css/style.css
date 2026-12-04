@@ -760,3 +760,38 @@ nav#tabs button, #lang, .brand { white-space: nowrap; }
 .conv-list td span { display: inline-block; margin: 0 12px 2px 0; }
 .conv-list td span.off { color: var(--ink-3); text-decoration: line-through; }
 .conv-list p { font-family: var(--kai); color: var(--ink-3); font-size: 14px; margin: 8px 0 0; }
+
+/* shape picker */
+.ratiobtn { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 8px; border: 1.5px solid var(--rule); border-radius: 8px; background: var(--white); font-size: 14px; color: var(--ink); width: 100%; justify-content: space-between; }
+.ratiobtn:hover, .ratiobtn:focus-visible { border-color: var(--ink-3); }
+.ratio-cur { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.ratiosvg { flex: none; }
+.ratiosvg rect, .ratiosvg path { fill: rgba(243, 217, 122, .35); stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; }
+.ratiosvg path { fill: none; }
+.ratiomenu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; width: min(360px, calc(100vw - 16px)); }
+.ratiomenu hr { grid-column: 1 / -1; }
+.ratiomenu button { white-space: nowrap; }
+.ratiomenu button.on { background: rgba(243, 217, 122, .6); font-weight: 600; }
+.ratiomenu button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.pvwrap { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 100%; }
+.pvwrap .rvcanvas { max-height: 56vh; width: auto; height: auto; }
+.inp.pair input { width: 78px; }
+
+/* video to GIF: the timeline */
+.gtl-wrap { padding: 10px 12px 0; }
+.gtl { position: relative; height: 56px; touch-action: none; user-select: none; cursor: pointer; border-radius: 4px; }
+.gtl-thumbs { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 4px; background: #1d1b18; }
+.gtl-shade { position: absolute; top: 0; bottom: 0; left: 0; background: rgba(245, 239, 226, .72); pointer-events: none; }
+.gtl-range { position: absolute; top: 0; bottom: 0; border-top: 3px solid var(--mark-2); border-bottom: 3px solid var(--mark-2); pointer-events: none; box-sizing: border-box; }
+.gtl-h { position: absolute; top: -4px; bottom: -4px; width: 16px; margin-left: -8px; background: var(--red); border-radius: 5px; cursor: ew-resize; display: flex; align-items: center; justify-content: center; box-shadow: 1px 2px 0 var(--shade); z-index: 2; outline-offset: 2px; }
+.gtl-h i { width: 2px; height: 16px; border-left: 2px solid rgba(255, 253, 247, .85); border-right: 2px solid rgba(255, 253, 247, .85); box-sizing: border-box; }
+.gtl-head { position: absolute; top: -8px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--blue); pointer-events: none; z-index: 3; }
+.gtl-head i { position: absolute; top: 0; left: -5px; width: 12px; height: 8px; background: var(--blue); border-radius: 2px 2px 6px 6px; }
+.gtl-bar { display: flex; align-items: center; gap: 8px; margin: 14px 0 10px; flex-wrap: wrap; }
+.gtl-bar kbd { font-family: var(--mono); font-size: 11px; padding: 0 5px; border: 1.5px solid var(--rule); border-radius: 4px; background: var(--white); }
+.gtl-fields { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.gtl-fields .opt { flex: 1 1 110px; }
+.gtl-in { width: 100%; min-width: 0; }
+.gtl-info { font-family: var(--mono); font-size: 12.5px; color: var(--ink-2); }
+.gtl-time { white-space: nowrap; }
+@media (max-width: 760px) { .gtl-h { width: 22px; margin-left: -11px; } .gtl { height: 52px; } }

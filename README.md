@@ -82,19 +82,19 @@ kept in this browser.
   boxes become pictures
 - Page numbers, watermark (text or image), each with a live preview
 - Add / remove password (a wrong password is reported, not saved as an empty file)
-- Crop: drag the box (Shift keeps the centre) or type the margins; lock to A4, Letter, 16:9 …; trim white margins
+- Crop: drag the box (Shift keeps the centre) or type the margins; lock to A4, A5, Letter, 16:9 … (shapes drawn at their real proportions); trim white margins
 - Pages per sheet, booklet, printer flip (turn even pages 180° for duplex printers that print the back upside down)
 - Every PDF result can be passed straight on to another tool ("Continue with")
 
 **Images**
-- Batch resize: fit within a size, scale by percent, or crop to 1:1, 16:9 … (HEIC input with the local version)
+- Batch resize: limit the size, scale by percent, or change to a shape (A4 / A5 / Letter at 72–300 dpi, 16:9, 1:1, custom ratio or exact pixels) by cropping, padding with white / black / transparent / a colour, or stretching; live preview (HEIC input with the local version)
 - Remove a plain background (transparent PNG)
 - Collage: images in a column, a row or a grid, with a live preview; drag the cards to reorder
 - Images to GIF (or MP4)
 - A link to [Photopea](https://www.photopea.com/) for editing single images
 
 **Video**
-- Compress a video (to a target size), grab a frame at full size, video to GIF, speed up / slow down
+- Compress a video (to a target size), grab a frame at full size, video to GIF (a player: drag the start and end handles on the timeline, play loops the part, I / O keys, frame steps), speed up / slow down
 
 - Speech to text: audio or video to a transcript (`.txt`) and subtitles (`.srt`, `.vtt`) with faster-whisper; models
   large-v3-turbo (default), large-v3, medium, small and Breeze-ASR-25 (Taiwanese Mandarin); language detected or
@@ -128,7 +128,7 @@ in `workers/` run in that environment and report progress to the page.
 | `yatb.py` | the local server (serves the page, runs Ghostscript / ffmpeg jobs) |
 | `yatb_ai.py`, `workers/` | optional AI components: virtual environments, installer, speech worker |
 | `web/js/core.js` | shared parts: server calls, page thumbnails, drag-and-drop lists, results |
-| `web/js/general.js`, `markdown.js`, `pdf-tools.js`, `pdf-edit.js`, `media.js`, `editor.js` | the tools |
+| `web/js/general.js`, `markdown.js`, `pdf-tools.js`, `pdf-edit.js`, `media.js`, `gifclip.js`, `editor.js` | the tools |
 | `web/js/app.js` | home page and switching between tools |
 | `web/vendor/` | pdf-lib 1.17.1 (MIT), pdf.js 4.10.38 (Apache 2.0), Vditor 4.0.1 (MIT; with Lute, KaTeX, highlight.js), Turndown 7.2.5 and turndown-plugin-gfm 1.0.2 (MIT), Readability 0.6.0 (Apache 2.0), Trystero 0.27 (MIT, bundled with noble-secp256k1), qrcode-generator (MIT) |
 
@@ -150,11 +150,11 @@ in `workers/` run in that environment and report progress to the page.
 
 **通用**：格式轉換（任何圖片、影片、聲音、PDF，只列出全部檔案都能轉的格式；ICO 可選尺寸）、查看・移除隱藏資訊（列出拍攝地點、相機、時間、作者等，再一鍵刪掉，畫質不變）、剪貼簿檢視（Ctrl+V 或拖進來，列出每一種格式的內容）、Markdown 編輯器（Vditor；看和改在同一個畫面，像 Typora；可開啟、拖進來、Ctrl+S 存回原檔（Chrome，其他瀏覽器是下載）、貼圖片會嵌進檔案、數學式和程式碼上色可離線用、草稿重新整理不會不見；不含流程圖等圖表；別的工具產生的 .md 可以「接著用」）、網頁轉 Markdown（Turndown + Readability；.html 檔、貼上網頁內容或網址，表格和程式碼會保留，可只留文章主體；可預覽、複製、下載或在編輯器開啟；本機版自己下載網址，網頁版只能讀允許的網站）、裝置互傳（加檔案拿到 6 位數代碼和 QR code，另一台裝置輸入代碼或掃描就能收，檔案在兩個瀏覽器之間直接傳，手機開網頁版也行；代碼 10 分鐘內有效、一台裝置連上就失效，還要代碼的主人按允許）。
 
-**PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、壓縮、圖片轉 PDF、轉圖片・平面化、拆分（上面選頁拖到下面的檔案）、編輯 PDF（加文字、圖片、簽名，可拖動縮放）、塗黑遮蔽（選文字、拉框或搜尋；有 MuPDF 只刪框裡的內容，沒有的話有塗黑的頁面轉成圖片）、頁碼、浮水印（都有即時預覽）、加／移除密碼（密碼打錯會提示）、裁切、一張印多頁、小冊子、影印機翻面。結果可以「接著用」另一個工具。
+**PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、壓縮、圖片轉 PDF、轉圖片・平面化、拆分（上面選頁拖到下面的檔案）、編輯 PDF（加文字、圖片、簽名，可拖動縮放）、塗黑遮蔽（選文字、拉框或搜尋；有 MuPDF 只刪框裡的內容，沒有的話有塗黑的頁面轉成圖片）、頁碼、浮水印（都有即時預覽）、加／移除密碼（密碼打錯會提示）、裁切（比例選單的形狀照真實比例畫出）、一張印多頁、小冊子、影印機翻面。結果可以「接著用」另一個工具。
 
-**圖片**：批次改尺寸（限制大小、百分比、裁成 1:1、16:9 等比例）、去背（純色背景）、拼圖（直、橫、格子，有預覽）、多張圖轉 GIF。修單張圖用 Photopea。
+**圖片**：批次改尺寸（限制大小、百分比，或改成 A4、A5、Letter、16:9、1:1、自訂比例、自訂像素；可裁切、補邊〔白、黑、透明、自選色〕或拉伸，有即時預覽）、去背（純色背景）、拼圖（直、橫、格子，有預覽）、多張圖轉 GIF。修單張圖用 Photopea。
 
-**影片**：影片壓縮、影片截圖（原尺寸）、影片轉 GIF、加速／慢動作。
+**影片**：影片壓縮、影片截圖（原尺寸）、影片轉 GIF（有播放器和時間軸，拖兩個把手選片段，播放會循環該段，I／O 鍵、逐格）、加速／慢動作。
 
 **語音轉文字**（影片區）：聲音或影片轉成文字稿（.txt）和字幕（.srt、.vtt），用 faster-whisper；模型有 large-v3-turbo（預設）、large-v3、medium、small、Breeze-ASR-25（台灣華語）；中文輸出繁體、可跳過靜音（本機版，要先在設定裝語音元件）。
 

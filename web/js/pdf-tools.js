@@ -600,9 +600,8 @@ function splitter(tool) {
 // crop: drag the box on the page or type the margins
 
 function cropper(tool) {
-  const RATIOS = [["free", { zh: "自由", en: "Free" }], ["page", { zh: "原頁面比例", en: "Page ratio" }], ["a4p", "A4 ▯"], ["a4l", "A4 ▭"], ["a5p", "A5 ▯"],
-    ["letter", "Letter ▯"], ["169", "16:9"], ["43", "4:3"], ["11", "1:1"]];
-  const ratioOf = (r, pw, ph) => ({ page: pw / ph, a4p: 210 / 297, a4l: 297 / 210, a5p: 148 / 210, letter: 8.5 / 11, 169: 16 / 9, 43: 4 / 3, 11: 1 })[r] || null;
+  const RATIO_IDS = ["free", "page", "a4p", "a4l", "a5p", "a5l", "ltp", "ltl", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "1:1"];
+  const ratioOf = ratioOfId;
   return (body, incoming) => {
     body.append(toolHead(tool));
     const work = el("div", { class: "work" });
@@ -721,7 +720,7 @@ function cropper(tool) {
       }
       if (x1 < 0) return toast(L({ zh: "這頁是空白的", en: "This page is blank" }));
       const s = st.pw / W, pad = 3 * PT_PER_MM;
-      st.ratio = "free"; ratioSel.value = "free";
+      st.ratio = "free"; ratioSel.set("free");
       setRect(x0 * s - pad, y0 * s - pad, (x1 - x0) * s + 2 * pad, (y1 - y0) * s + 2 * pad);
     };
 
@@ -744,7 +743,7 @@ function cropper(tool) {
       } catch (e) { results.innerHTML = ""; results.append(el("div", { class: "error" }, e.message)); }
     };
 
-    const ratioSel = el("select", { onchange: () => { st.ratio = ratioSel.value; fitRatio(); } }, RATIOS.map(([v, lab]) => el("option", { value: v }, L(lab))));
+    const ratioSel = ratioPicker({ ids: RATIO_IDS, value: "free", onChange: id => { st.ratio = id; fitRatio(); } });
     const pageNo = el("span", { class: "pageno" });
     const marginInput = (s, label) => {
       const i = el("input", { type: "number", step: 0.5, min: 0 });
@@ -753,7 +752,7 @@ function cropper(tool) {
         if (isNaN(v) || v < 0) return;
         const m = { ...st.m, [s]: v * PT_PER_MM };
         if (m.l + m.r > st.pw - 10 || m.t + m.b > st.ph - 10) return;
-        st.ratio = "free"; ratioSel.value = "free";
+        st.ratio = "free"; ratioSel.set("free");
         st.m = m; place();
       };
       inputs[s] = i;
