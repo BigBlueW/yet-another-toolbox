@@ -82,8 +82,9 @@ kept in this browser.
   insert blank pages, save only the selected pages; a file view to reorder whole files; undo
 - Compress; images to PDF; to images or flatten (separate images, a zip, or a flattened PDF)
 - Split: select pages on the top strip (Shift / Ctrl) and drag them into output files below; quick splits
-- Edit PDF: put text, images and signatures on the pages, drag and resize them; signatures are drawn on a pad and can
-  be kept in this browser; undo
+- Edit PDF: put text, images, signatures, arrows, boxes, ellipses, pen lines and stickers on the pages; drag, resize and rotate
+  them; boxes and ellipses can be filled (a translucent fill works as a highlighter); signatures are drawn on a pad and
+  can be kept in this browser; undo
 - Redact: select text, drag boxes or search (also across text that the PDF stores letter by letter); with MuPDF the
   text, pictures and lines under the boxes are removed from the file and the rest stays, without it the pages with
   boxes become pictures
@@ -97,8 +98,8 @@ kept in this browser.
 - Batch resize: limit the size, scale by percent, or change to a shape (A4 / A5 / Letter at 72–300 dpi, 16:9, 1:1, custom ratio or exact pixels) by cropping, padding with white / black / transparent / a colour, or stretching; live preview (HEIC input with the local version)
 - Remove a plain background (transparent PNG)
 - Collage: images in a column, a row or a grid, with a live preview; drag the cards to reorder
-- Annotate image (arrows, boxes, ellipses, pen, text, mosaic, blur, pictures, signature; move, resize, undo; saved at the original size as PNG or JPG)
-- Annotate image: arrows, boxes, ellipses, pen, text, mosaic, blur, pictures and a signature; move, resize, undo; saved at the original size as PNG or JPG
+- Annotate image: arrows, boxes (can be filled, translucent), ellipses, pen, text, mosaic, blur, pictures, a signature and stickers; move, resize, rotate, undo; saved at the original size as PNG or JPG
+- Stickers (Edit PDF, Annotate image, video editor): marks, numbers, stamps, speech bubbles, emoji, and your own PNG / SVG / WebP pictures (kept in this browser)
 - Images to GIF (or MP4)
 - A link to [Photopea](https://www.photopea.com/) for editing single images
 
@@ -142,6 +143,7 @@ in `workers/` run in that environment and report progress to the page.
 | `yatb_ai.py`, `workers/` | optional AI components: virtual environments, installer, speech worker |
 | `web/js/core.js` | shared parts: server calls, page thumbnails, drag-and-drop lists, results |
 | `web/js/general.js`, `markdown.js`, `pdf-tools.js`, `pdf-edit.js`, `media.js`, `gifclip.js`, `editor.js` | the tools |
+| `web/js/edit-core.js`, `stickers.js` | what Edit PDF and Annotate image share (selecting, moving, rotating, undo), and the sticker window |
 | `web/js/app.js` | home page and switching between tools |
 | `web/vendor/` | pdf-lib 1.17.1 (MIT), pdf.js 4.10.38 (Apache 2.0), Vditor 4.0.1 (MIT; with Lute, KaTeX, highlight.js), Turndown 7.2.5 and turndown-plugin-gfm 1.0.2 (MIT), Readability 0.6.0 (Apache 2.0), Trystero 0.27 (MIT, bundled with noble-secp256k1), qrcode-generator (MIT), jsQR 1.4.0 (Apache 2.0) |
 
@@ -163,9 +165,9 @@ in `workers/` run in that environment and report progress to the page.
 
 **通用**：格式轉換（任何圖片、影片、聲音、PDF，只列出全部檔案都能轉的格式；ICO 可選尺寸）、查看・移除隱藏資訊（列出拍攝地點、相機、時間、作者等，再一鍵刪掉，畫質不變）、QR code（輸入文字或網址產生，可改前景色、背景色和大小，中間可放圖示（可調大小、有底墊，放圖示時自動用最高容錯 H），下載 PNG 或 SVG；也能讀取圖片（選檔、拖進來、Ctrl+V）或用鏡頭讀；鏡頭按了才會開；網頁版也能用）、剪貼簿檢視（Ctrl+V 或拖進來，列出每一種格式的內容）、Markdown 編輯器（Vditor；看和改在同一個畫面，像 Typora；可開啟、拖進來、Ctrl+S 存回原檔（Chrome，其他瀏覽器是下載）、貼圖片會嵌進檔案（編輯器裡只顯示短連結，大圖不會卡）、表格邊緣的「+」可加列加欄、右鍵選單（格式、插入、表格操作；Shift+右鍵是瀏覽器原本的選單）、匯出 PDF（開列印視窗，選「另存為 PDF」）、數學式和程式碼上色可離線用、草稿重新整理不會不見；不含流程圖等圖表；別的工具產生的 .md 可以「接著用」）、網頁轉 Markdown（Turndown + Readability；.html 檔、貼上網頁內容或網址，表格和程式碼會保留，可只留文章主體；可預覽、複製、下載或在編輯器開啟；本機版自己下載網址，網頁版只能讀允許的網站）、裝置互傳（加檔案拿到 6 位數代碼和 QR code，另一台裝置輸入代碼或掃描就能收，檔案在兩個瀏覽器之間直接傳，手機開網頁版也行；代碼 10 分鐘內有效、一台裝置連上就失效，還要代碼的主人按允許）。
 
-**PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、壓縮、圖片轉 PDF、轉圖片・平面化、拆分（上面選頁拖到下面的檔案）、編輯 PDF（加文字、圖片、簽名，可拖動縮放）、塗黑遮蔽（選文字、拉框或搜尋；有 MuPDF 只刪框裡的內容，沒有的話有塗黑的頁面轉成圖片）、頁碼（格式可自訂，用 {n}、{total}）、浮水印（都有即時預覽）、加／移除密碼（密碼打錯會提示）、裁切（比例選單的形狀照真實比例畫出）、一張印多頁、小冊子、影印機翻面。結果可以「接著用」另一個工具。
+**PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、壓縮、圖片轉 PDF、轉圖片・平面化、拆分（上面選頁拖到下面的檔案）、編輯 PDF（加文字、圖片、簽名、箭頭、方框、橢圓、畫筆、貼圖，可拖動、縮放、旋轉；方框和橢圓可填色，半透明填色可當螢光筆）、塗黑遮蔽（選文字、拉框或搜尋；有 MuPDF 只刪框裡的內容，沒有的話有塗黑的頁面轉成圖片）、頁碼（格式可自訂，用 {n}、{total}）、浮水印（都有即時預覽）、加／移除密碼（密碼打錯會提示）、裁切（比例選單的形狀照真實比例畫出）、一張印多頁、小冊子、影印機翻面。結果可以「接著用」另一個工具。
 
-**圖片**：批次改尺寸（限制大小、百分比，或改成 A4、A5、Letter、16:9、1:1、自訂比例、自訂像素；可裁切、補邊〔白、黑、透明、自選色〕或拉伸，有即時預覽）、去背（純色背景）、拼圖（直、橫、格子，有預覽）、標註圖片（箭頭、方框、橢圓、畫筆、文字、馬賽克、模糊、圖片、簽名；可拖動縮放、復原；用原尺寸存成 PNG 或 JPG）、多張圖轉 GIF。修單張圖用 Photopea。
+**圖片**：批次改尺寸（限制大小、百分比，或改成 A4、A5、Letter、16:9、1:1、自訂比例、自訂像素；可裁切、補邊〔白、黑、透明、自選色〕或拉伸，有即時預覽）、去背（純色背景）、拼圖（直、橫、格子，有預覽）、標註圖片（箭頭、方框、橢圓、畫筆、文字、馬賽克、模糊、圖片、簽名、貼圖；可拖動、縮放、旋轉、復原；方框和橢圓可填色；用原尺寸存成 PNG 或 JPG）、多張圖轉 GIF。修單張圖用 Photopea。
 
 **影片**：影片壓縮、影片截圖（原尺寸）、影片轉 GIF（有播放器和時間軸，拖兩個把手選片段，播放會循環該段，I／O 鍵、逐格）、加速／慢動作。
 

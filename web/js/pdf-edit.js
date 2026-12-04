@@ -12,10 +12,10 @@ function shownToPdf(page, cx, cy) {
   return { x: x + box.x, y: y + box.y, r };
 }
 
-/** Where to draw something w x h (as shown) so that its top-left corner is at shown point (x, y). */
-function placeShown(page, x, y, w, h) {
-  const p = shownToPdf(page, x + w / 2, y + h / 2), a = p.r * Math.PI / 180;
-  return { x: p.x - (w / 2 * Math.cos(a) - h / 2 * Math.sin(a)), y: p.y - (w / 2 * Math.sin(a) + h / 2 * Math.cos(a)), width: w, height: h, rotate: degrees(p.r) };
+/** Where to draw something w x h (as shown) so that its top-left corner is at shown point (x, y); `turn`: degrees it is turned clockwise about its centre. */
+function placeShown(page, x, y, w, h, turn) {
+  const p = shownToPdf(page, x + w / 2, y + h / 2), a = (p.r - (turn || 0)) * Math.PI / 180;
+  return { x: p.x - (w / 2 * Math.cos(a) - h / 2 * Math.sin(a)), y: p.y - (w / 2 * Math.sin(a) + h / 2 * Math.cos(a)), width: w, height: h, rotate: degrees(p.r - (turn || 0)) };
 }
 
 /**
@@ -170,7 +170,7 @@ function signaturePad() {
 
 /** Text drawn on a canvas, `k` pixels per point; returns the canvas (its size / k is the size in points). */
 function textCanvas(text, size, color, k, bold) {
-  const lines = String(text).split("\n"), font = `${bold ? "bold " : ""}${size * k}px ${EDIT_FONT}`;
+  const lines = String(text).split("\n"), font = `${bold ? "bold " : ""}${size * k}px ${typeof fontStack === "function" ? fontStack() : EDIT_FONT}`;
   const probe = el("canvas").getContext("2d");
   probe.font = font;
   const lh = size * k * 1.25, w = Math.max(1, ...lines.map(l => probe.measureText(l).width));
@@ -188,159 +188,26 @@ function pdfEditor(tool) {
     const work = el("div", { class: "work" });
     const results = el("div", { class: "results" });
     const host = el("div", { class: "pgstack" });
-    const props = el("div", { class: "optgrid" });
-    const st = { file: null, stack: null, items: [], sel: null, undo: [], redo: [], last: { size: 16, color: "#1d2a4a", bold: false } };
-    const nodes = new Map();
-    let nextId = 1;
-
-    const snapshot = () => JSON.stringify(st.items.map(({ blob, url, ...rest }) => rest));
-    const blobs = new Map(); // item id -> image Blob (kept out of the undo snapshots)
-    const commit = () => { st.undo.push(st.lastSnap); st.redo = []; st.lastSnap = snapshot(); if (st.undo.length > 100) st.undo.shift(); };
-    const restore = snap => { st.items = JSON.parse(snap); st.lastSnap = snap; if (st.sel && !st.items.some(x => x.id === st.sel)) st.sel = null; render(); };
-    const history = dir => {
-      const from = dir < 0 ? st.undo : st.redo, to = dir < 0 ? st.redo : st.undo;
-      if (!from.length) return;
-      to.push(st.lastSnap);
-      restore(from.pop());
-    };
-
-    const pageOf = it => st.stack.pages[it.page];
-    const node = it => {
-      if (nodes.has(it.id)) return nodes.get(it.id);
-      const n = el("div", { class: "eitem " + it.type, tabindex: -1 });
-      if (it.type === "text") {
-        const txt = el("div", { class: "etext", spellcheck: "false" });
-        txt.addEventListener("input", () => { const x = byId(it.id); if (x) { x.text = txt.innerText.replace(/\n$/, ""); measure(x); place(x); } });
-        txt.addEventListener("blur", () => {
-          txt.contentEditable = "false";
-          const x = byId(it.id);
-          if (!x) return;
-          if (!x.text.trim()) { st.items = st.items.filter(y => y !== x); render(); }
-          if (snapshot() !== st.lastSnap) commit();
-        });
-        txt.addEventListener("keydown", e => { if (e.key === "Escape") txt.blur(); });
-        n.append(txt);
-      } else n.append(el("img", { alt: "", draggable: "false" }));
-      n.append(el("span", { class: "ehandle", "data-h": "se" }), el("button", { class: "fx edel", title: t("remove"), onclick: e => { e.stopPropagation(); remove(it.id); } }, icon("x", 12)));
-      n.addEventListener("pointerdown", e => {
-        if (e.button !== 0 || e.target.closest(".edel")) return;
-        const x = byId(it.id);
-        if (x.type === "text" && n.querySelector(".etext").isContentEditable) return; // typing: let the caret move
-        e.preventDefault();
-        select(x.id);
-        const p = pageOf(x), k = p.k, x0 = x.x, y0 = x.y, w0 = x.w, h0 = x.h, s0 = x.size;
-        const resize = e.target.dataset.h === "se";
-        dragPointer(e, (dx, dy) => {
-          if (resize) {
-            const w = Math.max(8, w0 + dx / k);
-            x.w = w; x.h = h0 * w / w0;
-            if (x.type === "text") x.size = Math.max(4, s0 * w / w0);
-          } else {
-            x.x = Math.max(-x.w * 0.8, Math.min(p.W - x.w * 0.2, x0 + dx / k));
-            x.y = Math.max(-x.h * 0.8, Math.min(p.H - x.h * 0.2, y0 + dy / k));
-          }
-          place(x);
-        }, moved => { if (moved) { if (x.type === "text") measure(x); commit(); drawProps(); } });
-      });
-      n.addEventListener("dblclick", () => { const x = byId(it.id); if (x.type === "text") editText(x); });
-      nodes.set(it.id, n);
-      return n;
-    };
-    const byId = id => st.items.find(x => x.id === id);
-    /** A text item's size follows its text. */
-    const measure = x => {
-      const c = textCanvas(x.text || " ", x.size, x.color, 1, x.bold);
-      x.w = c.width; x.h = c.height;
-    };
-    const place = x => {
-      const n = node(x), p = pageOf(x), k = p.k;
-      if (n.parentElement !== p.layer) p.layer.append(n);
-      Object.assign(n.style, { left: x.x * k + "px", top: x.y * k + "px", width: x.w * k + "px", height: x.h * k + "px" });
-      if (x.type === "text") {
-        const txt = n.querySelector(".etext");
-        Object.assign(txt.style, { fontSize: x.size * k + "px", color: x.color, fontWeight: x.bold ? "700" : "400" });
-        if (!txt.isContentEditable && txt.innerText !== x.text) txt.innerText = x.text;
-      } else {
-        const img = n.querySelector("img");
-        if (!img.src && blobs.has(x.id)) img.src = URL.createObjectURL(blobs.get(x.id));
-      }
-      n.classList.toggle("sel", st.sel === x.id);
-    };
-    const render = () => {
-      const ids = new Set(st.items.map(x => x.id));
-      for (const [id, n] of nodes) if (!ids.has(id)) { n.remove(); nodes.delete(id); }
-      st.items.forEach(place);
-      drawProps();
-    };
-    const select = id => { st.sel = id; st.items.forEach(x => node(x).classList.toggle("sel", x.id === id)); drawProps(); };
-    const remove = id => { st.items = st.items.filter(x => x.id !== id); if (st.sel === id) st.sel = null; render(); commit(); };
-    const editText = x => {
-      select(x.id);
-      const txt = node(x).querySelector(".etext");
-      txt.contentEditable = "true";
-      txt.focus();
-      const r = document.createRange(); r.selectNodeContents(txt);
-      const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-    };
-
-    const addText = (p, at) => {
-      p = p || pageInView(st.stack.pages);
-      const x = { id: nextId++, type: "text", page: p.i, text: L({ zh: "文字", en: "Text" }), size: st.last.size, color: st.last.color, bold: st.last.bold, x: 0, y: 0, w: 0, h: 0 };
-      measure(x);
-      x.x = at ? at[0] : (p.W - x.w) / 2; x.y = at ? at[1] - x.h / 2 : (p.H - x.h) / 2;
-      st.items.push(x);
-      render();
-      commit();
-      editText(x);
-    };
-    const addImage = async (blob, widthShare) => {
-      let bmp;
-      try { bmp = await createImageBitmap(blob, { imageOrientation: "from-image" }); }
-      catch (e) { return toast(L({ zh: "打不開這張圖片", en: "Cannot open this image" })); }
-      const p = pageInView(st.stack.pages), w = p.W * (widthShare || 0.35), h = w * bmp.height / bmp.width;
-      const x = { id: nextId++, type: "image", page: p.i, x: (p.W - w) / 2, y: (p.H - h) / 2, w, h };
-      blobs.set(x.id, blob);
-      st.items.push(x);
-      render();
-      commit();
-      select(x.id);
-    };
-
-    const drawProps = () => {
-      const x = st.sel && byId(st.sel);
-      props.replaceChildren();
-      if (!x) return;
-      if (x.type === "text") {
-        const set = (k, v) => { x[k] = v; st.last[k] = v; measure(x); place(x); commit(); };
-        props.append(
-          el("div", { class: "opt" }, el("label", {}, L({ zh: "字的大小", en: "Font size" })),
-            el("div", { class: "inp" }, el("input", { type: "number", min: 4, max: 300, step: 1, value: Math.round(x.size * 10) / 10, oninput: e => { const v = parseFloat(e.target.value); if (v >= 4 && v <= 300) set("size", v); } }), el("span", { class: "unit" }, "pt"))),
-          el("div", { class: "opt" }, el("label", {}, L({ zh: "顏色", en: "Colour" })),
-            el("div", { class: "inp" }, el("input", { type: "color", value: x.color, onchange: e => set("color", e.target.value) }))),
-          el("div", { class: "opt" }, el("label", {}, L({ zh: "粗體", en: "Bold" })),
-            el("label", { class: "switch" }, el("input", { type: "checkbox", checked: !!x.bold, onchange: e => set("bold", e.target.checked) }), el("span"))));
-      }
-      props.append(btn("trash", t("remove"), () => remove(x.id), "ghost small"));
-    };
+    const st = { file: null, stack: null };
+    const core = editCore({
+      unit: "pt", maxSize: 300, effects: false, textTool: false,
+      last: { size: 16, color: "#1d2a4a", bold: false, lw: 2, strength: 50, fill: false, fillColor: "#f3d97a", fillA: 50 },
+      surfaceOf: it => (st.stack ? st.stack.pages[it.page] : null),
+      defaultSurface: () => (st.stack ? pageInView(st.stack.pages) : null),
+      active: () => st.file && body.isConnected,
+    });
 
     const save = async () => {
+      core.commit();
       try {
+        await core.ready();
         const doc = await loadPdf(st.file), pages = doc.getPages();
-        for (const x of st.items) {
-          const page = pages[x.page];
-          let img;
-          if (x.type === "text") {
-            if (!x.text.trim()) continue;
-            const c = textCanvas(x.text, x.size, x.color, 6, x.bold);
-            img = await doc.embedPng(new Uint8Array(await (await toBlob(c, "image/png")).arrayBuffer()));
-          } else {
-            const blob = blobs.get(x.id), bmp = await createImageBitmap(blob, { imageOrientation: "from-image" });
-            const s = Math.min(1, 2400 / Math.max(bmp.width, bmp.height)), jpg = /jpe?g/i.test(blob.type);
-            const c = drawScaled(bmp, 0, 0, bmp.width, bmp.height, bmp.width * s, bmp.height * s, jpg ? "image/jpeg" : "image/png");
-            const bytes = new Uint8Array(await (await toBlob(c, jpg ? "image/jpeg" : "image/png", 0.92)).arrayBuffer());
-            img = jpg ? await doc.embedJpg(bytes) : await doc.embedPng(bytes);
-          }
-          page.drawImage(img, placeShown(page, x.x, x.y, x.w, x.h));
+        for (const x of core.st.items) {
+          if (x.type === "text" && !x.text.trim()) continue;
+          const page = pages[x.page], { canvas, jpeg } = await core.raster(x);
+          const mime = jpeg ? "image/jpeg" : "image/png", bytes = new Uint8Array(await (await toBlob(canvas, mime, 0.92)).arrayBuffer());
+          const img = jpeg ? await doc.embedJpg(bytes) : await doc.embedPng(bytes);
+          page.drawImage(img, placeShown(page, x.x, x.y, x.w, x.h, x.rot));
         }
         showResults(results, [pdfOut(await doc.save(), baseName(st.file.name) + "_edited.pdf")]);
         results.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "nearest" });
@@ -351,31 +218,25 @@ function pdfEditor(tool) {
       const f = fs.find(x => accepts(PDF, x));
       if (!f) return;
       try { await PDFJS.pageCount(f); } catch (e) { return toast(t("err.pdf")); }
-      st.file = f; st.items = []; st.sel = null; st.undo = []; st.redo = []; st.lastSnap = snapshot();
-      nodes.clear(); blobs.clear();
+      st.file = f;
+      core.reset();
       results.innerHTML = "";
       draw();
       if (st.stack) st.stack.destroy();
       st.stack = await pageStack(f, host);
       hookPages();
     };
-    /** A click on a page clears the selection; a double click there writes text. */
+    /** A click on a page clears the selection (or draws with the tool picked); a double click there writes text. */
     const hookPages = () => {
       for (const p of st.stack.pages) {
-        p.layer.addEventListener("pointerdown", e => {
-          if (e.target !== p.layer) return;
-          if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
-          select(null);
-        });
+        core.hook(p);
         p.layer.addEventListener("dblclick", e => {
           if (e.target !== p.layer) return;
           const r = p.wrap.getBoundingClientRect();
-          addText(p, [(e.clientX - r.left) / p.k, (e.clientY - r.top) / p.k]);
+          core.addText(p, [(e.clientX - r.left) / p.k, (e.clientY - r.top) / p.k], true);
         });
       }
     };
-    const pickImage = async () => { const [f] = await pickFiles("image/*", false); if (f) addImage(f); };
-    const sign = async () => { const b = await signaturePad(); if (b) addImage(b, 0.28); };
     const draw = () => {
       work.innerHTML = "";
       if (!st.file) { work.append(dropStage({ accept: PDF, multiple: false, onFiles: load, iconName: "pen" })); return; }
@@ -383,32 +244,11 @@ function pdfEditor(tool) {
         el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline", title: st.file.name }, icon("file", 16), st.file.name)), results, host),
         el("div", { class: "side note-paper" },
           el("div", { class: "side-title" }, icon("plus", 16), L({ zh: "加上", en: "Add" })),
-          el("div", { class: "addrow" },
-            btn("text", L({ zh: "文字", en: "Text" }), () => addText(), "ghost"),
-            btn("image", L({ zh: "圖片", en: "Image" }), pickImage, "ghost"),
-            btn("sign", L({ zh: "簽名", en: "Signature" }), sign, "ghost")),
-          props,
-          el("div", { class: "addrow" }, btn("undo", null, () => history(-1), "icon"), btn("redo", null, () => history(1), "icon")),
+          core.addRow(),
+          core.props,
+          core.historyRow(),
           btn("folder", t("change"), async () => load(await pickFiles(PDF, false)), "ghost"),
           btn("download", L({ zh: "存檔", en: "Save" }), save, "primary big"))));
-    };
-    const keys = e => {
-      if (!st.file || !body.isConnected || isTyping(e) || document.querySelector("dialog[open]")) return;
-      const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); history(e.shiftKey ? 1 : -1); return; }
-      if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); history(1); return; }
-      const x = st.sel && byId(st.sel);
-      if (!x) return;
-      if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); remove(x.id); }
-      else if (e.key === "Escape") select(null);
-      else if (e.key === "Enter" && x.type === "text") { e.preventDefault(); editText(x); }
-      else if (e.key.startsWith("Arrow")) {
-        e.preventDefault();
-        const d = e.shiftKey ? 10 : 1;
-        if (e.key === "ArrowLeft") x.x -= d; if (e.key === "ArrowRight") x.x += d;
-        if (e.key === "ArrowUp") x.y -= d; if (e.key === "ArrowDown") x.y += d;
-        place(x); commit();
-      }
     };
     let resizeTimer = 0;
     // a new window size lays the pages out again, and the items go back on them
@@ -417,13 +257,11 @@ function pdfEditor(tool) {
       resizeTimer = setTimeout(async () => {
         if (!st.file || !body.isConnected) return;
         st.stack.destroy();
-        nodes.clear();
         st.stack = await pageStack(st.file, host);
+        core.relayout();
         hookPages();
-        render();
       }, 300);
     };
-    window.addEventListener("keydown", keys);
     window.addEventListener("resize", onResize);
     body.append(work);
     // a PDF opens; images dropped or pasted while a PDF is open go onto the page in view
@@ -431,11 +269,11 @@ function pdfEditor(tool) {
       const pdf = fs.find(f => accepts(PDF, f));
       if (pdf) return load([pdf]);
       if (!st.file) return toast(L({ zh: "先放一個 PDF", en: "Open a PDF first" }));
-      fs.filter(f => f.type.startsWith("image/")).forEach(f => addImage(f));
+      fs.filter(f => f.type.startsWith("image/")).forEach(f => core.addPicture(f, 0.35));
     });
     draw();
     if (incoming) load(incoming);
-    return () => { window.removeEventListener("keydown", keys); window.removeEventListener("resize", onResize); if (st.stack) st.stack.destroy(); };
+    return () => { core.dispose(); window.removeEventListener("resize", onResize); clearTimeout(resizeTimer); if (st.stack) st.stack.destroy(); };
   };
 }
 
