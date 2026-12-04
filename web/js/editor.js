@@ -12,7 +12,7 @@ Object.assign(STRINGS.zh, {
   "ed.source": "原檔", "ed.x": "水平位置", "ed.y": "垂直位置", "ed.scale": "大小", "ed.rot": "旋轉", "ed.opacity": "不透明度",
   "ed.nosubs": "還沒有字幕。按 N 在播放位置新增，或匯入 .srt。", "ed.size": "大小", "ed.color": "顏色", "ed.bold": "粗體",
   "ed.outline": "外框粗細", "ed.outlineColor": "外框顏色", "ed.box": "底色框", "ed.boxColor": "底色", "ed.pos": "離底部", "ed.font": "字型",
-  "ed.sans": "黑體", "ed.serif": "明體", "ed.total": "總長", "ed.canvas": "畫面", "ed.missing": "缺檔案，請再加入同名的檔案",
+  "ed.total": "總長", "ed.canvas": "畫面", "ed.missing": "缺檔案，請再加入同名的檔案",
   "ed.export.title": "輸出", "ed.quality": "畫質",
   "ed.q.high": "高", "ed.q.normal": "一般", "ed.q.small": "檔案小", "ed.go": "開始輸出", "ed.close": "關閉", "ed.peaks": "分析聲音…",
   "ed.noroom": "這裡放不下", "ed.projmissing": "請再加入這些檔案：", "ed.volnote": "超過 100% 只在輸出時有效。",
@@ -27,18 +27,17 @@ Object.assign(STRINGS.en, {
   "ed.source": "Source", "ed.x": "Horizontal", "ed.y": "Vertical", "ed.scale": "Size", "ed.rot": "Rotation", "ed.opacity": "Opacity",
   "ed.nosubs": "No subtitles yet. Press N to add one at the playhead, or import an .srt file.", "ed.size": "Size", "ed.color": "Colour", "ed.bold": "Bold",
   "ed.outline": "Outline", "ed.outlineColor": "Outline colour", "ed.box": "Background box", "ed.boxColor": "Box colour", "ed.pos": "From the bottom", "ed.font": "Font",
-  "ed.sans": "Sans", "ed.serif": "Serif", "ed.total": "Length", "ed.canvas": "Frame", "ed.missing": "Missing: add the file with this name again",
+  "ed.total": "Length", "ed.canvas": "Frame", "ed.missing": "Missing: add the file with this name again",
   "ed.export.title": "Export", "ed.quality": "Quality",
   "ed.q.high": "High", "ed.q.normal": "Normal", "ed.q.small": "Small file", "ed.go": "Export", "ed.close": "Close", "ed.peaks": "Analysing the sound…",
   "ed.noroom": "No room here", "ed.projmissing": "Please add these files again: ", "ed.volnote": "Above 100% only applies to the export.",
 });
 
-const FONTS = { sans: "Noto Sans CJK TC", serif: "Noto Serif CJK TC" };
 const TL = {
   media: [],
   tracks: [{ id: "T1", kind: "sub" }, { id: "S1", kind: "sticker" }, { id: "V1", kind: "video" }, { id: "A1", kind: "audio" }, { id: "A2", kind: "audio" }],
   clips: [],
-  style: { font: "sans", size: 54, color: "#ffffff", bold: true, outline: 3, outlineColor: "#000000", box: false, boxColor: "#000000", marginV: 60 },
+  style: { size: 54, color: "#ffffff", bold: true, outline: 3, outlineColor: "#000000", box: false, boxColor: "#000000", marginV: 60 },
   canvas: { w: 1920, h: 1080, fps: 30, auto: true },
   sel: new Set(),
   t: 0, playing: false, clock: null,
@@ -128,6 +127,7 @@ function edToolbar() {
 
 function editorActivate() {
   TL.dirty = true;
+  if ($("#ed-pane-style")) renderStyle();   // the font pair may have been changed on the settings page
   document.title = t("tab.editor") + " · Yet Another Toolbox";
   setPageDrop(MEDIA_ACCEPT + ",.avi,.webm,.srt,.vtt,.json", fs => {
     const subs = fs.filter(f => /\.(srt|vtt)$/i.test(f.name)), proj = fs.find(f => /\.json$/i.test(f.name));
@@ -742,7 +742,7 @@ function drawPreview(vc) {
   if (sub) {
     const st = TL.style, f = TL.canvas.h / 1080 * k;
     const size = st.size * f, lines = sub.text.trim().split("\n");
-    g.font = `${st.bold ? "bold " : ""}${size}px "${FONTS[st.font] || FONTS.sans}", "Noto Sans TC", sans-serif`;
+    g.font = `${st.bold ? "bold " : ""}${size}px ${fontStack()}`;
     g.textAlign = "center"; g.textBaseline = "alphabetic";
     const lh = size * 1.22, bottom = c.height - st.marginV * f, top = bottom - lh * lines.length;
     const widths = lines.map(l => g.measureText(l).width), maxW = Math.max(...widths);
@@ -1240,12 +1240,15 @@ function renderStyle() {
   const p = $("#ed-pane-style");
   p.innerHTML = "";
   const st = TL.style;
-  const opts = { font: st.font, bold: st.bold, color: st.color, outlineColor: st.outlineColor, box: st.box, boxColor: st.boxColor };
+  const opts = { bold: st.bold, color: st.color, outlineColor: st.outlineColor, box: st.box, boxColor: st.boxColor };
   // colours show on the preview while the picker is open, and count as one undo step when it closes
   let before = null;
   const live = key => v => { if (!before) before = snapshot(); st[key] = v; TL.dirty = true; };
+  // the font pair is set on the settings page
+  const pair = [FontPair.state.latin.name, FontPair.state.cjk.name].filter(Boolean).join(" + ") || L({ zh: "預設", en: "Default" });
+  p.append(el("div", { class: "opt" }, el("label", {}, t("ed.font")),
+    btn("gear", pair, () => App.open("settings"), "ghost small")));
   p.append(optionsPanel([
-    { key: "font", type: "select", label: t("ed.font"), choices: [["sans", t("ed.sans")], ["serif", t("ed.serif")]] },
     { key: "bold", type: "check", label: t("ed.bold") },
     { key: "color", type: "color", label: t("ed.color"), live: live("color") },
     { key: "box", type: "check", label: t("ed.box") },
@@ -1449,6 +1452,13 @@ function edExportDialog() {
       if (missing.length) throw new Error(t("ed.projmissing") + missing.map(m => m.name).join("、"));
       for (const m of used) { prog.set(0, t("uploading") + " · " + m.name); m.srv = m.srv || await API.upload(m.file, p => prog.set(p, t("uploading") + " · " + m.name)); }
       const idx = new Map(used.map((m, i) => [m.id, i]));
+      // uploaded fonts go along with the job, so the subtitles can use them
+      const fonts = fontNamesForExport(), fontFiles = [];
+      for (const ff of await userFontFiles()) {
+        if (!/\.(ttf|otf|ttc|woff)$/i.test(ff.fileName || "")) continue;
+        const f = new File([ff.blob], ff.fileName, { type: ff.blob.type });
+        fontFiles.push((await API.upload(f)).id);
+      }
       const [w, h] = [TL.canvas.w, TL.canvas.h];
       const f = h / 1080;
       const job = {
@@ -1458,8 +1468,8 @@ function edExportDialog() {
         // lower sticker tracks first, so upper ones end up on top
         stickers: TL.tracks.filter(tr => tr.kind === "sticker").reverse().flatMap(tr => TL.clips.filter(c => c.track === tr.id))
           .map(c => ({ media: idx.get(c.media), start: c.start, end: clipEnd(c), x: c.x, y: c.y, scale: c.scale, rot: c.rot || 0, opacity: c.opacity ?? 1 })),
-        subs: subsList(),
-        style: { ...TL.style, font: FONTS[TL.style.font] || FONTS.sans, size: TL.style.size * f, outline: TL.style.outline * f, marginV: TL.style.marginV * f },
+        subs: subsList(), fontFiles,
+        style: { ...TL.style, fontLatin: fonts.latin, fontCjk: fonts.cjk, size: TL.style.size * f, outline: TL.style.outline * f, marginV: TL.style.marginV * f },
       };
       prog.set(0, t("running"));
       const outs = await API.job("timeline.export", used.map(m => m.srv.id), job, p => prog.set(p, t("running")));

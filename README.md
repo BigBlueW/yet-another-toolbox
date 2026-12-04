@@ -87,7 +87,7 @@ kept in this browser.
 - Redact: select text, drag boxes or search (also across text that the PDF stores letter by letter); with MuPDF the
   text, pictures and lines under the boxes are removed from the file and the rest stays, without it the pages with
   boxes become pictures
-- Page numbers, watermark (text or image), each with a live preview
+- Page numbers (custom format with `{n}` and `{total}`), watermark (text or image), each with a live preview; text uses the font pair from Settings
 - Add / remove password (a wrong password is reported, not saved as an empty file)
 - Crop: drag the box (Shift keeps the centre) or type the margins; lock to A4, A5, Letter, 16:9 … (shapes drawn at their real proportions); trim white margins
 - Pages per sheet, booklet, printer flip (turn even pages 180° for duplex printers that print the back upside down)
@@ -110,7 +110,10 @@ kept in this browser.
   chosen; Chinese comes out in Traditional characters; silence is skipped (local version, needs the speech component)
 
 
-**Settings** (the gear in the header, local version): installs the optional components, each into its own virtual
+**Settings** (the gear in the header; a page, also on the web version): the language, and one font pair (a Latin font and a
+Chinese font, typed, picked from the fonts installed on the computer where the browser supports it, or uploaded as a
+TTF / OTF / WOFF file kept in the browser) used for video subtitles, watermarks and page numbers. In the local version it
+also installs the optional components, each into its own virtual
 environment under `~/.local/share/yatb/` (`%LOCALAPPDATA%\yatb` on Windows; `YATB_DATA` overrides), shows their size,
 removes them, or points to a Python you already have (a field per component, saved in `config.json` there). Workers
 in `workers/` run in that environment and report progress to the page.
@@ -123,7 +126,7 @@ in `workers/` run in that environment and report progress to the page.
 - A video's sound is its own clip on an audio track, linked to the video; detach it to move it separately
 - Right-click a clip: speed (0.25×–3×), detach / link audio, mute, duplicate, split, delete
 - Stickers: drag, resize and rotate them on the preview; set how long they show on the timeline
-- Subtitles: one style for all (font, size, colour, outline or background box, position — drag it on the preview);
+- Subtitles: one style for all (the font pair from Settings, size, colour, outline or background box, position — drag it on the preview);
   import / export `.srt`; **Auto subtitles** fills the subtitle track from the selected clip's speech (local version)
 - Wheel scrolls the timeline, Shift+wheel scrolls the tracks, Ctrl+wheel zooms, Alt+wheel over a clip changes its length
 - Frame size is set in the editor (original, or a preset such as 1920×1080 or 1080×1920), so the preview
@@ -160,7 +163,7 @@ in `workers/` run in that environment and report progress to the page.
 
 **通用**：格式轉換（任何圖片、影片、聲音、PDF，只列出全部檔案都能轉的格式；ICO 可選尺寸）、查看・移除隱藏資訊（列出拍攝地點、相機、時間、作者等，再一鍵刪掉，畫質不變）、QR code（輸入文字或網址產生，可改前景色、背景色和大小，中間可放圖示（可調大小、有底墊，放圖示時自動用最高容錯 H），下載 PNG 或 SVG；也能讀取圖片（選檔、拖進來、Ctrl+V）或用鏡頭讀；鏡頭按了才會開；網頁版也能用）、剪貼簿檢視（Ctrl+V 或拖進來，列出每一種格式的內容）、Markdown 編輯器（Vditor；看和改在同一個畫面，像 Typora；可開啟、拖進來、Ctrl+S 存回原檔（Chrome，其他瀏覽器是下載）、貼圖片會嵌進檔案（編輯器裡只顯示短連結，大圖不會卡）、表格邊緣的「+」可加列加欄、右鍵選單（格式、插入、表格操作；Shift+右鍵是瀏覽器原本的選單）、匯出 PDF（開列印視窗，選「另存為 PDF」）、數學式和程式碼上色可離線用、草稿重新整理不會不見；不含流程圖等圖表；別的工具產生的 .md 可以「接著用」）、網頁轉 Markdown（Turndown + Readability；.html 檔、貼上網頁內容或網址，表格和程式碼會保留，可只留文章主體；可預覽、複製、下載或在編輯器開啟；本機版自己下載網址，網頁版只能讀允許的網站）、裝置互傳（加檔案拿到 6 位數代碼和 QR code，另一台裝置輸入代碼或掃描就能收，檔案在兩個瀏覽器之間直接傳，手機開網頁版也行；代碼 10 分鐘內有效、一台裝置連上就失效，還要代碼的主人按允許）。
 
-**PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、壓縮、圖片轉 PDF、轉圖片・平面化、拆分（上面選頁拖到下面的檔案）、編輯 PDF（加文字、圖片、簽名，可拖動縮放）、塗黑遮蔽（選文字、拉框或搜尋；有 MuPDF 只刪框裡的內容，沒有的話有塗黑的頁面轉成圖片）、頁碼、浮水印（都有即時預覽）、加／移除密碼（密碼打錯會提示）、裁切（比例選單的形狀照真實比例畫出）、一張印多頁、小冊子、影印機翻面。結果可以「接著用」另一個工具。
+**PDF**：合併・整理頁面（縮圖拖拉、多選、轉向、刪除、複製、空白頁、只存選的頁、復原）、壓縮、圖片轉 PDF、轉圖片・平面化、拆分（上面選頁拖到下面的檔案）、編輯 PDF（加文字、圖片、簽名，可拖動縮放）、塗黑遮蔽（選文字、拉框或搜尋；有 MuPDF 只刪框裡的內容，沒有的話有塗黑的頁面轉成圖片）、頁碼（格式可自訂，用 {n}、{total}）、浮水印（都有即時預覽）、加／移除密碼（密碼打錯會提示）、裁切（比例選單的形狀照真實比例畫出）、一張印多頁、小冊子、影印機翻面。結果可以「接著用」另一個工具。
 
 **圖片**：批次改尺寸（限制大小、百分比，或改成 A4、A5、Letter、16:9、1:1、自訂比例、自訂像素；可裁切、補邊〔白、黑、透明、自選色〕或拉伸，有即時預覽）、去背（純色背景）、拼圖（直、橫、格子，有預覽）、標註圖片（箭頭、方框、橢圓、畫筆、文字、馬賽克、模糊、圖片、簽名；可拖動縮放、復原；用原尺寸存成 PNG 或 JPG）、多張圖轉 GIF。修單張圖用 Photopea。
 
@@ -168,9 +171,9 @@ in `workers/` run in that environment and report progress to the page.
 
 **語音轉文字**（影片區）：聲音或影片轉成文字稿（.txt）和字幕（.srt、.vtt），用 faster-whisper；模型有 large-v3-turbo（預設）、large-v3、medium、small、Breeze-ASR-25（台灣華語）；中文輸出繁體、可跳過靜音（本機版，要先在設定裝語音元件）。
 
-**設定**（右上角齒輪，本機版）：安裝可選的元件（各自放在 `~/.local/share/yatb/` 底下的獨立 venv，Windows 在 `%LOCALAPPDATA%\yatb`）、看大小、移除，或指定自己已有的 Python。影片剪輯的字幕軌有「自動字幕」。
+**設定**（右上角齒輪，是一頁，網頁版也有）：切換語言；設定一組字型（一個英文字型加一個中文字型，可以輸入名稱、從這台電腦已安裝的字型挑（瀏覽器支援時）、或上傳 TTF / OTF / WOFF 檔存在瀏覽器裡），影片字幕、浮水印、頁碼都用它。本機版另外可以安裝可選的元件（各自放在 `~/.local/share/yatb/` 底下的獨立 venv，Windows 在 `%LOCALAPPDATA%\yatb`）、看大小、移除，或指定自己已有的 Python。影片剪輯的字幕軌有「自動字幕」。
 
-**影片剪輯**（在「影片」裡，多軌）：多個影片、音樂、圖片；影片、音訊、貼圖、字幕軌；片段可以拖、裁頭尾、切開、刪除，會貼齊；「自動靠攏」；影片的聲音是獨立的音訊片段（可分離）；右鍵可以調速度、分離音訊、複製；貼圖在預覽畫面上拖、縮放、旋轉；字幕統一樣式（字型、大小、顏色、外框或底色、位置）；Alt+滾輪調長度、Shift+滾輪上下捲；畫面大小在編輯器裡設（原比例，或 1920×1080、1080×1920 等），預覽就是實際畫面；輸出 MP4；存專案；瀏覽器播不了或跳時間很慢的影片（例如螢幕錄影，關鍵影格很少）匯入時會自動轉一份預覽用的 H.264，輸出還是用原檔。
+**影片剪輯**（在「影片」裡，多軌）：多個影片、音樂、圖片；影片、音訊、貼圖、字幕軌；片段可以拖、裁頭尾、切開、刪除，會貼齊；「自動靠攏」；影片的聲音是獨立的音訊片段（可分離）；右鍵可以調速度、分離音訊、複製；貼圖在預覽畫面上拖、縮放、旋轉；字幕統一樣式（字型用設定裡那一組、大小、顏色、外框或底色、位置）；Alt+滾輪調長度、Shift+滾輪上下捲；畫面大小在編輯器裡設（原比例，或 1920×1080、1080×1920 等），預覽就是實際畫面；輸出 MP4；存專案；瀏覽器播不了或跳時間很慢的影片（例如螢幕錄影，關鍵影格很少）匯入時會自動轉一份預覽用的 H.264，輸出還是用原檔。
 
 介面可以切換中文／English（右上角）。
 

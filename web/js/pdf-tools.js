@@ -921,29 +921,39 @@ async function buildNup(bytes, o) {
   return out.save();
 }
 
+/** Page numbers are drawn as small pictures of the text (so any font and any script works, as with the watermark),
+ * at 6 pixels per point; the same text on several pages is embedded once. */
 async function buildNumbers(bytes, o) {
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
-  const font = await doc.embedFont(StandardFonts.Helvetica);
   const pages = doc.getPages(), first = Math.max(1, Math.round(o.first || 1)) - 1, start = Math.round(o.start ?? 1);
   const total = pages.length - first + start - 1, m = (o.margin || 0) * PT_PER_MM, size = o.size || 11;
-  pages.forEach((page, i) => {
-    if (i < first) return;
-    const text = o.format.replace("{n}", i - first + start).replace("{total}", total);
-    const w = font.widthOfTextAtSize(text, size), h = font.heightAtSize(size, { descender: false });
+  const fmt = String(o.format ?? "").trim() ? String(o.format) : "{n}";
+  const cache = new Map();
+  for (let i = first; i < pages.length; i++) {
+    const page = pages[i];
+    const text = fmt.replaceAll("{n}", i - first + start).replaceAll("{total}", total);
+    if (!cache.has(text)) {
+      const mark = await textImage(text, size, 0, "#000000", false, 6);
+      cache.set(text, { mark, img: await doc.embedPng(mark.bytes) });
+    }
+    const { mark, img } = cache.get(text), w = mark.w, h = mark.h;
     const [W, H] = shownSize(page);
     let pos = o.pos;
     if (pos === "out") pos = i % 2 === 0 ? "br" : "bl";
+    const half = size * 0.36;   // the picture has room above and below the digits: the margin is measured to the digits
     const cx = pos[1] === "c" ? W / 2 : pos[1] === "r" ? W - m - w / 2 : m + w / 2;
-    const cy = pos[0] === "b" ? m + h / 2 : H - m - h / 2;
+    const cy = pos[0] === "b" ? m + half : H - m - half;
     const p = centredAt(page, cx, cy, w, h);
-    page.drawText(text, { x: p.x, y: p.y, size, font, rotate: p.rotate, color: rgb(0, 0, 0) });
-  });
+    page.drawImage(img, { x: p.x, y: p.y, width: w, height: h, rotate: p.rotate });
+  }
   return doc.save();
 }
 
-/** Text drawn on a canvas (any script), rotated; PNG bytes and its size in points. */
-async function textImage(text, size, angle, color) {
-  const k = 4, font = `bold ${size * k}px "Noto Sans CJK TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif`;
+/** Text drawn on a canvas in the chosen font pair (any script), rotated; PNG bytes and its size in points.
+ * k: pixels per point (the text is printed small, so it is drawn larger and shrunk when placed). */
+async function textImage(text, size, angle, color, bold = true, k = 4) {
+  await fontsReady();
+  const font = `${bold ? "bold " : ""}${size * k}px ${fontStack()}`;
   const probe = el("canvas").getContext("2d");
   probe.font = font;
   const tw = probe.measureText(text).width, th = size * k * 1.25, a = angle * Math.PI / 180;
@@ -1092,7 +1102,8 @@ T("pagenum").mount = previewTool(T("pagenum"), {
       ["bc", { zh: "下・中", en: "Bottom centre" }], ["br", { zh: "下・右", en: "Bottom right" }], ["bl", { zh: "下・左", en: "Bottom left" }],
       ["tc", { zh: "上・中", en: "Top centre" }], ["tr", { zh: "上・右", en: "Top right" }], ["tl", { zh: "上・左", en: "Top left" }],
       ["out", { zh: "外側（奇右偶左）", en: "Outside (odd right, even left)" }]] },
-    { key: "format", type: "select", label: { zh: "格式", en: "Format" }, choices: [["{n}", "1"], ["- {n} -", "- 1 -"], ["{n} / {total}", "1 / 10"], ["Page {n}", "Page 1"], ["Page {n} of {total}", "Page 1 of 10"]] },
+    { key: "format", type: "text", label: { zh: "格式", en: "Format" }, placeholder: "{n} / {total}",
+      presets: [["{n}", "1"], ["- {n} -", "- 1 -"], ["{n} / {total}", "1 / 10"], ["Page {n}", "Page 1"], ["Page {n} of {total}", "Page 1 of 10"], ["第 {n} 頁", "第 1 頁"]] },
     { key: "first", type: "number", label: { zh: "從第幾頁開始", en: "Start on page" }, min: 1 },
     { key: "start", type: "number", label: { zh: "第一個號碼", en: "First number" } },
     { key: "size", type: "number", label: { zh: "字體大小", en: "Font size" }, min: 4, max: 72, unit: "pt" },

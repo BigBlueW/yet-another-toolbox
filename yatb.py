@@ -486,9 +486,42 @@ def ass_time(t):
     return "%d:%02d:%02d.%02d" % (cs // 360000, cs // 6000 % 60, cs // 100 % 60, cs % 100)
 
 
+# characters drawn with the Chinese font: CJK ideographs, kana, hangul, full-width forms and CJK punctuation
+CJK_RE = re.compile("[\u2e80-\u9fff\ua000-\ua4cf\uac00-\ud7af\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef\U00020000-\U0003ffff]")
+
+
+def ass_font(name, default):
+    """A font name safe to put in an ASS file (no commas, braces or backslashes)."""
+    name = re.sub(r"[,{}\\\x00-\x1f]", "", str(name or "")).strip()
+    return name[:80] or default
+
+
+def ass_runs(text, latin, cjk):
+    """Text with {\\fn..} overrides: runs of CJK characters in one font, everything else in the other.
+    Spaces and digits stay with the run they are in."""
+    if latin == cjk:
+        return text
+    out, cur = [], None
+    for ch in text:
+        if CJK_RE.match(ch):
+            want = cjk
+        elif ch.isspace() and cur is not None:
+            want = cur
+        else:
+            want = latin
+        if want != cur:
+            out.append("{\\fn%s}" % want)
+            cur = want
+        out.append(ch)
+    return "".join(out)
+
+
 def write_ass(subs, style, w, h, path):
-    """Subtitles with one style, in a w x h frame (sizes and margins are pixels of the output video)."""
-    font = re.sub(r"[^\w \-]", "", str(style.get("font") or "Noto Sans CJK TC"))
+    """Subtitles with one style, in a w x h frame (sizes and margins are pixels of the output video).
+    style.fontLatin / style.fontCjk: the font pair; each line is split into runs that use one or the other."""
+    cjk = ass_font(style.get("fontCjk"), "Noto Sans CJK TC")
+    latin = ass_font(style.get("fontLatin"), cjk)
+    font = latin
     size = num(style.get("size"), 8, 400, 54)
     box = bool(style.get("box"))
     outline = num(style.get("outline"), 0, 20, 3)
@@ -505,7 +538,8 @@ def write_ass(subs, style, w, h, path):
                 "Alignment, MarginL, MarginR, MarginV, Encoding\n")
         f.write("Style: " + line + "\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
         for sub in subs:
-            text = str(sub["text"]).strip().replace("{", "｛").replace("}", "｝").replace("\r", "").replace("\n", "\\N")
+            text = str(sub["text"]).strip().replace("{", "｛").replace("}", "｝").replace("\r", "")
+            text = "\\N".join(ass_runs(part, latin, cjk) for part in text.split("\n"))
             f.write(f"Dialogue: 0,{ass_time(sub['start'])},{ass_time(sub['end'])},Default,,0,0,0,,{text}\n")
 
 
@@ -598,7 +632,12 @@ def t_timeline_export(job, inp, o):
         subs = [s for s in o.get("subs", []) if str(s.get("text", "")).strip() and float(s["end"]) > float(s["start"])]
         if subs:
             write_ass(subs, o.get("style") or {}, cw, ch, os.path.join(d, "subs.ass"))
-            parts.append(f"[{vlabel}]ass=filename=subs.ass[vsub]")
+            # fonts the user uploaded in the settings: copied next to the subtitles, where libass looks for them
+            fdir = os.path.join(d, "fonts")
+            os.makedirs(fdir, exist_ok=True)
+            for fid in o.get("fontFiles", [])[:4]:
+                shutil.copy(file_path(fid), os.path.join(fdir, safe_name(os.path.basename(file_path(fid)))))
+            parts.append(f"[{vlabel}]ass=filename=subs.ass:fontsdir=fonts[vsub]")
             vlabel = "vsub"
         parts.append(f"[{vlabel}]format=yuv420p[vout]")
 

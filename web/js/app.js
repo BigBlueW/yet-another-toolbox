@@ -22,7 +22,7 @@ const App = {
   open(tab, toolId, incoming) {
     const old = OLD_HASH[tab + (toolId ? "/" + toolId : "")] || (tab === "media" ? OLD_HASH.media : null);
     if (old) [tab, toolId] = old;
-    if (!SECTIONS[tab] && tab !== "home") tab = "home";
+    if (!SECTIONS[tab] && tab !== "home" && tab !== "settings") tab = "home";
     // tools that cannot run here are not opened: explain instead (and stay where we are)
     if (SECTIONS[tab]) {
       const want = findTool(tab, toolId || this.tool[tab]);
@@ -39,6 +39,7 @@ const App = {
       }
     }
     this.shown = true;
+    if (tab === "settings" && this.tab !== "settings") this.before = this.tab;
     if (toolId && findTool(tab, toolId)) this.tool[tab] = toolId;
     this.tab = tab;
     const hash = "#" + tab + (SECTIONS[tab] ? "/" + this.tool[tab] : "");
@@ -46,11 +47,14 @@ const App = {
     const editing = tab === "video" && this.tool.video === "editor" && !isLocked(findTool("video", "editor"));
     $$("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
     $("#tab-home").classList.toggle("active", tab === "home");
+    $("#tab-settings").classList.toggle("active", tab === "settings");
+    $("#settings").classList.toggle("on", tab === "settings");
     $("#tab-tools").classList.toggle("active", !!SECTIONS[tab]);
     $("#tab-tools").classList.toggle("ed", editing);
     $("#tab-editor").classList.toggle("active", editing);
     if (this.cleanup) { this.cleanup(); this.cleanup = null; }
     setPageDrop(null);
+    if (tab === "settings") { this.cleanup = settingsPage() || null; return; }
     if (tab === "home") return home();
     this.drawToc();
     const body = $("#toolbody");
@@ -254,14 +258,11 @@ function setLang(lang) {
   LANG = lang;
   localStorage.setItem("yatb.lang", lang);
   document.documentElement.lang = lang === "zh" ? "zh-Hant" : "en";
-  $("#lang").textContent = lang === "zh" ? "EN" : "中文";
   applyI18n();
   if (App.editorReady) editorRelabel();
 }
 
-const editingNow = () => App.tab === "video" && App.tool.video === "editor" && $("#tab-editor").classList.contains("active");
 $$("#tabs button").forEach(b => b.onclick = () => App.open(b.dataset.tab));
-$("#lang").onclick = () => { setLang(LANG === "zh" ? "en" : "zh"); if (editingNow()) App.drawToc(); else App.open(App.tab); };
 window.addEventListener("hashchange", () => {
   const [tab, tool] = location.hash.slice(1).split("?")[0].split("/");
   if (tab !== App.tab || (tool && tool !== App.tool[tab])) App.open(tab, tool);

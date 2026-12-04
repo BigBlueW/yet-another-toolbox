@@ -686,6 +686,10 @@ function optionsPanel(schema, opts, onChange) {
         if (isFinite(v)) set(o, v); // an empty or half-typed number keeps the last value
       },
     });
+    if (o.presets) { // a text box with ready-made values to click: [[value, label]]
+      const chips = el("div", { class: "chips" }, o.presets.map(([v, lab]) => el("button", { type: "button", class: "btn ghost small", onclick: () => { i.value = v; set(o, v); } }, L(lab))));
+      return el("div", { class: "presets" }, el("div", { class: "inp" }, i), chips);
+    }
     return el("div", { class: "inp" }, i, o.unit ? el("span", { class: "unit" }, L(o.unit)) : null);
   };
   draw();
