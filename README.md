@@ -94,6 +94,7 @@ kept in this browser.
 - Remove a plain background (transparent PNG)
 - Collage: images in a column, a row or a grid, with a live preview; drag the cards to reorder
 - Annotate image (arrows, boxes, ellipses, pen, text, mosaic, blur, pictures, signature; move, resize, undo; saved at the original size as PNG or JPG)
+- Annotate image: arrows, boxes, ellipses, pen, text, mosaic, blur, pictures and a signature; move, resize, undo; saved at the original size as PNG or JPG
 - Images to GIF (or MP4)
 - A link to [Photopea](https://www.photopea.com/) for editing single images
 
