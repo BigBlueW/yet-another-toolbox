@@ -75,6 +75,12 @@ const ICONS = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/>',
   qr: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><path d="M6.5 6.5h1v1h-1zM16.5 6.5h1v1h-1zM6.5 16.5h1v1h-1z"/><path d="M14 14h2.5v2.5M20.5 14v.5M14 20.5h2.5M20.5 17.5v3h-1.5"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0L5 13.300a4 4 0 0 0 5.7 5.700l1-1"/>',
+  annotate: '<path d="M13.5 5H6a2.5 2.5 0 0 0-2.5 2.5v10A2.5 2.5 0 0 0 6 20h10a2.5 2.5 0 0 0 2.5-2.5V10"/><path d="M20 3.5a1.8 1.8 0 0 1 0 2.5l-9 9-3.5.8.8-3.5 9-9a1.8 1.8 0 0 1 2.7.2z"/>',
+  arrowDiag: '<path d="M5 19 19 5"/><path d="M9 5h10v10"/>',
+  ellipse: '<ellipse cx="12" cy="12" rx="9" ry="6.5"/>',
+  scribble: '<path d="M4 17c3-1 4-9 7-9s1 9 4 9 3-6 5-6"/>',
+  mosaic: '<rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 3.5h8.5v8.5H3.5zM12 12h8.5v8.5H12z" fill="currentColor"/>',
+  blur: '<path d="M12 3.5c3.5 4.2 6 7.2 6 10.5a6 6 0 0 1-12 0c0-3.3 2.5-6.3 6-10.5z"/><path d="M9.5 14.5a2.7 2.7 0 0 0 2.5 2.5"/>',
   terminal: '<rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="m7 9 3 3-3 3M12.5 15H17"/>',
 };
 
