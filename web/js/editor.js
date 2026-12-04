@@ -91,6 +91,7 @@ function editorInit(root) {
         icon("zoomIn", 14), el("input", { type: "range", id: "ed-zoom", min: 0, max: 1000, value: 300, oninput: e => tlZoomTo(sliderToPps(+e.target.value)) }),
         el("button", { class: "btn small ghost", "data-i18n": "ed.addaudio", onclick: () => tlAddTrack("audio") }),
         el("button", { class: "btn small ghost", "data-i18n": "ed.addsticker", onclick: () => tlAddTrack("sticker") }),
+        el("button", { class: "btn small ghost", onclick: edPickSticker }, icon("sticker", 14), L({ zh: "貼圖庫", en: "Stickers" })),
         el("span", { class: "grow" }), el("span", { id: "ed-status" })),
       el("div", { class: "tl-body", id: "tl-body" },
         el("div", { class: "tl-heads", id: "tl-heads" }),

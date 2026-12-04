@@ -11,7 +11,7 @@ const IMAGE_TOOLS = [
   { id: "collage", icon: "collage", accept: IMG, title: { zh: "拼圖", en: "Collage" }, brief: { zh: "多張圖片拼成一張", en: "Several images in one" },
     desc: { zh: "直的、橫的或排成格子，拖動卡片改順序。", en: "In a column, a row or a grid; drag the cards to reorder." } },
   { id: "annotate", icon: "annotate", accept: IMG, title: { zh: "標註圖片", en: "Annotate image" }, brief: { zh: "在圖片上畫箭頭、框、文字、馬賽克", en: "Arrows, boxes, text and mosaic on an image" },
-    desc: { zh: "在圖片上加箭頭、框、文字、馬賽克和圖片。", en: "Add arrows, boxes, text, mosaic and images." } },
+    desc: { zh: "在圖片上加箭頭、框、文字、馬賽克、圖片和貼圖。", en: "Add arrows, boxes, text, mosaic, images and stickers." } },
   { id: "gifimages", needs: ["ffmpeg"], icon: "gif", accept: IMG, title: { zh: "多張圖片轉 GIF", en: "Images to GIF" }, brief: { zh: "圖片做成 GIF", en: "Images into a GIF" },
     desc: { zh: "多張圖片做成 GIF 或 MP4。", en: "Images into a GIF or MP4." } },
 ];

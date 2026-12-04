@@ -81,6 +81,7 @@ const ICONS = {
   scribble: '<path d="M4 17c3-1 4-9 7-9s1 9 4 9 3-6 5-6"/>',
   mosaic: '<rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 3.5h8.5v8.5H3.5zM12 12h8.5v8.5H12z" fill="currentColor"/>',
   blur: '<path d="M12 3.5c3.5 4.2 6 7.2 6 10.5a6 6 0 0 1-12 0c0-3.3 2.5-6.3 6-10.5z"/><path d="M9.5 14.5a2.7 2.7 0 0 0 2.5 2.5"/>',
+  sticker: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1 1.6 2.2 2.3 3.5 2.3s2.5-.7 3.5-2.3"/><path d="M9 9.5h.01M15 9.5h.01"/>',
   terminal: '<rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="m7 9 3 3-3 3M12.5 15H17"/>',
 };
 
