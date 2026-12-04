@@ -26,7 +26,7 @@ AI("asr").mount = simpleTool(AI("asr"), {
     { key: "model", type: "select", dropdown: true, label: { zh: "模型", en: "Model" }, choices: ASR_MODELS },
     { key: "language", type: "select", dropdown: true, label: { zh: "語言", en: "Language" }, choices: ASR_LANGS },
     { key: "traditional", type: "check", label: { zh: "中文用繁體", en: "Traditional Chinese" }, show: o => o.language === "auto" || o.language === "zh" },
-    { key: "vad", type: "check", label: { zh: "跳過沒人說話的地方", en: "Skip silence" } },
+    { key: "vad", type: "check", label: { zh: "略過無聲區間", en: "Skip silence" } },
     { key: "srt", type: "check", label: { zh: "字幕 .srt", en: "Subtitles .srt" } },
     { key: "txt", type: "check", label: { zh: "文字稿 .txt", en: "Transcript .txt" } },
     { key: "vtt", type: "check", label: { zh: "字幕 .vtt", en: "Subtitles .vtt" } },

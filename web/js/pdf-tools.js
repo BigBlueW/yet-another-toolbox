@@ -1111,7 +1111,7 @@ T("img2pdf").mount = simpleTool(T("img2pdf"), {
   accept: IMG, multiple: true, ordered: true, stageIcon: "imagesToPdf",
   defaults: { size: "A4", margin: 10, quality: 90 }, runLabel: { zh: "做成 PDF", en: "Make PDF" },
   schema: [
-    { key: "size", type: "select", label: { zh: "頁面", en: "Page" }, choices: [["A4", { zh: "A4（自動直橫）", en: "A4 (auto)" }], ["fit", { zh: "跟圖片一樣", en: "Image size" }]] },
+    { key: "size", type: "select", label: { zh: "頁面", en: "Page" }, choices: [["A4", "A4"], ["fit", { zh: "原尺寸", en: "Original size" }]] },
     { key: "margin", type: "number", label: { zh: "邊界", en: "Margin" }, min: 0, max: 50, unit: "mm" },
     { key: "quality", type: "number", label: { zh: "JPEG 品質", en: "JPEG quality" }, min: 30, max: 100 },
   ],
@@ -1149,9 +1149,8 @@ T("pdfimg").mount = simpleTool(T("pdfimg"), {
   schema: [
     { key: "out", type: "select", label: { zh: "得到", en: "Output" }, choices: [
       ["files", { zh: "圖片（一張一個檔）", en: "Images (one file each)" }], ["zip", { zh: "圖片打包 zip", en: "Images in a zip" }], ["pdf", { zh: "平面化 PDF", en: "Flattened PDF" }]] },
-    { key: "dpi", type: "select", label: { zh: "解析度", en: "Resolution" }, choices: [["96", "96 dpi"], ["150", "150 dpi"], ["200", "200 dpi"], ["300", "300 dpi"]],
-      hint: { zh: "150 看螢幕，300 印刷", en: "150 for screens, 300 for print" } },
-    { key: "format", type: "select", label: { zh: "圖片格式", en: "Image format" }, choices: [["png", { zh: "PNG（不失真）", en: "PNG (lossless)" }], ["jpg", { zh: "JPEG（檔案小）", en: "JPEG (smaller)" }]] },
+    { key: "dpi", type: "select", label: { zh: "解析度", en: "Resolution" }, choices: [["96", "96 dpi"], ["150", { zh: "螢幕（150 dpi）", en: "Screen (150 dpi)" }], ["200", "200 dpi"], ["300", { zh: "印刷（300 dpi）", en: "Print (300 dpi)" }]] },
+    { key: "format", type: "select", label: { zh: "圖片格式", en: "Image format" }, choices: [["png", "PNG"], ["jpg", "JPEG"]] },
     { key: "quality", type: "number", label: { zh: "JPEG 品質", en: "JPEG quality" }, min: 30, max: 100, show: o => o.format === "jpg" },
   ],
   async run(files, o, progress) {
@@ -1186,8 +1185,7 @@ T("pdfimg").mount = simpleTool(T("pdfimg"), {
 
 T("compress").mount = simpleTool(T("compress"), {
   accept: PDF, multiple: true, needs: ["gs"], stageIcon: "compress", defaults: { level: "ebook" }, runLabel: { zh: "壓縮", en: "Compress" },
-  schema: [{ key: "level", type: "select", label: { zh: "程度", en: "Level" }, choices: [["screen", { zh: "最小", en: "Smallest" }], ["ebook", { zh: "中等", en: "Medium" }], ["printer", { zh: "印刷", en: "Print" }]],
-    hint: { zh: "最小 72 dpi、中等 150 dpi、印刷 300 dpi", en: "Smallest 72 dpi, medium 150 dpi, print 300 dpi" } }],
+  schema: [{ key: "level", type: "select", label: { zh: "程度", en: "Level" }, choices: [["screen", { zh: "最小（72 dpi）", en: "Smallest (72 dpi)" }], ["ebook", { zh: "中等（150 dpi）", en: "Medium (150 dpi)" }], ["printer", { zh: "印刷（300 dpi）", en: "Print (300 dpi)" }]] }],
   run: (files, o, progress) => serverTool("pdf.compress", files, o, progress),
 });
 

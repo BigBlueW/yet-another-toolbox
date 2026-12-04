@@ -135,7 +135,7 @@ G("convert").mount = simpleTool(G("convert"), {
       { key: "format", type: "select", dropdown: true, label: { zh: "轉成", en: "Convert to" }, choices },
       { key: "quality", type: "number", label: { zh: "品質", en: "Quality" }, min: 1, max: 100, show: oo => ["jpg", "webp", "avif"].includes(oo.format) },
       { key: "icoSize", type: "select", dropdown: true, label: { zh: "圖示尺寸", en: "Icon size" }, show: oo => oo.format === "ico",
-        choices: [["all", { zh: "全部（16–256，一個檔）", en: "All (16–256, one file)" }], ...ICO_SIZES.map(n => [String(n), n + " × " + n])] },
+        choices: [["all", { zh: "多尺寸 ICO", en: "Multi-size ICO" }], ...ICO_SIZES.map(n => [String(n), n + " × " + n])] },
     ];
   },
   below() { // what each kind of file can become; greyed: needs the local version (ffmpeg)

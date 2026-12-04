@@ -637,6 +637,19 @@ function optionsPanel(schema, opts, onChange) {
       if (o.unit) box2.append(el("span", { class: "unit" }, o.unit));
       return box2;
     }
+    if (o.type === "spectrum") { // a slider over a colour band, with the usual values marked on it
+      const lo = o.min, hi = o.max, pos = v => ((v - lo) / (hi - lo) * 100) + "%";
+      const num = el("input", { type: "number", min: lo, max: hi, step: o.step || 1, value: opts[o.key] });
+      const r = el("input", { type: "range", min: lo, max: hi, step: o.step || 1, value: opts[o.key] });
+      const put = v => { v = Math.max(lo, Math.min(hi, v)); r.value = num.value = v; set(o, v); };
+      r.oninput = () => put(+r.value);
+      num.oninput = () => { const v = parseFloat(num.value); if (isFinite(v)) put(v); };
+      const marks = el("div", { class: "spec-marks" }, (o.marks || []).map(m => el("button", { type: "button", style: { left: pos(m) }, onclick: () => put(m) }, String(m))));
+      return el("div", { class: "spectrum" + (o.reverse ? " rev" : "") },
+        el("div", { class: "spec-row" }, el("div", { class: "spec-track" }, r, marks,
+          o.ends ? el("div", { class: "spec-ends" }, el("span", {}, L(o.ends[0])), el("span", {}, L(o.ends[1]))) : null),
+          el("div", { class: "inp spec-num" }, num)));
+    }
     if (o.type === "ratio") return ratioPicker({ ids: o.ids, value: opts[o.key], onChange: v => set(o, v) });
     if (o.type === "check") {
       const c = el("input", { type: "checkbox", checked: !!opts[o.key], onchange: () => set(o, c.checked) });

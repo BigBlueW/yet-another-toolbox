@@ -15,7 +15,7 @@ const XF_PAGES = "https://bigbluew.github.io/yet-another-toolbox/";
 
 const XF_TOOL = ({ id: "transfer", icon: "send", accept: "", title: { zh: "裝置互傳", en: "Send to device" },
   brief: { zh: "用 6 位數代碼，把檔案傳到另一台裝置", en: "Send files to another device with a 6-digit code" },
-  desc: { zh: "一邊加檔案、拿到代碼；另一邊輸入代碼（或掃 QR code）就能收。兩台裝置直接連線。", en: "Add files on one device to get a code; type it (or scan the QR code) on the other. The two devices connect directly." } });
+  desc: { zh: "跨裝置連線傳輸。", en: "Send files between devices." } });
 // sits with the other "any file" tools, before the Documents group (markdown.js loads first)
 { const i = GENERAL_TOOLS.findIndex((t, k) => k > 0 && t.group); GENERAL_TOOLS.splice(i < 0 ? GENERAL_TOOLS.length : i, 0, XF_TOOL); }
 

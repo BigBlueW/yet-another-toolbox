@@ -71,7 +71,7 @@ function gifClipper(tool) {
       // a rough guess: a GIF takes about 0.1 byte per pixel per frame; plain screens come out smaller, busy video bigger
       info.replaceChildren(
         el("div", {}, h ? w + " × " + h + " px" : w + " px"),
-        el("div", {}, frames + L({ zh: " 格", en: " frames" }) + (h ? "  ≈ " + fmtSize(w * h * frames * 0.1) : "")));
+        el("div", {}, frames + L({ zh: " 幀", en: " frames" }) + (h ? "  ≈ " + fmtSize(w * h * frames * 0.1) : "")));
     };
 
     const seek = t => { video.currentTime = clampT(t); updateHead(); };
@@ -250,8 +250,8 @@ function gifClipper(tool) {
           el("div", { class: "gtl-wrap" }, tl),
           el("div", { class: "gtl-bar" },
             playBtn,
-            btn("chevLeft", L({ zh: "前一格", en: "Back a frame" }), () => step(-(frameDt || 1 / 30)), "ghost small"),
-            btn("chevRight", L({ zh: "後一格", en: "Next frame" }), () => step(frameDt || 1 / 30), "ghost small"),
+            btn("chevLeft", L({ zh: "上一幀", en: "Previous frame" }), () => step(-(frameDt || 1 / 30)), "ghost small"),
+            btn("chevRight", L({ zh: "下一幀", en: "Next frame" }), () => step(frameDt || 1 / 30), "ghost small"),
             el("span", { class: "grow" }),
             el("button", { class: "btn ghost small", onclick: setStart, title: L({ zh: "把開始設在目前位置", en: "Start at the playhead" }) }, el("kbd", {}, "I"), el("span", {}, L({ zh: "設為開始", en: "Set start" }))),
             el("button", { class: "btn ghost small", onclick: setEnd, title: L({ zh: "把結束設在目前位置", en: "End at the playhead" }) }, el("kbd", {}, "O"), el("span", {}, L({ zh: "設為結束", en: "Set end" })))),
@@ -263,7 +263,7 @@ function gifClipper(tool) {
         el("div", { class: "side note-paper" },
           el("div", { class: "side-title" }, icon("sliders", 16), t("options")),
           optionsPanel([
-            { key: "fps", type: "number", label: { zh: "每秒幾格", en: "Frames / s" }, min: 1, max: 50 },
+            { key: "fps", type: "number", label: { zh: "幀率", en: "Frame rate" }, min: 1, max: 50, unit: "fps" },
             { key: "width", type: "number", label: { zh: "寬度", en: "Width" }, min: 16, max: 4000, unit: "px" },
           ], opts, () => { Prefs.set(tool.id, opts); updateInfo(); }),
           info,

@@ -802,3 +802,20 @@ nav#tabs button, #lang, .brand { white-space: nowrap; }
 .md-plus:hover { background: var(--blue); color: var(--white); }
 .md-ctxrow { display: flex; gap: 2px; padding: 0 4px; }
 .md-ctxrow button { flex: 1; justify-content: center; padding: 6px 4px; font-family: var(--mono); font-size: 13px; font-weight: 700; min-width: 30px; }
+
+/* spectrum: a slider over a band, usual values marked */
+.spectrum { width: 100%; }
+.spec-row { display: flex; align-items: flex-start; gap: 10px; }
+.spec-track { position: relative; flex: 1; }
+.spec-track input[type=range] { width: 100%; margin: 6px 0 0; height: 8px; border-radius: 4px; appearance: none; -webkit-appearance: none;
+  background: linear-gradient(90deg, #3d6fb6, #e9d27a, #c0473a); accent-color: var(--ink); }
+.spectrum.rev .spec-track input[type=range] { background: linear-gradient(90deg, #c0473a, #e9d27a, #3d6fb6); }
+.spec-track input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--white); border: 2px solid var(--ink); cursor: pointer; }
+.spec-track input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--white); border: 2px solid var(--ink); cursor: pointer; }
+.spec-marks { position: absolute; left: 8px; right: 8px; top: 18px; height: 18px; }
+.spec-marks button { position: absolute; transform: translateX(-50%); border: 0; background: none; padding: 0 2px; font: 12px var(--mono, monospace); color: var(--ink-2); cursor: pointer; }
+.spec-marks button::before { content: ""; position: absolute; left: 50%; top: -5px; width: 1px; height: 5px; background: var(--ink-3); }
+.spec-marks button:hover { color: var(--red); }
+.spec-num { width: 64px; flex: none; }
+.spec-num input { width: 100%; }
+.spec-ends { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-3); margin-top: 20px; }

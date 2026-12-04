@@ -16,7 +16,7 @@ const IMAGE_TOOLS = [
 
 const VIDEO_TOOLS = [
   { id: "vcompress", needs: ["ffmpeg"], icon: "compress", accept: VIDEO, title: { zh: "影片壓縮", en: "Compress video" }, brief: { zh: "讓影片變小", en: "Make a video smaller" }, desc: { zh: "壓到指定大小或畫質。", en: "Shrink to a target size or quality." } },
-  { id: "vframe", icon: "camera", accept: VIDEO, title: { zh: "影片截圖", en: "Grab a frame" }, brief: { zh: "把影片的一格存成圖片", en: "Save a video frame as an image" },
+  { id: "vframe", icon: "camera", accept: VIDEO, title: { zh: "影片截圖", en: "Grab a frame" }, brief: { zh: "把影片的一幀存成圖片", en: "Save a video frame as an image" },
     desc: { zh: "播到想要的地方，按「截圖」，原尺寸存成圖片。", en: "Play to the spot and press Grab: the frame is saved at full size." } },
   { id: "gifvideo", needs: ["ffmpeg"], icon: "gif", accept: VIDEO, title: { zh: "影片轉 GIF", en: "Video to GIF" }, brief: { zh: "影片片段做成 GIF", en: "A video clip as a GIF" }, desc: { zh: "播放影片，拖動時間軸上的兩個把手選出片段。", en: "Play the video and drag the two handles on the timeline to pick the part." } },
   { id: "vspeed", needs: ["ffmpeg"], icon: "gauge", accept: VIDEO, title: { zh: "加速・慢動作", en: "Speed" }, brief: { zh: "影片加速或慢動作", en: "Speed up or slow down a video" }, desc: { zh: "加速或慢動作，音高不變。", en: "Speed up or slow down; the pitch stays." } },
@@ -142,7 +142,7 @@ M("imgresize").mount = simpleTool(M("imgresize"), {
     { key: "ratio", type: "ratio", ids: RESIZE_SHAPES, label: { zh: "形狀", en: "Target" }, show: isShapeMode },
     { key: "rw", keys: ["rw", "rh"], sep: ":", type: "pair", min: 0.01, label: { zh: "比例", en: "Ratio" }, show: o => isShapeMode(o) && o.ratio === "custom" },
     { key: "ew", keys: ["ew", "eh"], type: "pair", min: 1, max: 16000, unit: "px", label: { zh: "大小", en: "Size" }, show: o => isShapeMode(o) && o.ratio === "px" },
-    { key: "dpi", type: "select", dropdown: true, label: { zh: "大小", en: "Size" }, choices: [["300", "300 dpi"], ["150", "150 dpi"], ["72", "72 dpi"], ["0", { zh: "依原圖", en: "From the image" }]], show: o => isShapeMode(o) && !!(ratioPreset(o.ratio) || {}).mm },
+    { key: "dpi", type: "select", dropdown: true, label: { zh: "大小", en: "Size" }, choices: [["300", { zh: "印刷（300 dpi）", en: "Print (300 dpi)" }], ["150", { zh: "中等（150 dpi）", en: "Medium (150 dpi)" }], ["72", { zh: "最小（72 dpi）", en: "Smallest (72 dpi)" }], ["0", { zh: "依原圖", en: "From the image" }]], show: o => isShapeMode(o) && !!(ratioPreset(o.ratio) || {}).mm },
     { key: "long", type: "number", label: { zh: "最長邊", en: "Longest side" }, min: 0, unit: "px", show: o => isShapeMode(o) && o.ratio !== "px" && (!(ratioPreset(o.ratio) || {}).mm || +o.dpi === 0), hint: { zh: "0 = 不限；小圖不會放大", en: "0 = no limit; small images are not enlarged" } },
     { key: "fill", type: "select", label: { zh: "對不上時", en: "If it does not fit" }, choices: [["crop", { zh: "裁切", en: "Crop" }], ["pad", { zh: "補邊", en: "Pad" }], ["stretch", { zh: "拉伸", en: "Stretch" }]], show: isShapeMode },
     { key: "pad", type: "select", label: { zh: "補邊顏色", en: "Padding" }, choices: [["white", { zh: "白", en: "White" }], ["black", { zh: "黑", en: "Black" }], ["clear", { zh: "透明", en: "Clear" }], ["custom", { zh: "自選", en: "Pick" }]], show: o => isShapeMode(o) && o.fill === "pad" },
@@ -308,12 +308,12 @@ function frameGrabber(tool) {
           el("div", { class: "bar" }, el("span", { class: "fileline", title: file.name }, icon("film", 16), file.name), el("span", { class: "grow" }), timeLbl),
           video,
           el("div", { class: "vfbar" },
-            btn("chevLeft", L({ zh: "上一格", en: "Back a frame" }), () => step(-1 / 30), "ghost small"),
-            btn("chevRight", L({ zh: "下一格", en: "Next frame" }), () => step(1 / 30), "ghost small")),
+            btn("chevLeft", L({ zh: "上一幀", en: "Previous frame" }), () => step(-1 / 30), "ghost small"),
+            btn("chevRight", L({ zh: "下一幀", en: "Next frame" }), () => step(1 / 30), "ghost small")),
           results),
         el("div", { class: "side note-paper" },
           el("div", { class: "side-title" }, icon("sliders", 16), t("options")),
-          optionsPanel([{ key: "format", type: "select", label: { zh: "存成", en: "Save as" }, choices: [["png", { zh: "PNG（不失真）", en: "PNG (lossless)" }], ["jpg", { zh: "JPG（檔案小）", en: "JPG (smaller)" }]] }],
+          optionsPanel([{ key: "format", type: "select", label: { zh: "存成", en: "Save as" }, choices: [["png", "PNG"], ["jpg", "JPG"]] }],
             opts, () => Prefs.set(tool.id, opts)),
           btn("folder", t("change"), async () => load(await pickFiles(VIDEO, false)), "ghost"),
           btn("camera", L({ zh: "截圖", en: "Grab" }), grab, "primary big"))));
@@ -423,7 +423,7 @@ M("gifimages").mount = simpleTool(M("gifimages"), {
     { key: "seconds", type: "number", label: { zh: "每張幾秒", en: "Seconds each" }, min: 0.02, step: 0.1, unit: "s" },
     { key: "width", type: "number", label: { zh: "寬度", en: "Width" }, min: 0, unit: "px", hint: { zh: "0 = 跟第一張一樣", en: "0 = same as the first image" } },
     { key: "loop", type: "check", label: { zh: "重複播放", en: "Loop" } },
-    { key: "format", type: "select", label: { zh: "輸出", en: "Output" }, choices: [["gif", "GIF"], ["mp4", { zh: "MP4（小很多）", en: "MP4 (much smaller)" }]] },
+    { key: "format", type: "select", label: { zh: "輸出", en: "Output" }, choices: [["gif", "GIF"], ["mp4", "MP4"]] },
   ],
   run: (files, o, progress) => serverTool("gif.images", files, o, progress),
 });
@@ -434,7 +434,7 @@ M("vcompress").mount = simpleTool(M("vcompress"), {
   schema: [
     { key: "mode", type: "select", label: { zh: "方式", en: "Mode" }, choices: [["size", { zh: "指定大小", en: "Target size" }], ["quality", { zh: "指定品質", en: "Quality" }]] },
     { key: "targetMB", type: "number", label: { zh: "目標大小", en: "Target" }, min: 1, unit: "MB", show: o => o.mode === "size" },
-    { key: "crf", type: "number", label: { zh: "品質（CRF）", en: "Quality (CRF)" }, min: 15, max: 40, show: o => o.mode === "quality", hint: { zh: "越小越清楚。23 清楚、28 普通", en: "Lower is sharper. 23 sharp, 28 fair" } },
+    { key: "crf", type: "spectrum", label: { zh: "品質（CRF）", en: "Quality (CRF)" }, min: 15, max: 40, marks: [18, 23, 28, 32], ends: [{ zh: "清楚", en: "Sharper" }, { zh: "檔案小", en: "Smaller" }], show: o => o.mode === "quality" },
     { key: "height", type: "select", label: { zh: "最高解析度", en: "Max resolution" }, choices: [["0", { zh: "不變", en: "Keep" }], ["1080", "1080p"], ["720", "720p"], ["480", "480p"]] },
   ],
   run: (files, o, progress) => serverTool("video.compress", files, { ...o, targetMB: o.mode === "size" ? o.targetMB : 0 }, progress),
