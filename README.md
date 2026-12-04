@@ -84,7 +84,7 @@ kept in this browser.
 - Split: select pages on the top strip (Shift / Ctrl) and drag them into output files below; quick splits
 - Edit PDF: put text, images, signatures, arrows, boxes, ellipses, pen lines and stickers on the pages; drag, resize and rotate
   them; boxes and ellipses can be filled (a translucent fill works as a highlighter); signatures are drawn on a pad and
-  can be kept in this browser; undo
+  can be saved to My stickers; undo
 - Redact: select text, drag boxes or search (also across text that the PDF stores letter by letter); with MuPDF the
   text, pictures and lines under the boxes are removed from the file and the rest stays, without it the pages with
   boxes become pictures
@@ -99,7 +99,7 @@ kept in this browser.
 - Remove a plain background (transparent PNG)
 - Collage: images in a column, a row or a grid, with a live preview; drag the cards to reorder
 - Annotate image: arrows, boxes (can be filled, translucent), ellipses, pen, text, mosaic, blur, pictures, a signature and stickers; move, resize, rotate, undo; saved at the original size as PNG or JPG
-- Stickers (Edit PDF, Annotate image, video editor): marks, numbers, speech bubbles, emoji, and your own PNG / SVG / WebP pictures (kept in this browser)
+- Stickers (Edit PDF, Annotate image, video editor): marks, numbers, speech bubbles, emoji, and your own PNG / SVG / WebP pictures and saved signatures (kept in this browser)
 - Images to GIF (or MP4)
 - A link to [Photopea](https://www.photopea.com/) for editing single images
 
@@ -173,7 +173,7 @@ in `workers/` run in that environment and report progress to the page.
 
 **語音轉文字**（影片區）：聲音或影片轉成文字稿（.txt）和字幕（.srt、.vtt），用 faster-whisper；模型有 large-v3-turbo（預設）、large-v3、medium、small、Breeze-ASR-25（台灣華語）；中文輸出繁體、可跳過靜音（本機版，要先在設定裝語音元件）。
 
-**貼圖**（編輯 PDF、標註圖片、影片剪輯）：標記、數字、對話框、emoji，和自己的 PNG／SVG／WebP 圖片（存在這個瀏覽器）。
+**貼圖**（編輯 PDF、標註圖片、影片剪輯）：標記、數字、對話框、emoji，和自己的 PNG／SVG／WebP 圖片；簽名板畫的簽名也可以存進「我的貼圖」（都存在這個瀏覽器）。
 
 **設定**（右上角齒輪，是一頁，網頁版也有）：切換語言；設定一組字型（一個英文字型加一個中文字型，可以輸入名稱、從這台電腦已安裝的字型挑（瀏覽器支援時）、或上傳 TTF / OTF / WOFF 檔存在瀏覽器裡），影片字幕、浮水印、頁碼都用它。本機版另外可以安裝可選的元件（各自放在 `~/.local/share/yatb/` 底下的獨立 venv，Windows 在 `%LOCALAPPDATA%\yatb`）、看大小、移除，或指定自己已有的 Python。影片剪輯的字幕軌有「自動字幕」。
 

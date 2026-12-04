@@ -27,16 +27,30 @@ const Stickers = (() => {
     });
   };
   const changed = () => window.dispatchEvent(new Event("yatb-stickers"));
+  // signatures used to be kept in localStorage: move them here once
+  let migrated = null;
+  const migrateSigns = () => migrated || (migrated = (async () => {
+    let old = [];
+    try { old = JSON.parse(localStorage.getItem("yatb.signs") || "[]"); } catch (e) { /* none */ }
+    if (!old.length || !(await open())) return;
+    for (const url of old.slice().reverse()) {
+      const blob = await (await fetch(url)).blob();
+      await run("readwrite", s => s.add({ kind: "sign", name: "signature", type: "image/png", blob }));
+    }
+    localStorage.removeItem("yatb.signs");
+  })().catch(() => {}));
   return {
     ACCEPT: "image/png,image/svg+xml,image/webp,image/jpeg,image/gif,.svg",
     /** [{id, name, blob}] in the order they were added. */
     async list() {
+      await migrateSigns();
       let l = null;
       try { l = await run("readonly", s => s.getAll()); } catch (e) { /* use memory */ }
       return (l || mem).slice().sort((a, b) => a.id - b.id);
     },
-    async add(file) {
-      const rec = { name: file.name.replace(/\.[^.]+$/, ""), type: file.type || (/\.svg$/i.test(file.name) ? "image/svg+xml" : ""), blob: file.slice(0, file.size, file.type || "image/svg+xml") };
+    /** extra: e.g. {kind: "sign"} for a signature drawn on the signature pad. */
+    async add(file, extra) {
+      const rec = { ...(extra || {}), name: file.name.replace(/\.[^.]+$/, ""), type: file.type || (/\.svg$/i.test(file.name) ? "image/svg+xml" : ""), blob: file.slice(0, file.size, file.type || "image/svg+xml") };
       try { if (!(await open())) throw 0; rec.id = await run("readwrite", s => s.add(rec)); }
       catch (e) { rec.id = 1e9 + memId++; mem.push(rec); }
       changed();

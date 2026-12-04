@@ -84,11 +84,6 @@ const isTyping = e => { const tg = e.target; return tg && (tg.isContentEditable 
 // =====================================================================================================
 // signatures: draw one (kept in this browser if wanted), or pick a saved one
 
-const Signs = {
-  get() { try { return JSON.parse(localStorage.getItem("yatb.signs") || "[]"); } catch (e) { return []; } },
-  set(list) { localStorage.setItem("yatb.signs", JSON.stringify(list.slice(0, 6))); },
-};
-
 /** Opens the signature pad; resolves with a PNG Blob (transparent background), or null. */
 function signaturePad() {
   return new Promise(resolve => {
@@ -127,10 +122,12 @@ function signaturePad() {
     c.addEventListener("pointercancel", stop);
     const keep = el("input", { type: "checkbox", checked: true });
     const saved = el("div", { class: "signsaved" });
-    const drawSaved = () => {
-      saved.replaceChildren(...Signs.get().map((url, i) => el("div", { class: "signitem" },
-        el("img", { src: url, alt: "", onclick: async () => { result = await (await fetch(url)).blob(); d.close(); } }),
-        el("button", { class: "fx", title: t("remove"), onclick: () => { const l = Signs.get(); l.splice(i, 1); Signs.set(l); drawSaved(); } }, icon("x", 12)))));
+    // saved signatures are stickers of kind "sign" (they also show under My stickers)
+    const drawSaved = async () => {
+      const list = (await Stickers.list()).filter(r => r.kind === "sign").reverse();
+      saved.replaceChildren(...list.map(r => el("div", { class: "signitem" },
+        el("img", { src: URL.createObjectURL(r.blob), alt: "", onclick: () => { result = r.blob; d.close(); } }),
+        el("button", { class: "fx", title: t("remove"), onclick: async () => { await Stickers.remove(r.id); drawSaved(); } }, icon("x", 12)))));
       saved.style.display = saved.children.length ? "" : "none";
     };
     const use = async () => {
@@ -143,8 +140,8 @@ function signaturePad() {
       const out = el("canvas");
       out.width = Math.min(c.width, x1 + pad) - sx; out.height = Math.min(c.height, y1 + pad) - sy;
       out.getContext("2d").drawImage(c, sx, sy, out.width, out.height, 0, 0, out.width, out.height);
-      if (keep.checked) Signs.set([out.toDataURL("image/png"), ...Signs.get()]);
       result = await toBlob(out, "image/png");
+      if (keep.checked) await Stickers.add(new File([result], L({ zh: "簽名", en: "signature" }) + ".png", { type: "image/png" }), { kind: "sign" });
       d.close();
     };
     const colors = el("div", { class: "seg" }, [["#1d2a4a", { zh: "深藍", en: "Navy" }], ["#111111", { zh: "黑", en: "Black" }], ["#1f4fb5", { zh: "藍", en: "Blue" }]].map(([v, lab], i) =>
@@ -154,7 +151,7 @@ function signaturePad() {
       saved,
       el("div", { class: "signwrap" }, c, el("span", { class: "signline" })),
       el("div", { class: "signbar" }, colors,
-        el("label", { class: "check" }, keep, el("span", {}, L({ zh: "記在這個瀏覽器", en: "Keep in this browser" }))),
+        el("label", { class: "check" }, keep, el("span", {}, L({ zh: "存到我的貼圖", en: "Save to My stickers" }))),
         el("span", { class: "grow" }),
         btn("trash", L({ zh: "重簽", en: "Clear" }), () => { g.clearRect(0, 0, W, H); empty = true; }, "ghost small"),
         btn("check", L({ zh: "使用", en: "Use" }), use, "primary")));
