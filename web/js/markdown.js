@@ -30,7 +30,11 @@ function loadScript(src) {
 }
 /** Vditor and its styles, loaded the first time they are needed (Vditor fetches its own parts from vendor/vditor). */
 function loadVditor() {
-  if (!document.querySelector("link[data-vditor]")) document.head.append(el("link", { rel: "stylesheet", href: vendorUrl("vditor/dist/index.css"), "data-vditor": "" }));
+  if (!document.querySelector("link[data-vditor]")) {
+    document.head.append(el("link", { rel: "stylesheet", href: vendorUrl("vditor/dist/index.css"), "data-vditor": "" }),
+      // the Markdown engine (the biggest part) downloads at the same time, instead of after Vditor asks for it
+      el("link", { rel: "preload", as: "script", href: vendorUrl("vditor/dist/js/lute/lute.min.js") }));
+  }
   return loadScript(vendorUrl("vditor/dist/index.min.js"));
 }
 const VDITOR_CDN = () => vendorUrl("vditor");
@@ -135,7 +139,9 @@ MDT("markdown").mount = (body, incoming) => {
 
   const host = el("div", { class: "md-host" });
   const vdEl = el("div");
-  host.append(vdEl);
+  // the editor's parts take a few seconds on a slow (phone) connection the first time
+  const loading = el("div", { class: "md-loading" }, el("span", { class: "md-dots" }, el("i"), el("i"), el("i")), L({ zh: "載入編輯器…", en: "Loading the editor…" }));
+  host.append(vdEl, loading);
 
   /** The document as it is saved: the editor's short picture addresses turned back into the pictures' own data. */
   const vdText = () => mdUnblob(MDE.vd.getValue());
@@ -232,6 +238,7 @@ MDT("markdown").mount = (body, incoming) => {
       after: () => {
         if (gone) return;
         ready = true; MDE.vd = vd;
+        loading.remove();
         offExtras = mdSetupExtras(vd, vdEl, host);
         show();
         if (MDE.restored) { MDE.restored = false; toast(L({ zh: "已還原上次的草稿", en: "Restored your last draft" })); }
