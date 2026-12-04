@@ -4,12 +4,12 @@
 const MD_TOOLS = [
   { id: "markdown", icon: "markdown", accept: ".md,.markdown,.mdown,.txt", group: { zh: "文件", en: "Documents" },
     title: { zh: "Markdown 編輯器", en: "Markdown editor" }, brief: { zh: "看和改在同一個畫面的 Markdown 文件", en: "Read and edit Markdown in one view" },
-    desc: { zh: "像 Typora 一樣，打完就直接變成排好版的樣子。可以開啟、存回原檔（Chrome）、貼圖片，還有數學式和程式碼上色。草稿會自動保存。",
-      en: "Like Typora: what you type turns into the formatted page. Open files, save back to the original (Chrome), paste images; maths and code colouring included. The draft is kept automatically." } },
+    desc: { zh: "看和改在同一個畫面的 Markdown 編輯器。",
+      en: "Read and edit Markdown in one view." } },
   { id: "html2md", icon: "htmlmd", accept: ".html,.htm,.xhtml", title: { zh: "網頁轉 Markdown", en: "Web page to Markdown" },
     brief: { zh: "網頁、HTML 檔轉成 Markdown", en: "Web pages and HTML files to Markdown" },
-    desc: { zh: "丟進 .html 檔、貼上網頁內容（Ctrl+V）或貼網址，轉成 Markdown。表格和程式碼會保留，可以只留文章主體。",
-      en: "Drop an .html file, paste page content (Ctrl+V) or a link; get Markdown. Tables and code are kept, and you can keep just the article." } },
+    desc: { zh: "把網頁或 HTML 轉成 Markdown。",
+      en: "Turn web pages and HTML into Markdown." } },
 ];
 GENERAL_TOOLS.push(...MD_TOOLS);
 // the section now has two groups: give the first one a heading too

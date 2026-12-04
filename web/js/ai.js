@@ -4,11 +4,11 @@
 const AUDIO = "audio/*,.mp3,.m4a,.wav,.ogg,.opus,.flac,.aac,.wma";
 
 const ASR_MODELS = [
-  ["large-v3-turbo", { zh: "large-v3-turbo（快，建議）", en: "large-v3-turbo (fast, recommended)" }],
-  ["large-v3", { zh: "large-v3（最準，較慢）", en: "large-v3 (most accurate, slower)" }],
-  ["medium", { zh: "medium（較小）", en: "medium (smaller)" }],
-  ["small", { zh: "small（最小最快）", en: "small (smallest, fastest)" }],
-  ["breeze-asr-25", { zh: "Breeze-ASR-25（台灣華語、中英夾雜）", en: "Breeze-ASR-25 (Taiwanese Mandarin, mixed English)" }],
+  ["large-v3-turbo", { zh: "large-v3-turbo・快・建議", en: "large-v3-turbo · fast · recommended" }],
+  ["large-v3", { zh: "large-v3・最準・較慢", en: "large-v3 · most accurate · slower" }],
+  ["medium", { zh: "medium・較小", en: "medium · smaller" }],
+  ["small", { zh: "small・最小最快", en: "small · smallest, fastest" }],
+  ["breeze-asr-25", { zh: "Breeze-ASR-25・台灣華語、中英夾雜", en: "Breeze-ASR-25 · Taiwanese Mandarin, mixed English" }],
 ];
 const ASR_LANGS = [["auto", { zh: "自動偵測", en: "Detect" }], ["zh", "中文"], ["en", "English"], ["ja", "日本語"], ["ko", "한국어"],
   ["es", "Español"], ["fr", "Français"], ["de", "Deutsch"], ["ru", "Русский"], ["pt", "Português"], ["it", "Italiano"]];

@@ -1012,7 +1012,7 @@ const PDF_TOOLS = [
   { id: "compress", icon: "compress", needs: ["gs"], title: { zh: "壓縮", en: "Compress" }, brief: { zh: "讓 PDF 變小", en: "Make a PDF smaller" }, desc: { zh: "降低圖片解析度，讓 PDF 變小。", en: "Make a PDF smaller by lowering image resolution." } },
   { id: "img2pdf", icon: "imagesToPdf", accept: IMG, title: { zh: "圖片轉 PDF", en: "Images to PDF" }, brief: { zh: "圖片合成 PDF", en: "Images into a PDF" }, chain: false,
     desc: { zh: "多張圖片合成 PDF，一張一頁。", en: "Images into one PDF, one per page." } },
-  { id: "pdfimg", icon: "pdfToImage", title: { zh: "轉圖片・平面化", en: "To images / flatten" }, brief: { zh: "PDF 轉圖片，或平面化", en: "PDF to images, or flatten" }, desc: { zh: "每頁轉成圖片下載，或存回 PDF：將文字、元件與多層圖層合併到不可編輯的單一圖層（平面化）。", en: "Turn pages into images, or save them back as a PDF that merges text, form fields and layers into a single uneditable layer (flatten)." } },
+  { id: "pdfimg", icon: "pdfToImage", title: { zh: "轉圖片・平面化", en: "To images / flatten" }, brief: { zh: "PDF 轉圖片，或平面化", en: "PDF to images, or flatten" }, desc: { zh: "每頁轉成圖片，或平面化成不能編輯的 PDF。", en: "Each page to an image, or a flattened PDF that cannot be edited." } },
   { id: "split", icon: "scissors", title: { zh: "拆分", en: "Split" }, brief: { zh: "把 PDF 拆成多個檔案", en: "Split a PDF into several files" },
     desc: { zh: "在上面選頁（Shift 多選、Ctrl 加選），拖到下面的檔案裡。每一列存成一個 PDF。", en: "Select pages above (Shift for a range, Ctrl to add) and drag them into the files below. Each row becomes a PDF." } },
   { id: "pdfedit", group: { zh: "編輯", en: "Edit" }, icon: "pen", title: { zh: "編輯 PDF", en: "Edit PDF" }, brief: { zh: "加文字、圖片、簽名", en: "Add text, images and signatures" },
@@ -1098,8 +1098,7 @@ T("watermark").mount = previewTool(T("watermark"), {
     { key: "text", type: "text", label: { zh: "文字", en: "Text" }, show: o => o.kind !== "image" },
     { key: "size", type: "number", label: { zh: "大小", en: "Size" }, min: 6, max: 400, unit: "pt", show: o => o.kind !== "image" },
     { key: "color", type: "color", label: { zh: "顏色", en: "Colour" }, show: o => o.kind !== "image" },
-    { key: "image", type: "file", accept: "image/*", label: { zh: "圖片", en: "Image" }, show: o => o.kind === "image",
-      hint: { zh: "也可以直接把圖片拖進來或貼上", en: "You can also drop or paste an image here" } },
+    { key: "image", type: "file", accept: "image/*", label: { zh: "圖片", en: "Image" }, show: o => o.kind === "image" },
     { key: "width", type: "number", label: { zh: "寬度", en: "Width" }, min: 2, max: 100, unit: { zh: "% 頁寬", en: "% of page" }, show: o => o.kind === "image" },
     { key: "angle", type: "number", label: { zh: "角度", en: "Angle" }, min: -180, max: 180, unit: "°" },
     { key: "opacity", type: "number", label: { zh: "不透明度", en: "Opacity" }, min: 0.02, max: 1, step: 0.05 },
@@ -1113,7 +1112,7 @@ T("img2pdf").mount = simpleTool(T("img2pdf"), {
   schema: [
     { key: "size", type: "select", label: { zh: "頁面", en: "Page" }, choices: [["A4", "A4"], ["fit", { zh: "原尺寸", en: "Original size" }]] },
     { key: "margin", type: "number", label: { zh: "邊界", en: "Margin" }, min: 0, max: 50, unit: "mm" },
-    { key: "quality", type: "number", label: { zh: "JPEG 品質", en: "JPEG quality" }, min: 30, max: 100 },
+    { key: "quality", label: { zh: "JPEG 品質", en: "JPEG quality" }, type: "spectrum", min: 30, max: 100, marks: [50, 75, 90], ends: [{ zh: "檔案小", en: "Smaller" }, { zh: "清楚", en: "Sharper" }], reverse: true },
   ],
   async run(files, o, progress) {
     const out = await PDFDocument.create();
@@ -1148,10 +1147,10 @@ T("pdfimg").mount = simpleTool(T("pdfimg"), {
   accept: PDF, multiple: true, stageIcon: "pdfToImage", defaults: { out: "zip", dpi: "150", format: "png", quality: 85 }, runLabel: { zh: "開始", en: "Run" },
   schema: [
     { key: "out", type: "select", label: { zh: "得到", en: "Output" }, choices: [
-      ["files", { zh: "圖片（一張一個檔）", en: "Images (one file each)" }], ["zip", { zh: "圖片打包 zip", en: "Images in a zip" }], ["pdf", { zh: "平面化 PDF", en: "Flattened PDF" }]] },
+      ["files", { zh: "個別圖片", en: "Separate images" }], ["zip", { zh: "圖片打包 zip", en: "Images in a zip" }], ["pdf", { zh: "平面化 PDF", en: "Flattened PDF" }]] },
     { key: "dpi", type: "select", label: { zh: "解析度", en: "Resolution" }, choices: [["96", "96 dpi"], ["150", { zh: "螢幕（150 dpi）", en: "Screen (150 dpi)" }], ["200", "200 dpi"], ["300", { zh: "印刷（300 dpi）", en: "Print (300 dpi)" }]] },
     { key: "format", type: "select", label: { zh: "圖片格式", en: "Image format" }, choices: [["png", "PNG"], ["jpg", "JPEG"]] },
-    { key: "quality", type: "number", label: { zh: "JPEG 品質", en: "JPEG quality" }, min: 30, max: 100, show: o => o.format === "jpg" },
+    { key: "quality", label: { zh: "JPEG 品質", en: "JPEG quality" }, type: "spectrum", min: 30, max: 100, marks: [50, 75, 90], ends: [{ zh: "檔案小", en: "Smaller" }, { zh: "清楚", en: "Sharper" }], reverse: true, show: o => o.format === "jpg" },
   ],
   async run(files, o, progress) {
     const jpg = o.format === "jpg", ext = jpg ? "jpg" : "png", mime = jpg ? "image/jpeg" : "image/png";

@@ -32,7 +32,7 @@ const CONVERT = {
   audio: { browser: [], server: ["mp3", "m4a", "wav", "ogg", "flac", "opus"] },
   pdf: { browser: ["png", "jpg"], server: [] },
 };
-const FORMAT_LABEL = { jpg: "JPG", png: "PNG", webp: "WebP", avif: "AVIF", bmp: "BMP", tiff: "TIFF", gif: "GIF", ico: { zh: "ICO（圖示）", en: "ICO (icon)" }, pdf: "PDF",
+const FORMAT_LABEL = { jpg: "JPG", png: "PNG", webp: "WebP", avif: "AVIF", bmp: "BMP", tiff: "TIFF", gif: "GIF", ico: "ICO", pdf: "PDF",
   mp4: "MP4", webm: "WebM", mov: "MOV", mkv: "MKV", mp3: "MP3", m4a: "M4A", wav: "WAV", ogg: "OGG", flac: "FLAC", opus: "Opus" };
 const FORMAT_GROUP = { image: ["jpg", "png", "webp", "avif", "bmp", "tiff", "gif", "ico", "pdf"], video: ["mp4", "webm", "mov", "mkv"], audio: ["mp3", "m4a", "wav", "ogg", "flac", "opus"] };
 
@@ -133,7 +133,7 @@ G("convert").mount = simpleTool(G("convert"), {
     }
     return [
       { key: "format", type: "select", dropdown: true, label: { zh: "轉成", en: "Convert to" }, choices },
-      { key: "quality", type: "number", label: { zh: "品質", en: "Quality" }, min: 1, max: 100, show: oo => ["jpg", "webp", "avif"].includes(oo.format) },
+      { key: "quality", label: { zh: "品質", en: "Quality" }, type: "spectrum", min: 30, max: 100, marks: [50, 75, 90], ends: [{ zh: "檔案小", en: "Smaller" }, { zh: "清楚", en: "Sharper" }], reverse: true, show: oo => ["jpg", "webp", "avif"].includes(oo.format) },
       { key: "icoSize", type: "select", dropdown: true, label: { zh: "圖示尺寸", en: "Icon size" }, show: oo => oo.format === "ico",
         choices: [["all", { zh: "多尺寸 ICO", en: "Multi-size ICO" }], ...ICO_SIZES.map(n => [String(n), n + " × " + n])] },
     ];

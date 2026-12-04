@@ -678,9 +678,10 @@ function optionsPanel(schema, opts, onChange) {
     const i = el("input", {
       type: o.type === "number" ? "number" : o.type === "password" && !dots ? "password" : "text",
       class: dots ? "secret" : null, autocomplete: o.type === "password" ? "off" : null, spellcheck: o.type === "password" ? "false" : null,
-      value: opts[o.key] ?? "", min: o.min, max: o.max, step: o.step, placeholder: L(o.placeholder),
+      value: o.zero && +opts[o.key] === 0 ? "" : opts[o.key] ?? "", min: o.min, max: o.max, step: o.step, placeholder: L(o.zero || o.placeholder),
       oninput: () => {
         if (o.type !== "number") return set(o, i.value);
+        if (o.zero && i.value.trim() === "") return set(o, 0); // empty = the "zero" meaning (no limit, same as the first…)
         const v = parseFloat(i.value);
         if (isFinite(v)) set(o, v); // an empty or half-typed number keeps the last value
       },
@@ -737,22 +738,25 @@ function ratioSvg(r, size = 24) {
 
 /**
  * A button that opens a small popover of shapes, each drawn at its true proportions.
- * ids: which presets to offer; value: the selected id; onChange(id). Returns the button, with .set(id).
+ * ids: which presets to offer (or list: own entries {id, w, h, label, dash} and "-"); value: the selected id; onChange(id).
+ * Returns the button, with .set(id).
  */
-function ratioPicker({ ids, value, onChange }) {
-  const items = RATIO_PRESETS.filter(r => r === "-" || ids.includes(r.id));
+function ratioPicker({ ids, list, value, onChange }) {
+  const items = list || RATIO_PRESETS.filter(r => r === "-" || ids.includes(r.id));
+  const find = id => items.find(r => r !== "-" && r.id === id);
+  ids = ids || items.filter(r => r !== "-").map(r => r.id);
   const clean = items.filter((r, i) => r !== "-" || (i > 0 && items[i - 1] !== "-"));
   while (clean.length && clean[clean.length - 1] === "-") clean.pop();
   const cur = el("span", { class: "ratio-cur" });
   const b = el("button", { class: "ratiobtn", type: "button", "aria-haspopup": "true" }, cur, icon("chevDown", 14));
-  const show = () => { const r = ratioPreset(value) || ratioPreset(ids[0]); cur.replaceChildren(ratioSvg(r), el("span", {}, L(r.label))); };
+  const show = () => { const r = find(value) || find(ids[0]); cur.replaceChildren(ratioSvg(r), el("span", {}, L(r.label))); };
   const pick = id => { value = id; show(); closeMenu(); b.focus(); onChange && onChange(id); };
   const open = () => {
     closeMenu();
     const menu = el("div", { class: "menu floating ratiomenu", role: "listbox" });
     for (const r of clean) {
       if (r === "-") { menu.append(el("hr")); continue; }
-      menu.append(el("button", { type: "button", role: "option", class: r.id === value ? "on" : "", "data-id": r.id, onclick: () => pick(r.id) }, ratioSvg(r), el("span", {}, L(r.label))));
+      menu.append(el("button", { type: "button", role: "option", class: (r.id === value ? "on" : "") + (r.wide ? " wide" : ""), "data-id": r.id, onclick: () => pick(r.id) }, ratioSvg(r), el("span", {}, L(r.label))));
     }
     menu.addEventListener("keydown", e => {
       const bs = [...menu.querySelectorAll("button")], i = bs.indexOf(document.activeElement);

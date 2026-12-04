@@ -13,7 +13,7 @@ Object.assign(STRINGS.zh, {
   "ed.nosubs": "還沒有字幕。按 N 在播放位置新增，或匯入 .srt。", "ed.size": "大小", "ed.color": "顏色", "ed.bold": "粗體",
   "ed.outline": "外框粗細", "ed.outlineColor": "外框顏色", "ed.box": "底色框", "ed.boxColor": "底色", "ed.pos": "離底部", "ed.font": "字型",
   "ed.sans": "黑體", "ed.serif": "明體", "ed.total": "總長", "ed.canvas": "畫面", "ed.missing": "缺檔案，請再加入同名的檔案",
-  "ed.export.title": "輸出", "ed.format": "格式", "ed.res": "解析度", "ed.res.auto": "跟第一個影片一樣", "ed.quality": "畫質",
+  "ed.export.title": "輸出", "ed.quality": "畫質",
   "ed.q.high": "高", "ed.q.normal": "一般", "ed.q.small": "檔案小", "ed.go": "開始輸出", "ed.close": "關閉", "ed.peaks": "分析聲音…",
   "ed.noroom": "這裡放不下", "ed.projmissing": "請再加入這些檔案：", "ed.volnote": "超過 100% 只在輸出時有效。",
 });
@@ -28,7 +28,7 @@ Object.assign(STRINGS.en, {
   "ed.nosubs": "No subtitles yet. Press N to add one at the playhead, or import an .srt file.", "ed.size": "Size", "ed.color": "Colour", "ed.bold": "Bold",
   "ed.outline": "Outline", "ed.outlineColor": "Outline colour", "ed.box": "Background box", "ed.boxColor": "Box colour", "ed.pos": "From the bottom", "ed.font": "Font",
   "ed.sans": "Sans", "ed.serif": "Serif", "ed.total": "Length", "ed.canvas": "Frame", "ed.missing": "Missing: add the file with this name again",
-  "ed.export.title": "Export", "ed.format": "Format", "ed.res": "Resolution", "ed.res.auto": "Same as the first video", "ed.quality": "Quality",
+  "ed.export.title": "Export", "ed.quality": "Quality",
   "ed.q.high": "High", "ed.q.normal": "Normal", "ed.q.small": "Small file", "ed.go": "Export", "ed.close": "Close", "ed.peaks": "Analysing the sound…",
   "ed.noroom": "No room here", "ed.projmissing": "Please add these files again: ", "ed.volnote": "Above 100% only applies to the export.",
 });
@@ -1166,7 +1166,8 @@ function renderProps() {
   const sel = [...TL.sel].map(byId).filter(Boolean);
   if (sel.length !== 1) {
     p.append(el("p", { class: "note" }, sel.length ? t("selected", { n: sel.length }) : t("ed.nosel")),
-      el("p", { class: "count" }, t("ed.total") + " " + fmtTime(total(), 1) + " · " + t("ed.canvas") + " " + TL.canvas.w + "×" + TL.canvas.h));
+      el("p", { class: "count" }, t("ed.total") + " " + fmtTime(total(), 1)));
+    if (!sel.length) p.append(el("div", { class: "opt" }, el("label", {}, t("ed.canvas")), framePicker()));
     if (sel.length) p.append(el("div", { class: "ed-pane-actions" }, btn("trash", t("ed.delete"), tlDelete, "primary")));
     return;
   }
@@ -1410,23 +1411,33 @@ async function edOpenProject(file) {
 // =====================================================================================================
 // export
 
+/** The frame size of the video (the preview and the export use it): the first video's own, or a fixed size. */
+const FRAMES = [["1920x1080"], ["1280x720"], ["3840x2160"], "-", ["1080x1920"], ["720x1280"], "-", ["1080x1080"], ["1080x1350"]];
+function framePicker() {
+  const first = TL.clips.find(c => kindOf(c) === "video"), fm = first && mediaOf(first);
+  const fw = fm && fm.w ? fm.w - fm.w % 2 : TL.canvas.w, fh = fm && fm.h ? fm.h - fm.h % 2 : TL.canvas.h;
+  const list = [{ id: "auto", w: fw, h: fh, wide: true, label: L({ zh: "跟第一個影片一樣", en: "Same as the first video" }) + ` · ${fw}×${fh}` }, "-",
+    ...FRAMES.map(f => f === "-" ? f : (([w, h]) => ({ id: f[0], w, h, label: `${w}×${h}` }))(f[0].split("x").map(Number)))];
+  return ratioPicker({ list, value: TL.canvas.auto ? "auto" : TL.canvas.w + "x" + TL.canvas.h, onChange: id => {
+    pushUndo();
+    if (id === "auto") { TL.canvas.auto = true; TL.canvas.w = fw; TL.canvas.h = fh; }
+    else { const [w, h] = id.split("x").map(Number); TL.canvas.auto = false; TL.canvas.w = w; TL.canvas.h = h; }
+    edChanged();
+  } });
+}
+
 function edExportDialog() {
   if (!TL.clips.length) return;
-  const hasVideo = TL.clips.some(c => kindOf(c) === "video" || kindOf(c) === "sticker" || (kindOf(c) === "sub" && c.text));
-  const opts = { format: hasVideo ? "mp4" : "mp3", res: "auto", crf: "20" };
+  const opts = { crf: "20" };
   const prog = progressBar();
   const res = el("div", { class: "results" });
   const go = btn("sparkle", t("ed.go"), null, "primary");
   const notice = needsNotice(["ffmpeg"]);
-  const resChoices = [["auto", `${t("ed.res.auto")}（${TL.canvas.w}×${TL.canvas.h}）`], ["1920x1080", "1920×1080"], ["1280x720", "1280×720"],
-    ["1080x1920", L({ zh: "1080×1920（直式）", en: "1080×1920 (portrait)" })], ["1080x1080", "1080×1080"]];
   const d = el("dialog", {},
     el("h3", {}, t("ed.export.title")),
-    el("p", { class: "count" }, t("ed.total") + " " + fmtTime(total(), 1)),
+    el("p", { class: "count" }, "MP4 · " + TL.canvas.w + "×" + TL.canvas.h + " · " + fmtTime(total(), 1)),
     notice || optionsPanel([
-      { key: "format", type: "select", label: t("ed.format"), choices: hasVideo ? [["mp4", "MP4"], ["mp3", { zh: "MP3（只有聲音）", en: "MP3 (audio only)" }]] : [["mp3", "MP3"]] },
-      { key: "res", type: "select", label: t("ed.res"), choices: resChoices, dropdown: true, show: o => o.format === "mp4" },
-      { key: "crf", type: "select", label: t("ed.quality"), choices: [["18", t("ed.q.high")], ["20", t("ed.q.normal")], ["26", t("ed.q.small")]], show: o => o.format === "mp4" },
+      { key: "crf", type: "select", label: t("ed.quality"), choices: [["18", t("ed.q.high")], ["20", t("ed.q.normal")], ["26", t("ed.q.small")]] },
     ], opts),
     prog, res,
     el("div", { class: "ed-pane-actions", style: { marginTop: "16px" } }, notice ? null : go, btn(null, t("ed.close"), () => d.close(), "ghost")));
@@ -1438,10 +1449,10 @@ function edExportDialog() {
       if (missing.length) throw new Error(t("ed.projmissing") + missing.map(m => m.name).join("、"));
       for (const m of used) { prog.set(0, t("uploading") + " · " + m.name); m.srv = m.srv || await API.upload(m.file, p => prog.set(p, t("uploading") + " · " + m.name)); }
       const idx = new Map(used.map((m, i) => [m.id, i]));
-      const [w, h] = opts.res === "auto" ? [TL.canvas.w, TL.canvas.h] : opts.res.split("x").map(Number);
+      const [w, h] = [TL.canvas.w, TL.canvas.h];
       const f = h / 1080;
       const job = {
-        canvas: { w, h, fps: TL.canvas.fps }, total: total(), format: opts.format, crf: +opts.crf,
+        canvas: { w, h, fps: TL.canvas.fps }, total: total(), format: "mp4", crf: +opts.crf,
         video: TL.clips.filter(c => kindOf(c) === "video").map(c => ({ media: idx.get(c.media), in: c.in, out: c.out, start: c.start, speed: spd(c) })),
         audio: TL.clips.filter(c => kindOf(c) === "audio").map(c => ({ media: idx.get(c.media), in: c.in, out: c.out, start: c.start, volume: c.volume ?? 1, speed: spd(c) })),
         // lower sticker tracks first, so upper ones end up on top
