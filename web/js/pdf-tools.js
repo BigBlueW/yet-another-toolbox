@@ -958,12 +958,17 @@ async function textImage(text, size, angle, color) {
   return { bytes: new Uint8Array(await blob.arrayBuffer()), w: W / k, h: H / k };
 }
 
-/** An image file turned by angle degrees (on a transparent background): PNG bytes and width / height. */
-async function imageMark(file, angle) {
+/** An image file turned by angle degrees (on a transparent background): PNG bytes and width / height.
+ * maxPx: the largest the image needs to be (it is printed small, so a smaller copy is enough and far quicker to draw);
+ * kept per file, so changing only the size or opacity does not redo it. */
+const MARK_CACHE = new WeakMap();
+async function imageMark(file, angle, maxPx = 2000) {
+  const key = angle + "/" + maxPx, cached = MARK_CACHE.get(file);
+  if (cached && cached.key === key) return cached.mark;
   let bmp;
   try { bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); }
   catch (e) { throw new Error(L({ zh: "打不開這張圖片", en: "Cannot open this image" })); }
-  const a = angle * Math.PI / 180, s = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  const a = angle * Math.PI / 180, s = Math.min(1, maxPx / Math.max(bmp.width, bmp.height));
   const w = bmp.width * s, h = bmp.height * s;
   const W = Math.ceil(Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))), H = Math.ceil(Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)));
   const c = el("canvas"); c.width = W; c.height = H;
@@ -971,7 +976,10 @@ async function imageMark(file, angle) {
   g.translate(W / 2, H / 2); g.rotate(-a);
   g.drawImage(bmp, -w / 2, -h / 2, w, h);
   const blob = await new Promise(r => c.toBlob(r, "image/png"));
-  return { bytes: new Uint8Array(await blob.arrayBuffer()), aspect: W / H, frac: w / W }; // frac: the image's own width within the turned box
+  bmp.close();
+  const mark = { bytes: new Uint8Array(await blob.arrayBuffer()), aspect: W / H, frac: w / W }; // frac: the image's own width within the turned box
+  MARK_CACHE.set(file, { key, mark });
+  return mark;
 }
 
 async function buildWatermark(bytes, o) {
@@ -981,7 +989,10 @@ async function buildWatermark(bytes, o) {
   if (isImage && !(o.image instanceof Blob)) throw new Error(L({ zh: "選一張圖片，或把圖片拖進來", en: "Choose an image, or drop one here" }));
   if (!isImage && !String(o.text).trim()) throw new Error(L({ zh: "請輸入文字", en: "Enter some text" }));
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
-  const mark = isImage ? await imageMark(o.image, angle) : await textImage(o.text, size, angle, o.color);
+  // an image mark only needs to be as sharp as 300 dpi at its printed width (the widest page, in steps so a small change reuses it)
+  const widest = isImage ? Math.max(...doc.getPages().map(pg => shownSize(pg)[0])) : 0;
+  const need = isImage ? Math.min(2000, Math.ceil(clamp(+o.width, 2, 100, 40) / 100 * widest / 72 * 300 / 64) * 64) : 0;
+  const mark = isImage ? await imageMark(o.image, angle, need) : await textImage(o.text, size, angle, o.color);
   const img = await doc.embedPng(mark.bytes);
   for (const page of doc.getPages()) {
     const [W, H] = shownSize(page);
@@ -989,9 +1000,9 @@ async function buildWatermark(bytes, o) {
     const png = isImage ? (() => { const w = clamp(+o.width, 2, 100, 40) / 100 * W / mark.frac; return { w, h: w / mark.aspect }; })() : mark;
     const spots = [];
     if (o.tile) {
-      // at least 24 pt apart and at most 400 copies per page, however small the text is
+      // at least 24 pt apart and at most 200 copies per page, however small the mark is
       let sx = Math.max(24, png.w * 1.3 + 20), sy = Math.max(24, png.h * 1.3 + 20);
-      const k = Math.sqrt(Math.max(1, (W / sx) * (H / sy) / 400));
+      const k = Math.sqrt(Math.max(1, (W / sx) * (H / sy) / 200));
       sx *= k; sy *= k;
       for (let y = sy / 2; y < H + sy / 2; y += sy) for (let x = sx / 2; x < W + sx / 2; x += sx) spots.push([x, y]);
     } else spots.push([W / 2, H / 2]);

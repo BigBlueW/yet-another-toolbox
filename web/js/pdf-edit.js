@@ -94,12 +94,17 @@ function signaturePad() {
   return new Promise(resolve => {
     let result = null, color = "#1d2a4a", empty = true;
     const c = el("canvas", { class: "signpad" });
-    const W = 560, H = 200, dpr = Math.min(2, window.devicePixelRatio || 1);
-    c.width = W * dpr; c.height = H * dpr;
-    c.style.width = W + "px"; c.style.height = H + "px";
+    const H = 200, dpr = Math.min(2, window.devicePixelRatio || 1);
+    let W = 560;
+    c.style.height = H + "px";
     const g = c.getContext("2d");
-    g.scale(dpr, dpr);
-    g.lineCap = g.lineJoin = "round";
+    // the pad is as wide as the dialog (phones included): size its pixels once the dialog is shown
+    const fit = () => {
+      W = Math.max(200, Math.round(c.clientWidth || W));
+      c.width = W * dpr; c.height = H * dpr;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.lineCap = g.lineJoin = "round";
+    };
     let last = null, lastMid = null;
     c.addEventListener("pointerdown", e => {
       c.setPointerCapture(e.pointerId);
@@ -154,6 +159,7 @@ function signaturePad() {
         btn("trash", L({ zh: "重簽", en: "Clear" }), () => { g.clearRect(0, 0, W, H); empty = true; }, "ghost small"),
         btn("check", L({ zh: "使用", en: "Use" }), use, "primary")));
     d.classList.add("signmodal");
+    fit();
     drawSaved();
     d.addEventListener("close", () => resolve(result));
   });

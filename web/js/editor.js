@@ -1416,7 +1416,7 @@ const FRAMES = [["1920x1080"], ["1280x720"], ["3840x2160"], "-", ["1080x1920"], 
 function framePicker() {
   const first = TL.clips.find(c => kindOf(c) === "video"), fm = first && mediaOf(first);
   const fw = fm && fm.w ? fm.w - fm.w % 2 : TL.canvas.w, fh = fm && fm.h ? fm.h - fm.h % 2 : TL.canvas.h;
-  const list = [{ id: "auto", w: fw, h: fh, wide: true, label: L({ zh: "跟第一個影片一樣", en: "Same as the first video" }) + ` · ${fw}×${fh}` }, "-",
+  const list = [{ id: "auto", w: fw, h: fh, wide: true, label: L({ zh: "原比例", en: "Original" }) + ` · ${fw}×${fh}` }, "-",
     ...FRAMES.map(f => f === "-" ? f : (([w, h]) => ({ id: f[0], w, h, label: `${w}×${h}` }))(f[0].split("x").map(Number)))];
   return ratioPicker({ list, value: TL.canvas.auto ? "auto" : TL.canvas.w + "x" + TL.canvas.h, onChange: id => {
     pushUndo();

@@ -297,7 +297,8 @@ body.dragging .phover { display: none; }
 .hcard.locked:hover .hicon { background: rgba(214, 202, 179, .6); }
 .btn.locked-btn { color: var(--ink-3); background-image: none; }
 .btn.locked-btn span { text-decoration: line-through; }
-.home-banner { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-family: var(--kai); font-size: 17px; color: var(--ink-2); flex-wrap: wrap; }
+.home-banner { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-family: var(--kai); font-size: 15px; color: var(--ink-3); flex-wrap: wrap; }
+.home-banner a { color: var(--ink-2); }
 .home-banner a { text-decoration: none; padding-bottom: 3px; background: var(--wave-red) repeat-x 0 100%; }
 
 #toast { position: fixed; bottom: 26px; left: 50%; z-index: 60; transform: translate(-50%, 20px) rotate(-1deg); background: #fdf6dc; color: var(--ink); font-family: var(--kai); font-size: 17px;
@@ -493,9 +494,8 @@ body.dragging .favgrid .hcard { cursor: grabbing; }
 .rbox .fx { top: -11px; right: -11px; }
 .rbox:hover .fx, .rbox.sel .fx { opacity: 1; transform: none; }
 /* signature pad */
-dialog.signmodal { max-width: 640px; }
 .signwrap { position: relative; margin: 6px 0 12px; }
-.signpad { display: block; background: #fff; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--rule); touch-action: none; cursor: crosshair; }
+.signpad { display: block; width: 100%; background: #fff; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--rule); touch-action: none; cursor: crosshair; }
 .signline { position: absolute; left: 30px; right: 30px; bottom: 46px; height: 1.5px; background: var(--rule); pointer-events: none; }
 .signbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .signbar .check { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-2); }
@@ -617,7 +617,6 @@ dialog.signmodal { max-width: 640px; }
 
 /* ---------------------------------------------------------------- settings panel, AI tools */
 #settings { margin-right: -10px; color: var(--ink-2); }
-dialog.settings { max-width: 560px; width: min(560px, 92vw); }
 dialog.settings h3 { display: flex; align-items: center; gap: 10px; font-size: 22px; margin-bottom: 14px; }
 dialog.settings h3 .ic { color: var(--red); }
 .setlist { display: flex; flex-direction: column; gap: 14px; }
@@ -657,7 +656,6 @@ code { overflow-wrap: anywhere; }
 .credits li { overflow-wrap: anywhere; }
 #toast { width: max-content; max-width: calc(100vw - 28px); text-align: center; overflow-wrap: anywhere; }
 dialog { min-width: min(400px, calc(100vw - 24px)); max-width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; }
-dialog.signmodal { max-width: min(640px, calc(100vw - 24px)); }
 .home-search { text-overflow: ellipsis; }
 .res-name, .xf-row .res-name { min-width: 0; }
 .rhead { flex-wrap: wrap; }
@@ -743,6 +741,9 @@ dialog.signmodal { max-width: min(640px, calc(100vw - 24px)); }
 dialog .btn { white-space: normal; text-align: center; }
 dialog h3, dialog p { overflow-wrap: anywhere; }
 dialog.modal { max-width: min(460px, calc(100vw - 24px)); }
+/* dialogs wider than a plain message: after the rule above, which would cap them */
+dialog.signmodal { width: min(640px, calc(100vw - 24px)); max-width: none; }
+dialog.settings { width: min(560px, calc(100vw - 24px)); max-width: none; }
 .xf-row { flex-wrap: wrap; }
 .xf-row .res-info { flex: 1 1 140px; }
 @media (max-width: 1000px) { .xf-panels { grid-template-columns: minmax(0, 1fr); } }
