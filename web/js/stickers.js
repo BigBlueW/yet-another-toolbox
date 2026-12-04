@@ -1,4 +1,4 @@
-// Stickers: preset marks, stamps, speech bubbles and emoji drawn as small SVGs, plus the user's own pictures
+// Stickers: preset marks, speech bubbles and emoji drawn as small SVGs, plus the user's own pictures
 // (kept in IndexedDB). Used by the PDF editor, the image annotator and the video editor.
 // A picked sticker is a "spec": {svg, color, w, h} (colour can be changed), {emoji}, or {blob, name}.
 
@@ -133,25 +133,6 @@ const stkMarks = () => [
   })),
 ];
 
-const STK_STAMPS_DEF = [
-  { id: "approved", color: "#2f7d4f", text: { zh: "已核准", en: "APPROVED" } },
-  { id: "rejected", color: "#c0392b", text: { zh: "已退回", en: "REJECTED" } },
-  { id: "draft", color: "#1f4fb5", text: { zh: "草稿", en: "DRAFT" } },
-  { id: "confidential", color: "#c0392b", text: { zh: "機密", en: "CONFIDENTIAL" } },
-  { id: "sample", color: "#7a3e9d", text: { zh: "範例", en: "SAMPLE" } },
-  { id: "done", color: "#2f7d4f", text: { zh: "已完成", en: "DONE" } },
-];
-const stkStamps = () => STK_STAMPS_DEF.map(s => {
-  const txt = L(s.text), cjk = /[　-鿿]/.test(txt), n = [...txt].length;
-  const size = Math.min(46, cjk ? 190 / n : 196 / (n * 0.68));
-  return {
-    id: s.id, color: s.color, ...stk(240, 120,
-      `<g transform="rotate(-6 120 60)" opacity=".93"><path d="M14 24C80 21 160 25 227 23C230 40 229 76 227 96C160 98 80 94 13 97C10 76 11 40 14 24Z" ${LINE} stroke-width="5.5"/>` +
-      `<path d="M22 31C84 29 156 32 219 30C221 44 220 74 219 89C156 91 84 88 21 90C19 74 20 44 22 31Z" ${LINE} stroke-width="1.8"/>` +
-      `<text x="120" y="61" dy=".35em" text-anchor="middle" font-family="${STK_FONT()}" font-weight="bold" font-size="${size.toFixed(1)}" fill="{C}"${cjk ? ' letter-spacing="6"' : ""}>${txt.replace(/&/g, "&amp;")}</text></g>`),
-  };
-});
-
 const BUBBLE_FILL = "#fffdf5";
 const STK_BUBBLES = [
   { id: "talk", color: "#24508c", ...stk(120, 100, `<path d="M60 7C99 6 115 26 114 43C113 63 94 77 66 78C61 78 57 78 52 77L27 94L36 72C15 66 6 56 6 43C6 25 24 8 60 7Z" fill="${BUBBLE_FILL}" stroke="{C}" stroke-width="4.5" stroke-linejoin="round"/>`) },
@@ -167,7 +148,6 @@ const STK_EMOJI = ("👍 👎 👌 ✌️ 🙏 👏 💪 👀 ❤️ 🔥 ⭐ �
 const STK_SETS = () => [
   { id: "mine", label: { zh: "我的貼圖", en: "My stickers" } },
   { id: "marks", label: { zh: "標記", en: "Marks" }, items: stkMarks() },
-  { id: "stamps", label: { zh: "印章", en: "Stamps" }, items: stkStamps() },
   { id: "bubbles", label: { zh: "對話框", en: "Speech bubbles" }, items: STK_BUBBLES },
   { id: "emoji", label: { zh: "Emoji", en: "Emoji" } },
 ];
@@ -218,7 +198,7 @@ function stickerPicker() {
         body.append(el("div", { class: "stk-emoji-row" }, inp, btn("plus", L({ zh: "加入", en: "Add" }), go, "ghost small")), grid);
       } else {
         const set = sets.find(s => s.id === STK_TAB);
-        for (const p of set.items) grid.append(el("button", { class: "stk-cell" + (STK_TAB === "stamps" ? " wide" : ""), onclick: () => done({ svg: p.svg, color: p.color, w: p.w, h: p.h, name: p.id }) }, stkThumb(p)));
+        for (const p of set.items) grid.append(el("button", { class: "stk-cell", onclick: () => done({ svg: p.svg, color: p.color, w: p.w, h: p.h, name: p.id }) }, stkThumb(p)));
         body.append(grid);
       }
     };

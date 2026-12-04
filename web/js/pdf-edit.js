@@ -191,7 +191,7 @@ function pdfEditor(tool) {
     const st = { file: null, stack: null };
     const core = editCore({
       unit: "pt", maxSize: 300, effects: false, textTool: false,
-      last: { size: 16, color: "#1d2a4a", bold: false, lw: 2, strength: 50, fill: false, fillColor: "#f3d97a", fillA: 50 },
+      last: { size: 16, color: "#e0322b", bold: false, lw: 2, strength: 50, fill: false, fillColor: "#f3d97a", fillA: 50 },
       surfaceOf: it => (st.stack ? st.stack.pages[it.page] : null),
       defaultSurface: () => (st.stack ? pageInView(st.stack.pages) : null),
       active: () => st.file && body.isConnected,
