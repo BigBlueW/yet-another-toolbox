@@ -186,7 +186,15 @@ function loadMedia(m) {
     v.muted = true;
     v.onloadedmetadata = () => { m.duration = v.duration; m.w = v.videoWidth || 0; m.h = v.videoHeight || 0; m.el = v; resolve(); };
     v.onerror = () => reject(new Error(L({ zh: "瀏覽器打不開這個檔案（可以先用「影片壓縮」轉成 MP4）", en: "the browser cannot open this file (convert it to MP4 with \"Compress video\" first)" })));
-    v.addEventListener("seeked", () => { TL.dirty = true; });
+    v.addEventListener("seeking", () => { v._seekAt = performance.now(); });
+    v.addEventListener("seeked", () => {
+      TL.dirty = true;
+      if (!m.slowSeek && v._seekAt && performance.now() - v._seekAt > 1500) {
+        m.slowSeek = true;
+        toast(L({ zh: m.name + "：這個檔案的關鍵影格很少（螢幕錄影常這樣），跳時間會慢。用「影片壓縮」轉一次 MP4 就會順。",
+                  en: m.name + ": this file has few keyframes (common for screen recordings), so jumping around is slow. Converting it once with \"Compress video\" fixes that." }), 7000);
+      }
+    });
     v.addEventListener("loadeddata", () => { TL.dirty = true; });
     v.src = m.url;
   });
@@ -601,6 +609,8 @@ function stopMedia() {
 function seekTo(t0) {
   TL.t = Math.max(0, Math.min(t0, total()));
   if (TL.playing) TL.clock = { t0: performance.now(), T0: TL.t };
+  TL.holdAt = null;
+  for (const m of TL.media) if (m.el) m.el._clip = null; // a jump: the video seeks, rather than the timeline following it
   TL.dirty = true;
 }
 
@@ -609,22 +619,41 @@ function syncMedia() {
   const t0 = TL.t, vtrack = TL.tracks.find(tr => tr.kind === "video");
   const vc = TL.clips.find(c => c.track === vtrack.id && t0 >= c.start && t0 < clipEnd(c));
   const vm = vc && mediaOf(vc);
+  let hold = false;
   for (const m of TL.media) {
     if (m.kind !== "video" || !m.el) continue;
     if (vm === m) {
       const want = srcAt(vc, t0);
       if (m.el.playbackRate !== spd(vc)) m.el.playbackRate = spd(vc);
       if (TL.playing) {
-        if (m.el.paused) { m.el.currentTime = want; m.el.play().catch(() => {}); }
-        else if (Math.abs(m.el.currentTime - want) > 0.3) m.el.currentTime = want;
+        if (m.el.paused || m.el._clip !== vc.id) {
+          m.el._clip = vc.id;
+          if (Math.abs(m.el.currentTime - want) > 0.05) m.el.currentTime = want;
+          m.el.play().catch(() => {});
+        }
+        if (m.el.seeking) { // wait for the frame: the playhead stays where the seek goes
+          hold = true;
+          if (TL.holdAt == null) TL.holdAt = t0;
+          TL.t = TL.holdAt; TL.clock = { t0: performance.now(), T0: TL.holdAt };
+        } else {
+          TL.holdAt = null;
+          if (Math.abs(m.el.currentTime - want) > 0.3) {
+            // fell behind: the timeline follows the video instead of seeking again,
+            // since a seek in a file with few keyframes (e.g. screen recordings) can take seconds
+            const t = vc.start + (m.el.currentTime - vc.in) / spd(vc);
+            if (t >= vc.start && t < clipEnd(vc)) { TL.t = t; TL.clock = { t0: performance.now(), T0: t }; }
+            else m.el.currentTime = want;
+          }
+        }
       } else {
+        m.el._clip = null;
         if (!m.el.paused) m.el.pause();
         if (Math.abs(m.el.currentTime - want) > 0.02 && !m.el.seeking) m.el.currentTime = want;
       }
     } else if (!m.el.paused) m.el.pause();
   }
   const live = new Set();
-  if (TL.playing) {
+  if (TL.playing && !hold) {
     for (const c of TL.clips) {
       if (kindOf(c) !== "audio" || !(t0 >= c.start && t0 < clipEnd(c))) continue;
       const m = mediaOf(c);
@@ -678,9 +707,16 @@ function drawPreview(vc) {
   const c = fitPreview(), g = c.getContext("2d"), k = PV.k;
   g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height);
   const m = vc && mediaOf(vc);
-  if (m && m.el && m.el.readyState >= 2 && m.w) {
+  if (m && m.el && m.w) {
     const s = Math.min(c.width / m.w, c.height / m.h), w = m.w * s, h = m.h * s;
-    g.drawImage(m.el, (c.width - w) / 2, (c.height - h) / 2, w, h);
+    if (m.el.readyState >= 2 && !m.el.seeking) {
+      g.drawImage(m.el, (c.width - w) / 2, (c.height - h) / 2, w, h);
+      // keep this frame: while the next seek runs, the preview shows it instead of black
+      const f = m.last || (m.last = document.createElement("canvas"));
+      if (f.width !== c.width || f.height !== c.height) { f.width = c.width; f.height = c.height; }
+      const fg = f.getContext("2d");
+      fg.clearRect(0, 0, f.width, f.height); fg.drawImage(c, 0, 0);
+    } else if (m.last && m.last.width === c.width && m.last.height === c.height) g.drawImage(m.last, 0, 0);
   }
   // stickers: lower tracks first, so upper tracks are on top
   PV.stickers = [];
