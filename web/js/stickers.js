@@ -249,7 +249,7 @@ function stickerSettingsSection() {
       const fs = (await pickFiles(Stickers.ACCEPT, true)).filter(f => accepts(Stickers.ACCEPT, f));
       for (const f of fs) await Stickers.add(f);
     } }, icon("plus", 22)));
-    box.replaceChildren(el("div", { class: "stk-manage-title" }, L({ zh: "我的貼圖", en: "My stickers" })), grid);
+    box.replaceChildren(grid);
   };
   const onChange = () => { if (box.isConnected) draw(); else window.removeEventListener("yatb-stickers", onChange); };
   window.addEventListener("yatb-stickers", onChange);

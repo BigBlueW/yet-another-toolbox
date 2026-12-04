@@ -81,7 +81,7 @@ COMPONENTS = {
     "asr": {
         "module": "faster_whisper",
         "title": {"zh": "語音辨識", "en": "Speech recognition"},
-        "note": {"zh": "faster-whisper（模型第一次用時才下載）", "en": "faster-whisper (models download on first use)"},
+        "note": {"zh": "faster-whisper", "en": "faster-whisper"},
         "steps": lambda: [["faster-whisper"]] + ([["nvidia-cublas-cu12", "nvidia-cudnn-cu12==9.*"]] if has_nvidia() else []),
     },
 }

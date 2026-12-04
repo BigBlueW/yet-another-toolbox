@@ -126,7 +126,7 @@ function renderFonts() {
       tag.style.display = s.file ? "" : "none";
       const bad = s.name && !s.file && !fontAvailable(s.name, slot);
       note.textContent = bad ? L({ zh: "這台裝置找不到這個字型", en: "Not found on this device" }) : "";
-      acts.replaceChildren(
+      acts.replaceChildren(...[
         window.queryLocalFonts ? btn("folder", L({ zh: "這台電腦的字型…", en: "Fonts on this computer…" }), () => pickLocal(slot, () => paintAll()), "ghost small") : null,
         btn("upload", L({ zh: "上傳字型檔…", en: "Upload a font file…" }), async () => {
           const [f] = await pickFiles(".ttf,.otf,.ttc,.woff,.woff2", false);
@@ -134,7 +134,7 @@ function renderFonts() {
           try { await FontPair.setFile(slot, f); } catch (e) { toast(L({ zh: "這個字型檔打不開", en: "Cannot read this font file" }), 4000); }
           paintAll();
         }, "ghost small"),
-        s.name ? btn("x", L({ zh: "改回預設", en: "Reset" }), async () => { await FontPair.setName(slot, ""); paintAll(); }, "ghost small") : null);
+        s.name ? btn("x", L({ zh: "改回預設", en: "Reset" }), async () => { await FontPair.setName(slot, ""); paintAll(); }, "ghost small") : null].filter(Boolean));
     };
     input.oninput = () => {
       clearTimeout(timer);
@@ -181,6 +181,7 @@ async function pickLocal(slot, done) {
 const SETTINGS_SECTIONS = [
   { id: "language", title: { zh: "語言", en: "Language" }, web: true, render: renderLanguage },
   { id: "fonts", title: { zh: "字型", en: "Fonts" }, web: true, render: renderFonts },
+  { id: "stickers", title: { zh: "我的貼圖", en: "My stickers" }, web: true, render: () => stickerSettingsSection() },
   { id: "components", title: { zh: "元件", en: "Components" }, web: false, render: renderComponents },
 ];
 
