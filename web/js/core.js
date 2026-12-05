@@ -169,7 +169,7 @@ const Prefs = {
 
 /** True when the page is served by yatb.py (not a static copy such as GitHub Pages). */
 const LOCAL = typeof YATB_TOKEN === "string" && !YATB_TOKEN.startsWith("__");
-let CAPS = { gs: false, ffmpeg: false, qpdf: false, magick: false };
+let CAPS = { gs: false, ffmpeg: false, magick: false };
 
 const API = {
   async post(path, body) {
@@ -1021,7 +1021,7 @@ function needsNotice(needs) {
   const parts = missing.filter(n => INSTALLABLE.includes(n));
   if (parts.length) return el("div", { class: "notice" }, icon("sliders", 22), el("div", {}, el("b", {}, L({ zh: "需要先安裝：", en: "Needs to be installed first: " }) + parts.map(n => L(COMPONENT_NAME[n])).join("、")),
     el("div", {}, btn("sliders", L({ zh: "開啟設定", en: "Open settings" }), () => openSettings(), "primary small"))));
-  return el("div", { class: "notice" }, icon("x", 22), el("div", {}, t("missing", { x: missing.map(n => ({ gs: "Ghostscript", ffmpeg: "ffmpeg", pdfcrypt: "qpdf / MuPDF / Ghostscript" })[n] || n).join(", ") })));
+  return el("div", { class: "notice" }, icon("x", 22), el("div", {}, t("missing", { x: missing.map(n => ({ gs: "Ghostscript", ffmpeg: "ffmpeg", pdfcrypt: "MuPDF / Ghostscript" })[n] || n).join(", ") })));
 }
 
 // ---------------------------------------------------------------- zip (stored; PDFs and images are compressed already)

@@ -53,7 +53,6 @@ def which(*names):
 GS = which("gs", "gswin64c", "gswin32c")
 FFMPEG = which("ffmpeg")
 FFPROBE = which("ffprobe")
-QPDF = which("qpdf")
 MAGICK = which("magick") or (which("convert") if os.name != "nt" else None)  # Windows has its own convert.exe
 MUTOOL = which("mutool")
 
@@ -294,10 +293,8 @@ def t_pdf_protect(job, inp, o):
     outs = []
     for fid in inp:
         out = os.path.join(new_dir(), stem(fid) + "_protected.pdf")
-        # qpdf and MuPDF only change the encryption; Ghostscript writes the whole file anew
-        if QPDF:
-            run([QPDF, "--encrypt", pw, pw, "256", "--", file_path(fid), out])
-        elif MUTOOL:
+        # MuPDF only changes the encryption; Ghostscript writes the whole file anew
+        if MUTOOL:
             run([MUTOOL, "clean", "-m", "-E", "aes-256", "-O", pw, "-U", pw, file_path(fid), out])
         else:
             need(GS, "Ghostscript")
@@ -313,9 +310,7 @@ def t_pdf_unlock(job, inp, o):
     outs = []
     for fid in inp:
         out = os.path.join(new_dir(), stem(fid) + "_unlocked.pdf")
-        if QPDF:
-            run([QPDF, f"--password={pw}", "--decrypt", file_path(fid), out])
-        elif MUTOOL:
+        if MUTOOL:
             p = subprocess.run([MUTOOL, "clean", "-m", "-p", pw, "-D", file_path(fid), out], stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT)
             if p.returncode != 0:
@@ -986,11 +981,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if q.get("t", [""])[0] != TOKEN:
                 return self.send_error(403)
             if url.path == "/api/caps":
-                return self.send_json(dict({"gs": bool(GS), "ffmpeg": bool(FFMPEG), "qpdf": bool(QPDF),
+                return self.send_json(dict({"gs": bool(GS), "ffmpeg": bool(FFMPEG),
                                             "magick": bool(MAGICK), "mutool": bool(MUTOOL),
-                                            "pdfcrypt": bool(QPDF or MUTOOL or GS)}, **yatb_ai.available()))
+                                            "pdfcrypt": bool(MUTOOL or GS)}, **yatb_ai.available()))
             if url.path == "/api/ai/status":
-                return self.send_json(yatb_ai.status({"gs": GS, "ffmpeg": FFMPEG, "mutool": MUTOOL, "qpdf": QPDF}))
+                return self.send_json(yatb_ai.status({"gs": GS, "ffmpeg": FFMPEG, "mutool": MUTOOL}))
             m = re.fullmatch(r"/api/job/(\w+)", url.path)
             if m:
                 job = JOBS.get(m.group(1))

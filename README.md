@@ -19,11 +19,11 @@ minutes after you close the page (`--keep` turns that off). On Windows, double-c
 
 Needs:
 - **Python 3.8+**, standard library only (no `pip install`).
-- **Ghostscript** for compressing PDFs, and for PDF passwords when neither qpdf nor MuPDF is installed (those two change
+- **Ghostscript** for compressing PDFs, and for PDF passwords when MuPDF is not installed (MuPDF changes
   only the encryption; Ghostscript writes the whole file anew, so its size changes).
 - **ffmpeg** (with ffprobe) for the image and video tools and for exporting from the editor.
 - Optional AI part (installed from the gear in the page header, see **Settings** below): speech to text. They need `python -m venv` and pip; `yatb.py` itself still needs no packages.
-- Optional: **ImageMagick** (better image conversion, HEIC), **qpdf** (stronger PDF passwords), **MuPDF** (`mutool`:
+- Optional: **ImageMagick** (better image conversion, HEIC), **MuPDF** (`mutool`: PDF passwords that change only the encryption;
   redaction removes only what is under the boxes instead of turning those pages into pictures).
 
 On Ubuntu: `sudo apt install ghostscript ffmpeg imagemagick mupdf-tools`.
