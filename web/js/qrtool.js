@@ -175,7 +175,8 @@ function makeView(area, cleanups) {
     else canvas.toBlob(b => saveBlob(b, name), "image/png");
   };
   const out = el("div", { class: "qr-out" }, canvas, warn,
-    el("div", { class: "qr-actions" }, btn("download", "PNG", dl("png")), btn("download", "SVG", dl("svg"), "ghost")));
+    el("div", { class: "qr-actions" }, btn("download", "PNG", dl("png")), btn("download", "SVG", dl("svg"), "ghost"),
+      copyBtn(() => new Promise((ok, no) => svgOk ? canvas.toBlob(ok, "image/png") : no()), "ghost")));
   const side = el("div", { class: "qr-side" }, el("div", { class: "opt" }, el("label", {}, L({ zh: "內容", en: "Content" })), text), panel, iconBlock, iconOpts);
   area.append(el("div", { class: "qr-make" }, side, out));
 

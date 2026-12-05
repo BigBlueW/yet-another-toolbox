@@ -617,8 +617,8 @@ G("meta").mount = simpleTool(G("meta"), {
 function inspectTransfer(dt, how) {
   const cards = [];
   const sizeOf = n => L({ zh: `${n.toLocaleString()} 字元`, en: `${n.toLocaleString()} characters` });
-  const card = (type, meta, body, save) => el("section", { class: "cbcard pop" },
-    el("div", { class: "cbhead" }, el("code", {}, type), el("span", { class: "count" }, meta), el("span", { class: "grow" }), save || null),
+  const card = (type, meta, body, save, copy) => el("section", { class: "cbcard pop" },
+    el("div", { class: "cbhead" }, el("code", {}, type), el("span", { class: "count" }, meta), el("span", { class: "grow" }), copy || null, save || null),
     body);
   const saveBtn = (blob, name) => btn("download", t("download"), () => saveBlob(blob, name), "ghost small");
   for (const type of dt.types) {
@@ -634,14 +634,15 @@ function inspectTransfer(dt, how) {
           frame.style.display = i ? "none" : ""; src.style.display = i ? "" : "none";
           $$("button", seg).forEach(b => b.classList.toggle("on", b === e.currentTarget));
         } }, L(lab))));
-      cards.push(card(type, sizeOf(v.length), el("div", {}, seg, frame, src), saveBtn(new Blob([v], { type }), "clipboard.html")));
+      cards.push(card(type, sizeOf(v.length), el("div", {}, seg, frame, src), saveBtn(new Blob([v], { type }), "clipboard.html"), copyBtn(() => new Blob([v], { type: "text/html" }))));
     } else if (type === "text/uri-list") {
       const links = v.split(/\r?\n/).filter(x => x && !x.startsWith("#"));
       cards.push(card(type, L({ zh: `${links.length} 個連結`, en: `${links.length} links` }),
-        el("ul", { class: "cblinks" }, links.map(u => el("li", {}, el("a", { href: u, target: "_blank", rel: "noopener noreferrer" }, u))))));
+        el("ul", { class: "cblinks" }, links.map(u => el("li", {}, el("a", { href: u, target: "_blank", rel: "noopener noreferrer" }, u)))),
+        saveBtn(new Blob([links.join("\n")], { type: "text/plain" }), "links.txt"), copyBtn(() => links.join("\n"))));
     } else {
       cards.push(card(type, sizeOf(v.length), el("pre", { class: "cbpre" }, v.length > 200000 ? v.slice(0, 200000) + "\n…" : v),
-        saveBtn(new Blob([v], { type: "text/plain" }), "clipboard.txt")));
+        saveBtn(new Blob([v], { type: "text/plain" }), "clipboard.txt"), copyBtn(() => v)));
     }
   }
   for (const f of dt.files) {
@@ -653,7 +654,7 @@ function inspectTransfer(dt, how) {
       img.onload = () => { dims.textContent = img.naturalWidth + " × " + img.naturalHeight; };
       body = el("div", {}, img, dims);
     } else body = el("div", { class: "cbfile" }, fileThumb(f, 90));
-    cards.push(card("File · " + f.name, meta, body, saveBtn(f, f.name)));
+    cards.push(card("File · " + f.name, meta, body, saveBtn(f, f.name), f.type.startsWith("image/") ? copyBtn(() => f) : null));
   }
   const summary = el("div", { class: "cbsum" }, el("b", {}, how),
     dt.types.length ? dt.types.map(x => el("code", {}, x)) : L({ zh: "（是空的）", en: "(empty)" }));

@@ -26,6 +26,33 @@ function btn(iconName, label, onclick, cls) {
   return b;
 }
 
+/** Puts one thing on the clipboard: a string, an HTML blob (only the formatted copy), other text, or an image (as PNG). */
+async function clipCopy(x) {
+  if (typeof x === "string") return navigator.clipboard.writeText(x);
+  if (x.type === "text/html") return navigator.clipboard.write([new ClipboardItem({ "text/html": x })]);
+  if (x.type.startsWith("text/")) return navigator.clipboard.writeText(await x.text());
+  if (x.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(x.name || "")) {
+    // browsers take images only as PNG
+    const png = x.type === "image/png" ? x : (async () => {
+      const bmp = await createImageBitmap(x), c = el("canvas");
+      c.width = bmp.width; c.height = bmp.height;
+      c.getContext("2d").drawImage(bmp, 0, 0);
+      return new Promise(r => c.toBlob(r, "image/png"));
+    })();
+    return navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+  }
+  throw new Error("cannot copy this");
+}
+/** A "Copy" button; get() returns what clipCopy takes. label null: just the icon. */
+function copyBtn(get, cls = "ghost small", label = L({ zh: "複製", en: "Copy" })) {
+  const b = btn("copy", label, async () => {
+    try { await clipCopy(await get()); toast(L({ zh: "已複製", en: "Copied" })); }
+    catch (e) { toast(L({ zh: "無法複製", en: "Could not copy" })); }
+  }, cls);
+  b.title = L({ zh: "複製", en: "Copy" });
+  return b;
+}
+
 function toast(msg, ms) {
   const b = $("#toast");
   b.textContent = msg;
@@ -892,6 +919,7 @@ function showResults(box, outs, inputSize) {
       el("div", { class: "res-actions" },
         isPdf && thenMenu(o),
         isMd && MarkdownEditor.thenButton(o),
+        isImg && copyBtn(async () => o.blob || await (await fetch(API.fileUrl(o.id))).blob(), "ghost", null),
         el("a", { href, target: "_blank", class: "btn ghost", title: t("open") }, icon("external")),
         el("a", { href: dl, download: o.name, class: "btn primary" }, icon("download"), el("span", {}, t("download")))));
     box.append(card);
