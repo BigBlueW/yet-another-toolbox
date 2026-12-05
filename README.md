@@ -49,6 +49,8 @@ files inside it are used.
 The home page starts with **Favourites**: hover a card and click its star; drag the favourites to order them. They are
 kept in this browser.
 
+**Search**: the magnifier at the top right (or `/`) finds tools by name, by format (gif, heic…) and by other words.
+
 **Any file**
 - Convert: drop any images, videos, recordings or PDFs and pick a format; the list only offers what all of them can
   become (images and PDFs in the browser, video and audio with ffmpeg; icons with a choice of sizes)
