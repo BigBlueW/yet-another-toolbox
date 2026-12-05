@@ -778,6 +778,26 @@ function optionsPanel(schema, opts, onChange) {
 /** "Other files" button for the line with the file's name. */
 const changeBtn = (accept, load) => btn("folder", t("change"), async () => load(await pickFiles(accept, false)), "ghost small");
 
+// ---------------------------------------------------------------- side panel that does not move
+
+/**
+ * The options panel beside a file stays where it first appears: it sticks at its own starting height (not at the top),
+ * so scrolling the pages never shifts it. A panel taller than the space left scrolls by itself.
+ */
+function pinSide(side) {
+  const tb = $("#toolbody");
+  if (!tb || !side.isConnected || innerWidth <= 1000) { side.style.top = side.style.maxHeight = ""; return; }
+  side.style.position = "static";
+  const top = side.getBoundingClientRect().top - tb.getBoundingClientRect().top + tb.scrollTop;
+  side.style.position = "";
+  side.style.top = Math.max(0, top) + "px";
+  side.style.maxHeight = Math.max(240, tb.clientHeight - top - 16) + "px";
+}
+const pinAllSides = () => $$("#toolbody .side").forEach(pinSide);
+new MutationObserver(muts => { if (muts.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.matches(".side") || n.querySelector(".side"))))) { requestAnimationFrame(pinAllSides); setTimeout(pinAllSides, 450); } }) // again once the page's rise-in is over
+  .observe(document.getElementById("toolbody"), { childList: true, subtree: true });
+window.addEventListener("resize", () => requestAnimationFrame(pinAllSides));
+
 // ---------------------------------------------------------------- crop frame
 
 /**
@@ -862,7 +882,7 @@ function colorPicker(value, live, change) {
   let hex = hexOk(value) ? (value[0] === "#" ? value : "#" + value).toLowerCase() : "#000000";
   let [h, s, v] = rgbToHsv(...hexToRgb(hex));
   const sw = el("button", { type: "button", class: "cswatch", title: hex }, el("span", { style: { background: hex } }));
-  let pop = null, leaveTimer = 0, dragging = false, picking = false, setTimer = 0, hoverAt = 0;
+  let pop = null, leaveTimer = 0, dragging = false, setTimer = 0, hoverAt = 0;
 
   const emit = final => {
     sw.firstChild.style.background = hex; sw.title = hex;
@@ -918,13 +938,7 @@ function colorPicker(value, live, change) {
     const row = el("div", { class: "cp-row" },
       el("label", {}, el("span", {}, "R"), inR), el("label", {}, el("span", {}, "G"), inG), el("label", {}, el("span", {}, "B"), inB),
       el("label", { class: "cp-hexl" }, el("span", {}, "#"), inHex));
-    const tools = el("div", { class: "cp-tools" });
-    if (window.EyeDropper) tools.append(btn("pipette", L({ zh: "吸色", en: "Pick from screen" }), async () => {
-      picking = true;
-      try { const r = await new EyeDropper().open(); fromHex(r.sRGBHex, true); } catch (e) { /* cancelled */ }
-      picking = false;
-    }, "ghost small"));
-    pop = el("div", { class: "cpop" }, sq, hue, row, tools);
+    pop = el("div", { class: "cpop" }, sq, hue, row);
     pop.addEventListener("pointerenter", () => clearTimeout(leaveTimer));
     pop.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") leaveSoon(); });
     // shown on the top layer where the browser can (so a dialog does not clip it); inside a dialog it stays a part of it
@@ -932,21 +946,27 @@ function colorPicker(value, live, change) {
     if (pop.showPopover) { pop.popover = "manual"; pop.showPopover(); }
     sync();
     place();
+    const shown = pop;
+    requestAnimationFrame(() => shown.classList.add("show")); // fades in
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("keydown", esc, true);
   };
   const close = () => {
     clearTimeout(leaveTimer);
     if (!pop) return;
-    pop.remove(); pop = null;
+    // fades out, then goes
+    const gone = pop;
+    gone.classList.remove("show");
+    setTimeout(() => gone.remove(), 160);
+    pop = null;
     document.removeEventListener("pointerdown", outside, true);
     document.removeEventListener("keydown", esc, true);
   };
-  // the mouse leaving closes it after a moment (not while dragging, typing in it or picking from the screen)
+  // the mouse leaving closes it after a moment (not while dragging or typing in it)
   const leaveSoon = () => {
     clearTimeout(leaveTimer);
     leaveTimer = setTimeout(() => {
-      if (!pop || dragging || picking || pop.contains(document.activeElement) || pop.matches(":hover") || sw.matches(":hover")) return;
+      if (!pop || dragging || pop.contains(document.activeElement) || pop.matches(":hover") || sw.matches(":hover")) return;
       close();
     }, 280);
   };
@@ -959,8 +979,14 @@ function colorPicker(value, live, change) {
   // a swatch taken off the page takes its panel with it
   const gone = new MutationObserver(() => { if (pop && !sw.isConnected) { close(); gone.disconnect(); } });
   sw.addEventListener("pointerenter", () => gone.observe(document.body, { childList: true, subtree: true }), { once: true });
-  sw.setValue = x => { if (hexOk(x)) { hex = rgbToHex(...hexToRgb(x)); [h, s, v] = rgbToHsv(...hexToRgb(hex)); sw.firstChild.style.background = hex; sw.title = hex; sync(); } };
-  return sw;
+  const wrap = el("span", { class: "cpick" }, sw);
+  // the eyedropper sits beside the swatch (where the browser has one)
+  if (window.EyeDropper) wrap.append(el("button", { type: "button", class: "btn icon ghost cp-drop", title: L({ zh: "從畫面吸色", en: "Pick a colour from the screen" }), onclick: async () => {
+    close();
+    try { const r = await new EyeDropper().open(); fromHex(r.sRGBHex, true); } catch (e) { /* cancelled */ }
+  } }, icon("pipette", 17)));
+  wrap.setValue = x => { if (hexOk(x)) { hex = rgbToHex(...hexToRgb(x)); [h, s, v] = rgbToHsv(...hexToRgb(hex)); sw.firstChild.style.background = hex; sw.title = hex; sync(); } };
+  return wrap;
 }
 
 // ---------------------------------------------------------------- shape / ratio picker (PDF crop, batch resize)

@@ -133,8 +133,12 @@ function ecPaint(g, it, env) {
  *   last: {size, color, bold, lw, strength, fill, fillColor, fillA}   what the next item starts with
  * }
  */
+/** The lock (keep a tool picked after drawing): shared by the editors, for this visit only (a reload turns it off). */
+let EC_LOCK = false;
+localStorage.removeItem("yatb.ec.lock"); // an earlier version kept it
+
 function editCore(cfg) {
-  const st = { items: [], sel: null, undo: [], redo: [], tool: null, last: cfg.last, lastSnap: "[]", lock: !!localStorage.getItem("yatb.ec.lock") };
+  const st = { items: [], sel: null, undo: [], redo: [], tool: null, last: cfg.last, lastSnap: "[]", get lock() { return EC_LOCK; }, set lock(v) { EC_LOCK = v; } };
   const nodes = new Map(), painted = new Map(), blobs = new Map(), drawables = new Map(), dkeys = new Map(), pending = new Map();
   const layers = new Set(), toolBtns = new Map();
   const props = el("div", { class: "optgrid" });
@@ -495,7 +499,6 @@ function editCore(cfg) {
   const lockBtn = () => {
     const b = el("button", { type: "button", class: "btn icon eclock" + (st.lock ? " on" : ""), onclick: () => {
       st.lock = !st.lock;
-      localStorage.setItem("yatb.ec.lock", st.lock ? "1" : "");
       b.classList.toggle("on", st.lock);
       b.replaceChildren(icon(st.lock ? "lock" : "unlock"));
       b.title = lockTitle();

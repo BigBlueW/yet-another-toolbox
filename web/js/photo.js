@@ -110,7 +110,9 @@ function sheetLayout(W, H, photos, margin, gap) {
 M("photosheet").mount = (body, incoming) => {
   const tool = M("photosheet");
   body.append(toolHead(tool));
-  const opts = Prefs.get("photosheet", { paper: "in4x6", orient: "auto", size: "id2", margin: 3, gap: 2, cut: true, free: false, format: "jpg" });
+  const opts = Prefs.get("photosheet", { paper: "in4x6", orient: "auto", size: "id2", margin: 3, gap: 2, cut: true, format: "jpg" });
+  opts.free = false; // free layout is for this visit only
+  const keep = () => Prefs.set("photosheet", Object.fromEntries(Object.entries(opts).filter(([k]) => k !== "free")));
   const st = { photos: [], cells: [], moved: null, W: 0, H: 0 };   // photo: {file, bmp, size, copies, crop, thumb}
   const work = el("div", { class: "work" }), results = el("div", { class: "results" });
   const sheetBox = el("div", { class: "ps-sheetbox" }), listBox = el("div", { class: "ps-list" }), countLbl = el("span", { class: "count" });
@@ -167,7 +169,9 @@ M("photosheet").mount = (body, incoming) => {
           const m = st.moved[i];
           m.x = Math.max(0, Math.min(st.W - m.w, x0 + (ev.clientX - sx) / k));
           m.y = Math.max(0, Math.min(st.H - m.h, y0 + (ev.clientY - sy) / k));
+          if (!ev.altKey) snap(m, i, 8 / k); // a light pull towards the other photos and the margins (Alt: none)
           cell.style.left = m.x * k + "px"; cell.style.top = m.y * k + "px";
+          markOverlaps(sheet);
         };
         const up = () => { cell.removeEventListener("pointermove", mv); cell.removeEventListener("pointerup", up); if (!moved) cropDialog(ph); else drawSheet(); };
         cell.addEventListener("pointermove", mv);
@@ -175,10 +179,31 @@ M("photosheet").mount = (body, incoming) => {
       });
       sheet.append(cell);
     });
+    markOverlaps(sheet);
     const fmt = n => +n.toFixed(1);
     countLbl.textContent = L({ zh: `${cells.length} 張 · ${fmt(st.W)} × ${fmt(st.H)} mm`, en: `${cells.length} photos · ${fmt(st.W)} × ${fmt(st.H)} mm` });
     sheetBox.append(sheet);
     if (!cells.length) sheetBox.append(el("div", { class: "error" }, L({ zh: "照片比相紙大，放不下", en: "The photo is larger than the paper" })));
+  };
+
+  /** Moves a dragged photo onto a nearby edge: beside another photo (at the gap), lined up with one, or at the margin. */
+  const snap = (m, i, reach) => {
+    const gap = clampNum(opts.gap, 0, 50, 2), margin = clampNum(opts.margin, 0, 50, 3);
+    const others = st.moved.filter((_, j) => j !== i);
+    const xs = [margin, st.W - margin - m.w], ys = [margin, st.H - margin - m.h];
+    for (const o of others) {
+      xs.push(o.x, o.x + o.w - m.w, o.x + o.w + gap, o.x - gap - m.w);
+      ys.push(o.y, o.y + o.h - m.h, o.y + o.h + gap, o.y - gap - m.h);
+    }
+    const near = (v, list) => { let best = v, d = reach; for (const t of list) if (Math.abs(t - v) < d) { d = Math.abs(t - v); best = t; } return best; };
+    m.x = Math.max(0, Math.min(st.W - m.w, near(m.x, xs)));
+    m.y = Math.max(0, Math.min(st.H - m.h, near(m.y, ys)));
+  };
+  /** Photos lying over one another get a red outline (allowed, just shown). */
+  const markOverlaps = sheet => {
+    const cells = st.moved || st.cells, nodes = sheet.querySelectorAll(".ps-cell");
+    cells.forEach((a, i) => nodes[i] && nodes[i].classList.toggle("overlap", cells.some((b, j) => j !== i &&
+      a.x < b.x + b.w - .01 && b.x < a.x + a.w - .01 && a.y < b.y + b.h - .01 && b.y < a.y + a.h - .01)));
   };
 
   const cropDialog = ph => {
@@ -205,7 +230,7 @@ M("photosheet").mount = (body, incoming) => {
         el("div", { class: "ps-rowopts" },
           el("div", { class: "fname", title: ph.file.name }, ph.file.name),
           el("div", { class: "ps-rowline" },
-            ratioPicker({ list: sizeList(), mine: "paper", value: ph.size, onChange: v => { ph.size = v; opts.size = v; Prefs.set("photosheet", opts); relayout(); drawList(); } }),
+            ratioPicker({ list: sizeList(), mine: "paper", value: ph.size, onChange: v => { ph.size = v; opts.size = v; keep(); relayout(); drawList(); } }),
             el("label", { class: "ps-copies" }, el("span", {}, L({ zh: "張數", en: "Copies" })), copies))),
         el("button", { class: "btn icon ghost", title: t("remove"), onclick: () => { st.photos.splice(i, 1); st.photos.length ? (relayout(), drawList()) : draw(); } }, icon("x", 16)));
     }));
@@ -260,7 +285,11 @@ M("photosheet").mount = (body, incoming) => {
       { key: "cut", type: "check", label: { zh: "裁切線", en: "Cut lines" } },
       { key: "free", type: "check", label: { zh: "自由排版（拖動照片）", en: "Free layout (drag photos)" } },
       { key: "format", type: "select", label: { zh: "存成", en: "Save as" }, choices: [["jpg", "JPG"], ["pdf", "PDF"]] },
-    ], opts, key => { Prefs.set("photosheet", opts); if (key === "cut" || key === "free" || key === "format") drawSheet(); else relayout(); });
+    ], opts, key => {
+      keep();
+      if (key === "free" && !opts.free) st.moved = null; // back to the arranged layout
+      if (key === "cut" || key === "free" || key === "format") drawSheet(); else relayout();
+    });
     work.append(el("div", { class: "split2" },
       el("div", { class: "main-col" },
         el("div", { class: "bar" }, countLbl, el("span", { class: "grow" }),

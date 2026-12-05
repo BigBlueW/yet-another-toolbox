@@ -162,7 +162,11 @@ input[type=color] { width: 54px; height: 30px; border: 1.5px solid var(--rule); 
 .cp-row label { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--ink-3); }
 .cp-row input { width: 100%; padding: 3px 2px !important; text-align: center; font-family: var(--mono); font-size: 12px; -moz-appearance: textfield; }
 .cp-row input::-webkit-inner-spin-button { display: none; }
-.cp-tools:empty { display: none; }
+.cpop { opacity: 0; transform: translateY(-4px); transition: opacity .14s ease, transform .14s var(--ease); }
+.cpop.show { opacity: 1; transform: none; }
+.cpick { display: inline-flex; align-items: center; gap: 4px; }
+.cp-drop { color: var(--ink-3); }
+.cp-drop:hover { color: var(--ink); }
 input.tiny { width: 56px; padding: 2px 6px; }
 input.short { width: 120px; padding: 2px 6px; }
 .switch { position: relative; display: inline-block; width: 42px; height: 24px; }
@@ -959,3 +963,13 @@ nav#tabs button, .brand { white-space: nowrap; }
 .ps-cropwrap .crop-img { display: block; }
 .ps-dlgbar { display: flex; align-items: center; gap: 10px; }
 dialog.modal.ps-cropdlg { max-width: min(740px, calc(100vw - 24px)); }
+/* page numbers and watermarks: whole pages, as large as in Edit PDF */
+.pvgrid.big { flex-direction: column; flex-wrap: nowrap; }
+.pvgrid.big .pv img { max-width: 100%; max-height: none; width: 100%; }
+/* the lock: highlighted when on, without the ring of picked tools */
+.addrow .eclock.on { box-shadow: none; }
+/* transparent parts of pictures show the usual grey and white squares */
+.livepv canvas, .livepv img, .res-thumb .thumbimg, .cbimg, .fthumb img, .anbase {
+  background: repeating-conic-gradient(#d6d6d6 0 25%, #fff 0 50%) 0 0 / 16px 16px;
+}
+.ps-cell.overlap { outline: 2px solid var(--red); outline-offset: -1px; }

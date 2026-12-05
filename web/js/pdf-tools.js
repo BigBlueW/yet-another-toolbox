@@ -838,8 +838,11 @@ function previewTool(tool, cfg) {
           const n = await PDFJS.pageCount(f);
           info.textContent = t("pages", { n });
           pv.innerHTML = "";
+          // page numbers and watermarks are seen on whole pages, as large as in Edit PDF
+          pv.classList.toggle("big", !!cfg.big);
+          const w = cfg.big ? Math.round(Math.min(1100, (pv.clientWidth || 760) * (devicePixelRatio || 1))) : 360;
           for (let i = 0; i < Math.min(n, cfg.previewPages || 6); i++) {
-            pv.append(el("figure", { class: "pv pop", style: { animationDelay: i * 50 + "ms" } }, pageThumb(f, i, 360), el("figcaption", {}, cfg.caption ? cfg.caption(i, n) : String(i + 1))));
+            pv.append(el("figure", { class: "pv pop", style: { animationDelay: i * 50 + "ms" } }, pageThumb(f, i, w), el("figcaption", {}, cfg.caption ? cfg.caption(i, n) : String(i + 1))));
           }
           results.innerHTML = "";
         } catch (e) { pv.innerHTML = ""; pv.append(el("div", { class: "error" }, e.message)); }
@@ -1102,7 +1105,7 @@ T("nup").mount = previewTool(T("nup"), {
 });
 
 T("pagenum").mount = previewTool(T("pagenum"), {
-  defaults: { pos: "bc", format: "{n}", first: 1, start: 1, size: 11, margin: 10 }, suffix: "_numbered.pdf", build: buildNumbers, previewPages: 4,
+  defaults: { pos: "bc", format: "{n}", first: 1, start: 1, size: 11, margin: 10 }, suffix: "_numbered.pdf", build: buildNumbers, previewPages: 4, big: true,
   schema: [
     { key: "pos", type: "select", label: { zh: "位置", en: "Position" }, choices: [
       ["bc", { zh: "下・中", en: "Bottom centre" }], ["br", { zh: "下・右", en: "Bottom right" }], ["bl", { zh: "下・左", en: "Bottom left" }],
@@ -1120,7 +1123,7 @@ T("pagenum").mount = previewTool(T("pagenum"), {
 
 T("watermark").mount = previewTool(T("watermark"), {
   defaults: { kind: "text", get text() { return L({ zh: "機密", en: "CONFIDENTIAL" }); }, size: 60, image: null, width: 40, angle: 45, opacity: 0.15, color: "#b23a2a", tile: false },
-  suffix: "_watermark.pdf", build: buildWatermark, previewPages: 2,
+  suffix: "_watermark.pdf", build: buildWatermark, previewPages: 2, big: true,
   imageKey: "image", onImage: o => { o.kind = "image"; },
   schema: [
     { key: "kind", type: "select", label: { zh: "浮水印", en: "Watermark" }, choices: [["text", { zh: "文字", en: "Text" }], ["image", { zh: "圖片", en: "Image" }]] },
