@@ -661,8 +661,8 @@ window.addEventListener("paste", async e => {
     /^image\.\w+$/.test(f.name) ? new File([f], "paste-" + stamp + "." + f.name.split(".")[1], { type: f.type }) : f);
   if (files.length) { e.preventDefault(); return giveFiles(files); }
   const srcs = pastedSources(e.clipboardData.getData("text/uri-list") || e.clipboardData.getData("text/plain"));
-  // in a text box a pasted link is just text (the home page search box is the exception)
-  if (!srcs || (typing && !t.classList.contains("home-search"))) return;
+  // in a text box a pasted link is just text (the search box on the home page is the exception)
+  if (!srcs || (typing && !(t.classList.contains("hs-input") && App.tab === "home"))) return;
   e.preventDefault();
   toast(L({ zh: "讀取中…", en: "Fetching…" }), 60000);
   const got = [];

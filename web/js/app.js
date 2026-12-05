@@ -5,6 +5,59 @@ const SECTION_TITLE = { general: { zh: "通用", en: "Any file" }, pdf: { zh: "P
 /** What kind of files a tool takes (for the home page's drop suggestions). */
 const acceptOf = tool => tool.accept ?? PDF;
 const findTool = (tab, id) => (SECTIONS[tab] ? SECTIONS[tab].find(x => x.id === id) : null);
+/** Extra words a tool is found by (formats, other names); the titles and descriptions count too. */
+const TOOL_KEYS = {
+  convert: "轉檔 轉換 格式 heic heif jpeg jpg png webp avif bmp tiff ico gif mp4 webm mov mkv avi mp3 m4a wav ogg flac opus 音樂 聲音 影片 圖片 pdf",
+  meta: "exif metadata gps 位置 地點 隱私 privacy 相機 作者",
+  clipboard: "貼上 剪貼簿 paste html 複製 copy",
+  pages: "合併 merge combine 排序 旋轉 rotate 刪頁 delete pages",
+  compress: "壓縮 縮小 變小 smaller size",
+  img2pdf: "jpg png 圖片 照片 photo",
+  pdfimg: "png jpg 平面化 flatten 圖片",
+  split: "拆分 分割 抽頁 extract",
+  pdfedit: "簽名 signature sign 填表 form 文字 text 貼圖 sticker 圖片 註解 annotate",
+  redact: "塗黑 遮蔽 刪除 隱私 privacy black",
+  pagenum: "頁碼 page number 編號",
+  watermark: "浮水印 機密 confidential stamp",
+  protect: "密碼 加密 password encrypt lock",
+  unlock: "密碼 解密 password decrypt",
+  crop: "裁切 白邊 margin trim",
+  nup: "縮印 列印 print 2合1 4合1",
+  booklet: "小冊子 對折 列印 print",
+  flip: "雙面 duplex 列印 print 翻面",
+  imgresize: "縮放 尺寸 大小 resize scale 裁切 crop 比例 ratio a4 16:9 1:1 吋 inch",
+  bgremove: "去背 背景 透明 transparent png",
+  collage: "拼圖 合併 拼接 長圖 grid",
+  annotate: "標註 箭頭 框 文字 馬賽克 模糊 mosaic blur 截圖 screenshot 畫筆 pen",
+  gifimages: "gif 動圖 動畫 mp4 animation",
+  vcompress: "壓縮 縮小 mp4 smaller",
+  vframe: "截圖 畫面 frame screenshot png jpg",
+  gifvideo: "gif 動圖 動畫 animation",
+  vspeed: "加速 慢動作 速度 speed slow",
+  editor: "剪輯 剪接 剪片 字幕 合併 trim cut",
+  asr: "語音 字幕 逐字稿 whisper srt vtt transcript subtitles",
+  markdown: "md markdown 筆記 編輯器",
+  html2md: "html 網頁 markdown md",
+  transfer: "傳檔 互傳 手機 airdrop send",
+  qr: "qr qrcode 條碼 掃描 scan",
+};
+/** Everything a tool can be found by, in lower case. */
+const toolText = tool => [tool.title.zh, tool.title.en, tool.brief && tool.brief.zh, tool.brief && tool.brief.en, tool.desc && tool.desc.zh, tool.desc && tool.desc.en,
+  tool.id, TOOL_KEYS[tool.id]].filter(Boolean).join(" ").toLowerCase();
+/** Tools matching a search, best first: [{tab, tool}]. Every word must match; a match in the title ranks higher. */
+function searchTools(q) {
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const hits = [];
+  for (const tab of Object.keys(SECTIONS)) for (const tool of SECTIONS[tab]) {
+    const text = toolText(tool);
+    if (!words.every(w => text.includes(w))) continue;
+    const title = (tool.title.zh + " " + tool.title.en).toLowerCase();
+    hits.push({ tab, tool, score: words.filter(w => title.includes(w)).length * 2 - (isLocked(tool) ? 1 : 0) });
+  }
+  return hits.sort((a, b) => b.score - a.score);
+}
+
 /** Old addresses (from before the sections were split) -> [tab, tool]. */
 const OLD_HASH = {
   "media/imgconvert": ["image", "imgresize"], "media/bgremove": ["image", "bgremove"], "media/gifimages": ["image", "gifimages"],
@@ -55,6 +108,8 @@ const App = {
     if (this.cleanup) { this.cleanup(); this.cleanup = null; }
     setPageDrop(null);
     if (tab === "settings") { this.cleanup = settingsPage() || null; return; }
+    App.homeFilter = null;
+    HeaderSearch.sync();
     if (tab === "home") return home();
     this.drawToc();
     const body = $("#toolbody");
@@ -108,7 +163,6 @@ function home() {
   document.title = "Yet Another Toolbox";
   let pending = null;   // files dropped on the home page, waiting for a tool
   let cards = [];
-  const search = el("input", { type: "text", class: "home-search", placeholder: t("home.search"), oninput: () => filter() });
   const dropped = el("div", { class: "home-dropped" });
   const empty = el("p", { class: "home-empty" }, t("home.nomatch"));
   const openTool = (tab, tool) => {
@@ -128,7 +182,7 @@ function home() {
       el("span", { class: "htitle" }, L(tool.title), locked ? icon("lock", 14) : null),
       el("span", { class: "hdesc" }, L(tool.brief || tool.desc)), star); // the home page only says what a tool is
     c._locked = locked;
-    c._text = [L(tool.title), L(tool.desc), tool.title.zh, tool.title.en, tool.desc.zh, tool.desc.en, tool.id].join(" ").toLowerCase();
+    c._text = toolText(tool);
     c._tool = tool;
     c._key = key;
     c._fav = inFavs;
@@ -182,7 +236,7 @@ function home() {
   };
 
   const filter = () => {
-    const q = search.value.trim().toLowerCase();
+    const q = HeaderSearch.query().toLowerCase();
     let shown = 0;
     for (const c of cards) {
       const okText = !q || q.split(/\s+/).every(w => c._text.includes(w));
@@ -210,7 +264,6 @@ function home() {
       el("h1", {}, t("home.title")),
       LOCAL ? null : el("p", { class: "home-banner" }, icon("lock", 15), el("span", {}, t("local.banner") + " ",
         el("a", { href: "https://github.com/BigBlueW/yet-another-toolbox", target: "_blank", rel: "noopener" }, "GitHub ↗"))),
-      el("div", { class: "home-searchwrap" }, icon("zoomIn", 20), search),
       dropped),
     favSec,
     section("general", 1),
@@ -224,7 +277,7 @@ function home() {
   drawFavs();
   setPageDrop("", fs => setPending(fs));
   filter();
-  search.focus({ preventScroll: true });
+  App.homeFilter = filter;
 }
 
 /** Thanks to the projects this toolbox is built on. */
@@ -252,6 +305,55 @@ function credits() {
     el("p", {}, "Yet Another Toolbox · MIT · ", el("a", { href: "https://github.com/BigBlueW/yet-another-toolbox", target: "_blank", rel: "noopener" }, "GitHub")));
 }
 
+// ---------------------------------------------------------------- search box in the header
+
+/** A search button that opens into a box; on the home page it filters the cards, elsewhere it lists matching tools. */
+const HeaderSearch = (() => {
+  const wrap = $("#hsearch");
+  const input = el("input", { type: "search", class: "hs-input", placeholder: t("home.search"), autocomplete: "off", spellcheck: "false" });
+  const list = el("div", { class: "hs-list", role: "listbox" });
+  const toggle = el("button", { class: "btn icon hs-btn", type: "button", title: L({ zh: "找工具（/）", en: "Find a tool (/)" }), onclick: () => (wrap.classList.contains("open") && !input.value ? close() : open()) }, icon("search", 19));
+  wrap.append(toggle, input, list);
+  let hits = [], cur = 0;
+  const open = () => { wrap.classList.add("open"); document.body.classList.add("hs-open"); input.focus(); draw(); };
+  const close = () => {
+    input.value = ""; wrap.classList.remove("open"); document.body.classList.remove("hs-open"); list.innerHTML = ""; list.classList.remove("show");
+    if (App.homeFilter) App.homeFilter();
+  };
+  const go = h => { close(); App.open(h.tab, h.tool.id); };
+  const draw = () => {
+    if (App.homeFilter) { App.homeFilter(); list.classList.remove("show"); return; }
+    hits = searchTools(input.value).slice(0, 12); cur = 0;
+    list.replaceChildren(...hits.map((h, i) => el("button", { type: "button", class: "hs-item" + (i === cur ? " on" : "") + (isLocked(h.tool) ? " locked" : ""), onmousedown: e => e.preventDefault(), onclick: () => go(h) },
+      icon(h.tool.icon, 17), el("span", { class: "hs-title" }, L(h.tool.title)), el("span", { class: "hs-sec" }, L(SECTION_TITLE[h.tab])))));
+    if (input.value.trim() && !hits.length) list.append(el("div", { class: "hs-none" }, t("home.nomatch")));
+    list.classList.toggle("show", !!input.value.trim());
+  };
+  const mark = () => $$(".hs-item", list).forEach((b, i) => b.classList.toggle("on", i === cur));
+  input.addEventListener("input", draw);
+  input.addEventListener("keydown", e => {
+    if (e.key === "Escape") { e.preventDefault(); close(); input.blur(); }
+    else if (e.key === "ArrowDown" && hits.length) { e.preventDefault(); cur = (cur + 1) % hits.length; mark(); }
+    else if (e.key === "ArrowUp" && hits.length) { e.preventDefault(); cur = (cur + hits.length - 1) % hits.length; mark(); }
+    else if (e.key === "Enter") {
+      e.preventDefault();
+      if (App.homeFilter) { const c = $(".hgrid:not(.favgrid) .hcard:not(.hide):not(.locked)", $("#tab-home")); if (c) { close(); c.click(); } }
+      else if (hits[cur]) go(hits[cur]);
+    }
+  });
+  // a click anywhere else closes it (when nothing is typed, or the list is showing)
+  document.addEventListener("pointerdown", e => { if (wrap.classList.contains("open") && !wrap.contains(e.target) && (!App.homeFilter || !input.value)) close(); });
+  window.addEventListener("keydown", e => {
+    if (e.key === "/" && !isTyping(e) && !document.querySelector("dialog[open]") && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); open(); }
+  });
+  return {
+    query: () => input.value.trim(),
+    /** Called when the page changes: a search for tools is finished, the home page keeps its filter. */
+    sync() { if (App.tab !== "home" && wrap.classList.contains("open")) close(); },
+    relabel() { input.placeholder = t("home.search"); toggle.title = L({ zh: "找工具（/）", en: "Find a tool (/)" }); },
+  };
+})();
+
 // ---------------------------------------------------------------- language, start
 
 function setLang(lang) {
@@ -259,6 +361,7 @@ function setLang(lang) {
   localStorage.setItem("yatb.lang", lang);
   document.documentElement.lang = lang === "zh" ? "zh-Hant" : "en";
   applyI18n();
+  if (typeof HeaderSearch !== "undefined") HeaderSearch.relabel();
   if (App.editorReady) editorRelabel();
 }
 
