@@ -307,7 +307,7 @@ function frameGrabber(tool) {
       if (!file) { work.append(dropStage({ accept: VIDEO, multiple: false, onFiles: load, iconName: "camera" })); return; }
       work.append(el("div", { class: "split2" },
         el("div", { class: "main-col" },
-          el("div", { class: "bar" }, el("span", { class: "fileline", title: file.name }, icon("film", 16), file.name), el("span", { class: "grow" }), timeLbl),
+          el("div", { class: "bar" }, el("span", { class: "fileline", title: file.name }, icon("film", 16), file.name), changeBtn(VIDEO, load), el("span", { class: "grow" }), timeLbl),
           video,
           el("div", { class: "vfbar" },
             btn("chevLeft", L({ zh: "上一幀", en: "Previous frame" }), () => step(-1 / 30), "ghost small"),
@@ -317,7 +317,6 @@ function frameGrabber(tool) {
           el("div", { class: "side-title" }, icon("sliders", 16), t("options")),
           optionsPanel([{ key: "format", type: "select", label: { zh: "存成", en: "Save as" }, choices: [["png", "PNG"], ["jpg", "JPG"]] }],
             opts, () => Prefs.set(tool.id, opts)),
-          btn("folder", t("change"), async () => load(await pickFiles(VIDEO, false)), "ghost"),
           btn("camera", L({ zh: "截圖", en: "Grab" }), grab, "primary big"))));
     };
     body.append(work);

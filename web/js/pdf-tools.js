@@ -779,7 +779,7 @@ function cropper(tool) {
       const applySeg = el("div", { class: "seg" }, [["all", { zh: "全部", en: "All" }], ["odd", { zh: "奇數", en: "Odd" }], ["even", { zh: "偶數", en: "Even" }], ["current", { zh: "這頁", en: "This" }]].map(([v, lab]) =>
         el("button", { class: st.apply === v ? "on" : "", onclick: e => { st.apply = v; $$("button", applySeg).forEach(b => b.classList.toggle("on", b === e.currentTarget)); } }, L(lab))));
       work.append(el("div", { class: "split2" },
-        el("div", { class: "main-col" }, view, results),
+        el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline", title: st.file.name }, icon("file", 16), st.file.name), changeBtn(PDF, load)), view, results),
         el("div", { class: "side note-paper" },
           el("div", { class: "side-title" }, icon("sliders", 16), t("options")),
           el("div", { class: "optgrid" },
@@ -789,7 +789,6 @@ function cropper(tool) {
             el("div", { class: "opt" }, el("label", {}, L({ zh: "套用到", en: "Apply to" })), applySeg)),
           sizeOut,
           btn("wand", L({ zh: "自動切掉白邊", en: "Trim white margins" }), auto, "ghost"),
-          btn("folder", t("change"), async () => load(await pickFiles(PDF, false)), "ghost"),
           btn("crop", L({ zh: "裁切並存檔", en: "Crop and save" }), save, "primary big"))));
     };
     const onResize = () => { if (st.file && body.isConnected) show(); };
@@ -855,12 +854,11 @@ function previewTool(tool, cfg) {
       work.innerHTML = "";
       if (!file) { work.append(dropStage({ accept: PDF, multiple: false, onFiles: load, iconName: tool.icon })); return; }
       work.append(el("div", { class: "split2" },
-        el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline", title: file.name }, icon("file", 16), file.name), el("span", { class: "grow" }), el("span", { class: "tag" }, t("preview")), info), results, pv),
+        el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline", title: file.name }, icon("file", 16), file.name), changeBtn(PDF, load), el("span", { class: "grow" }), el("span", { class: "tag" }, t("preview")), info), results, pv),
         el("div", { class: "side note-paper" },
           el("div", { class: "side-title" }, icon("sliders", 16), t("options")),
           optBox = el("div", {}, optionsPanel(cfg.schema, opts, () => { persist(); refresh(); })),
           cfg.note ? el("p", { class: "aside" }, L(cfg.note)) : null,
-          btn("folder", t("change"), async () => load(await pickFiles(PDF, false)), "ghost"),
           btn("download", L({ zh: "存檔", en: "Save" }), save, "primary big"))));
     };
     body.append(work);
@@ -1103,7 +1101,8 @@ T("pagenum").mount = previewTool(T("pagenum"), {
       ["tc", { zh: "上・中", en: "Top centre" }], ["tr", { zh: "上・右", en: "Top right" }], ["tl", { zh: "上・左", en: "Top left" }],
       ["out", { zh: "外側（奇右偶左）", en: "Outside (odd right, even left)" }]] },
     { key: "format", type: "text", label: { zh: "格式", en: "Format" }, placeholder: "{n} / {total}",
-      presets: [["{n}", "1"], ["- {n} -", "- 1 -"], ["{n} / {total}", "1 / 10"], ["Page {n}", "Page 1"], ["Page {n} of {total}", "Page 1 of 10"], ["第 {n} 頁", "第 1 頁"]] },
+      presets: () => [["{n}", "1"], ["- {n} -", "- 1 -"], ["{n} / {total}", "1 / 10"],
+        ...(LANG === "zh" ? [["第 {n} 頁", "第 1 頁"], ["第 {n} 頁，共 {total} 頁", "第 1 頁，共 10 頁"]] : [["Page {n}", "Page 1"], ["Page {n} of {total}", "Page 1 of 10"]])] },
     { key: "first", type: "number", label: { zh: "從第幾頁開始", en: "Start on page" }, min: 1 },
     { key: "start", type: "number", label: { zh: "第一個號碼", en: "First number" } },
     { key: "size", type: "number", label: { zh: "字體大小", en: "Font size" }, min: 4, max: 72, unit: "pt" },
@@ -1112,7 +1111,7 @@ T("pagenum").mount = previewTool(T("pagenum"), {
 });
 
 T("watermark").mount = previewTool(T("watermark"), {
-  defaults: { kind: "text", text: "CONFIDENTIAL", size: 60, image: null, width: 40, angle: 45, opacity: 0.15, color: "#b23a2a", tile: false },
+  defaults: { kind: "text", get text() { return L({ zh: "機密", en: "CONFIDENTIAL" }); }, size: 60, image: null, width: 40, angle: 45, opacity: 0.15, color: "#b23a2a", tile: false },
   suffix: "_watermark.pdf", build: buildWatermark, previewPages: 2,
   imageKey: "image", onImage: o => { o.kind = "image"; },
   schema: [

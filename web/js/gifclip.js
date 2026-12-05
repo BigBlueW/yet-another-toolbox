@@ -245,7 +245,7 @@ function gifClipper(tool) {
       if (!st.file) { work.append(dropStage({ accept: VIDEO, multiple: false, onFiles: load, iconName: "film" })); return; }
       work.append(el("div", { class: "split2" },
         el("div", { class: "main-col" },
-          el("div", { class: "bar" }, el("span", { class: "fileline", title: st.file.name }, icon("film", 16), st.file.name), el("span", { class: "grow" }), timeLbl),
+          el("div", { class: "bar" }, el("span", { class: "fileline", title: st.file.name }, icon("film", 16), st.file.name), changeBtn(VIDEO, load), el("span", { class: "grow" }), timeLbl),
           video,
           el("div", { class: "gtl-wrap" }, tl),
           el("div", { class: "gtl-bar" },
@@ -267,7 +267,6 @@ function gifClipper(tool) {
             { key: "width", type: "number", label: { zh: "寬度", en: "Width" }, min: 16, max: 4000, unit: "px" },
           ], opts, () => { Prefs.set(tool.id, opts); updateInfo(); }),
           info,
-          btn("folder", t("change"), async () => load(await pickFiles(VIDEO, false)), "ghost"),
           makeBtn, prog)));
       render();
     };

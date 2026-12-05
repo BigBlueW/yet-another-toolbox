@@ -745,7 +745,7 @@ function optionsPanel(schema, opts, onChange) {
       },
     });
     if (o.presets) { // a text box with ready-made values to click: [[value, label]]
-      const chips = el("div", { class: "chips" }, o.presets.map(([v, lab]) => el("button", { type: "button", class: "btn ghost small", onclick: () => { i.value = v; set(o, v); } }, L(lab))));
+      const chips = el("div", { class: "chips" }, (typeof o.presets === "function" ? o.presets() : o.presets).map(([v, lab]) => el("button", { type: "button", class: "btn ghost small", onclick: () => { i.value = v; set(o, v); } }, L(lab))));
       return el("div", { class: "presets" }, el("div", { class: "inp" }, i), chips);
     }
     return el("div", { class: "inp" }, i, o.unit ? el("span", { class: "unit" }, L(o.unit)) : null);
@@ -753,6 +753,9 @@ function optionsPanel(schema, opts, onChange) {
   draw();
   return box;
 }
+
+/** "Other files" button for the line with the file's name. */
+const changeBtn = (accept, load) => btn("folder", t("change"), async () => load(await pickFiles(accept, false)), "ghost small");
 
 // ---------------------------------------------------------------- shape / ratio picker (PDF crop, batch resize)
 

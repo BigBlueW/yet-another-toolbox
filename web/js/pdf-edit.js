@@ -238,13 +238,12 @@ function pdfEditor(tool) {
       work.innerHTML = "";
       if (!st.file) { work.append(dropStage({ accept: PDF, multiple: false, onFiles: load, iconName: "pen" })); return; }
       work.append(el("div", { class: "split2" },
-        el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline", title: st.file.name }, icon("file", 16), st.file.name)), results, host),
+        el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline", title: st.file.name }, icon("file", 16), st.file.name), changeBtn(PDF, load)), results, host),
         el("div", { class: "side note-paper" },
           el("div", { class: "side-title" }, icon("plus", 16), L({ zh: "加上", en: "Add" })),
           core.addRow(),
           core.props,
           core.historyRow(),
-          btn("folder", t("change"), async () => load(await pickFiles(PDF, false)), "ghost"),
           btn("download", L({ zh: "存檔", en: "Save" }), save, "primary big"))));
     };
     let resizeTimer = 0;
@@ -523,7 +522,7 @@ function redactor(tool) {
       const modeSeg = el("div", { class: "seg modeseg" }, [["text", { zh: "選文字", en: "Select text" }], ["box", { zh: "拉框", en: "Draw boxes" }]].map(([m, lab]) =>
         el("button", { "data-m": m, class: st.mode === m ? "on" : "", onclick: () => setMode(m) }, L(lab))));
       work.append(el("div", { class: "split2" },
-        el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline", title: st.file.name }, icon("file", 16), st.file.name), el("span", { class: "grow" }), count), results, host),
+        el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline", title: st.file.name }, icon("file", 16), st.file.name), changeBtn(PDF, load), el("span", { class: "grow" }), count), results, host),
         el("div", { class: "side note-paper" },
           el("div", { class: "side-title" }, icon("sliders", 16), t("options")),
           el("div", { class: "optgrid" },
@@ -536,7 +535,6 @@ function redactor(tool) {
           howNote = el("p", { class: "aside" }, howText()),
           el("div", { class: "addrow" }, btn("undo", null, undo, "icon"),
             btn("trash", L({ zh: "全部清除", en: "Clear all" }), () => { if (st.boxes.length) { pushUndo(); st.boxes.forEach(b => b.node && b.node.remove()); st.boxes = []; drawBoxes(); } }, "ghost small")),
-          btn("folder", t("change"), async () => load(await pickFiles(PDF, false)), "ghost"),
           btn("redact", L({ zh: "塗黑並存檔", en: "Redact and save" }), save, "primary big"))));
     };
     const keys = e => {

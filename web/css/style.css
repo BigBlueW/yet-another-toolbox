@@ -113,7 +113,12 @@ main { flex: 1; min-height: 0; display: flex; }
 .split2 { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
 @media (max-width: 1000px) { .split2 { grid-template-columns: 1fr; } }
 .main-col { min-width: 0; }
-.side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 10px; }
+.side { display: flex; flex-direction: column; gap: 10px; }
+/* the panel stays in view while the pages scroll; a panel taller than the window scrolls by itself */
+@media (min-width: 1001px) {
+  .side, .side.note-paper { position: sticky; top: 14px; max-height: calc(100vh - 110px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .side.note-paper::before { top: 0; }
+}
 .note-paper { background: #fdf6dc; padding: 26px 20px 20px; box-shadow: 3px 5px 0 var(--shade); transform: rotate(.6deg); position: relative; }
 .note-paper::before { content: ""; position: absolute; top: -12px; left: 50%; width: 90px; height: 24px; margin-left: -45px; background: rgba(243, 217, 122, .85); transform: rotate(-3deg); }
 .side-title { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; letter-spacing: .14em; color: var(--red); font-weight: 700; }

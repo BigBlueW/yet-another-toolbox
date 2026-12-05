@@ -79,13 +79,12 @@ function annotator(tool) {
       work.innerHTML = "";
       if (!st.file) { work.append(dropStage({ accept: IMG, multiple: false, onFiles: load, iconName: "annotate" })); return; }
       work.append(el("div", { class: "split2" },
-        el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline", title: st.file.name }, icon("file", 16), st.file.name)), results, host),
+        el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "fileline", title: st.file.name }, icon("file", 16), st.file.name), changeBtn(IMG, load)), results, host),
         el("div", { class: "side note-paper" },
           el("div", { class: "side-title" }, icon("plus", 16), L({ zh: "加上", en: "Add" })),
           core.addRow(),
           core.props,
           core.historyRow(),
-          btn("folder", t("change"), async () => load(await pickFiles(IMG, false)), "ghost"),
           optionsPanel([
             { key: "format", type: "select", label: { zh: "存成", en: "Save as" }, choices: [["png", "PNG"], ["jpg", "JPG"]] },
             { key: "quality", type: "spectrum", label: { zh: "品質", en: "Quality" }, min: 40, max: 100, marks: [70, 85, 92], ends: [{ zh: "檔案小", en: "Smaller" }, { zh: "畫質好", en: "Sharper" }], show: o => o.format === "jpg" },
