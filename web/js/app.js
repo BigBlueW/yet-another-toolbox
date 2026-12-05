@@ -28,6 +28,8 @@ const TOOL_KEYS = {
   imgresize: "縮放 尺寸 大小 resize scale 裁切 crop 比例 ratio a4 16:9 1:1 吋 inch",
   bgremove: "去背 背景 透明 transparent png",
   collage: "拼圖 合併 拼接 長圖 grid",
+  imgsplit: "切圖 分割 九宮格 輪播 instagram ig carousel grid tiles 全景 panorama",
+  photosheet: "證件照 大頭照 護照 1吋 2吋 相紙 4x6 列印 print id photo passport 排版",
   annotate: "標註 箭頭 框 文字 馬賽克 模糊 mosaic blur 截圖 screenshot 畫筆 pen",
   gifimages: "gif 動圖 動畫 mp4 animation",
   vcompress: "壓縮 縮小 mp4 smaller",
