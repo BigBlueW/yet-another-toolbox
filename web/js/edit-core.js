@@ -134,7 +134,7 @@ function ecPaint(g, it, env) {
  * }
  */
 function editCore(cfg) {
-  const st = { items: [], sel: null, undo: [], redo: [], tool: null, last: cfg.last, lastSnap: "[]" };
+  const st = { items: [], sel: null, undo: [], redo: [], tool: null, last: cfg.last, lastSnap: "[]", lock: !!localStorage.getItem("yatb.ec.lock") };
   const nodes = new Map(), painted = new Map(), blobs = new Map(), drawables = new Map(), dkeys = new Map(), pending = new Map();
   const layers = new Set(), toolBtns = new Map();
   const props = el("div", { class: "optgrid" });
@@ -328,6 +328,17 @@ function editCore(cfg) {
   };
   /** Starts a shape at point (px, py) of a surface; returns the function that updates it while the pointer moves. */
   const startItem = (sf, type, px, py) => {
+    // Shift: squares and circles; arrows in steps of 45°
+    const square = (x, y, ev) => {
+      if (!ev || !ev.shiftKey) return [x, y];
+      const s = Math.max(Math.abs(x - px), Math.abs(y - py));
+      return [px + Math.sign(x - px || 1) * s, py + Math.sign(y - py || 1) * s];
+    };
+    const snap = (x, y, ev) => {
+      if (!ev || !ev.shiftKey) return [x, y];
+      const a = Math.round(Math.atan2(y - py, x - px) / (Math.PI / 4)) * (Math.PI / 4), r = Math.hypot(x - px, y - py);
+      return [px + Math.cos(a) * r, py + Math.sin(a) * r];
+    };
     const it = { id: nextId++, type, x: px, y: py, w: 0, h: 0, ...defaults(type) };
     const W = sf.W, H = sf.H;
     if (type === "pen") {
@@ -341,11 +352,11 @@ function editCore(cfg) {
       const set = (x, y) => Object.assign(it, { x: Math.min(px, x) - pad, y: Math.min(py, y) - pad, w: Math.abs(x - px) + 2 * pad, h: Math.abs(y - py) + 2 * pad, fx: px > x, fy: py > y });
       set(px, py);
       add(it, sf);
-      return { it, move: (x, y) => { set(x, y); place(it); }, tap: () => { set(Math.min(W, px + W * 0.15), py); place(it); } };
+      return { it, move: (x, y, ev) => { set(...snap(x, y, ev)); place(it); }, tap: () => { set(Math.min(W, px + W * 0.15), py); place(it); } };
     }
     const set = (x, y) => Object.assign(it, { x: Math.min(px, x), y: Math.min(py, y), w: Math.abs(x - px), h: Math.abs(y - py) });
     add(it, sf);
-    return { it, move: (x, y) => { set(x, y); place(it); }, tap: () => { set(Math.min(W, px + W * 0.2), Math.min(H, py + H * 0.14)); place(it); } };
+    return { it, move: (x, y, ev) => { set(...square(x, y, ev)); place(it); }, tap: () => { set(Math.min(W, px + W * 0.2), Math.min(H, py + H * 0.14)); place(it); } };
   };
   /** Text: at a point (its centre, or its left middle with `left`), or in the middle of the surface. */
   const addText = (sf, at, left) => {
@@ -407,14 +418,18 @@ function editCore(cfg) {
       if (!st.tool) return select(null);
       const type = st.tool;
       e.preventDefault();
-      if (type === "text") { setTool(null); return addText(sf, [px, py]); }
+      // the pen stays picked; other tools only with the lock on
+      const keep = type === "pen" || st.lock;
+      if (type === "text") { if (!keep) setTool(null); return addText(sf, [px, py]); }
       const d = startItem(sf, type, px, py);
-      setTool(null);
-      st.sel = d.it.id; // select it while it is drawn
-      dragPointer(e, (dx, dy) => d.move(Math.max(0, Math.min(sf.W, px + dx / sf.k)), Math.max(0, Math.min(sf.H, py + dy / sf.k))), moved => {
+      if (!keep) { setTool(null); st.sel = d.it.id; } // select it while it is drawn
+      else st.sel = null;
+      const clamp = (v, max) => Math.max(0, Math.min(max, v));
+      dragPointer(e, (dx, dy, ev) => d.move(clamp(px + dx / sf.k, sf.W), clamp(py + dy / sf.k, sf.H), ev), moved => {
         if (!moved) d.tap();
         commit();
-        select(d.it.id);
+        if (keep) { st.sel = null; node(d.it).classList.remove("sel"); }
+        else select(d.it.id);
       });
     });
   };
@@ -471,9 +486,23 @@ function editCore(cfg) {
       T0("text", "text", L({ zh: "文字", en: "Text" })),
       cfg.effects ? T0("mosaic", "mosaic", L({ zh: "馬賽克", en: "Mosaic" })) : null,
       cfg.effects ? T0("blur", "blur", L({ zh: "模糊", en: "Blur" })) : null,
+      lockBtn(),
       btn("image", L({ zh: "圖片", en: "Image" }), pickImage, "ghost"),
       btn("sign", L({ zh: "簽名", en: "Signature" }), sign, "ghost"),
       btn("sticker", L({ zh: "貼圖", en: "Sticker" }), addSticker, "ghost"));
+  };
+  /** The lock: on, a tool stays picked after drawing (the pen always does). */
+  const lockBtn = () => {
+    const b = el("button", { type: "button", class: "btn icon eclock" + (st.lock ? " on" : ""), onclick: () => {
+      st.lock = !st.lock;
+      localStorage.setItem("yatb.ec.lock", st.lock ? "1" : "");
+      b.classList.toggle("on", st.lock);
+      b.replaceChildren(icon(st.lock ? "lock" : "unlock"));
+      b.title = lockTitle();
+    } }, icon(st.lock ? "lock" : "unlock"));
+    const lockTitle = () => st.lock ? L({ zh: "鎖住：畫完保持同一個工具", en: "Locked: the tool stays after drawing" }) : L({ zh: "畫完回到選取（按一下鎖住）", en: "Back to selecting after drawing (click to lock)" });
+    b.title = lockTitle();
+    return b;
   };
   const historyRow = () => el("div", { class: "addrow" }, btn("undo", null, () => history(-1), "icon"), btn("redo", null, () => history(1), "icon"));
 
@@ -496,6 +525,13 @@ function editCore(cfg) {
     }
   };
   window.addEventListener("keydown", keys);
+  const outside = e => {
+    if (!st.tool || !cfg.active()) return;
+    const tg = e.target;
+    if (!(tg instanceof Element) || tg.closest(".anlayer, .pglayer, .side, .cpop, dialog, .menu")) return;
+    setTool(null);
+  };
+  document.addEventListener("pointerdown", outside, true);
 
   // ---------------------------------------------------------------- saving
   /** Draws an item (turned about its centre) on a canvas in the item's units. Call `ready()` first. */
@@ -537,7 +573,7 @@ function editCore(cfg) {
   };
   /** The surfaces were made again (new window size, new picture): put every item back on them. */
   const relayout = () => { nodes.clear(); painted.clear(); layers.clear(); render(); drawProps(); };
-  const dispose = () => { window.removeEventListener("keydown", keys); clearTimeout(commitTimer); };
+  const dispose = () => { window.removeEventListener("keydown", keys); document.removeEventListener("pointerdown", outside, true); clearTimeout(commitTimer); };
 
   return { st, props, byId, commit, commitSoon, select, remove, render, place, history, setTool, hook, addText, addPicture, addSticker, editText,
     addRow, historyRow, drawProps, ready, drawItem, raster, reset, relayout, dispose, env };

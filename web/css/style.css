@@ -895,6 +895,12 @@ nav#tabs button, .brand { white-space: nowrap; }
 .anstage { position: relative; flex: none; background: #fff; box-shadow: 3px 5px 0 var(--shade), 0 0 0 1px var(--rule); }
 .anbase { position: absolute; inset: 0; width: 100%; height: 100%; }
 .anlayer { position: absolute; inset: 0; z-index: 2; touch-action: none; }
-.anlayer.armed { cursor: crosshair; }
+.anlayer.armed, .pglayer.armed { cursor: crosshair; }
+/* while a drawing tool is picked, what is already there does not catch the pointer: drawing goes over it */
+.anlayer.armed > .eitem, .pglayer.armed > .eitem { pointer-events: none; }
+.addrow:has(> .eclock) { position: relative; }
+/* the lock sits at the right of the panel title, above the tools */
+.eclock { color: var(--ink-3); position: absolute; right: 0; top: -38px; }
+.eclock.on { color: var(--red); background: var(--mark); }
 .anstage .eitem canvas.anpaint { width: 100%; height: 100%; display: block; pointer-events: none; }
 .addrow .btn.on { background: var(--hl, #f3d97a); box-shadow: inset 0 0 0 1.5px var(--blue); }
