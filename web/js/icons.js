@@ -59,7 +59,8 @@ const ICONS = {
   zoomIn: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4M11 8.5v5M8.5 11h5"/>',
   zoomOut: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4M8.5 11h5"/>',
   sparkle: '<path d="M12 3c.7 4.5 2.5 6.3 7 7-4.5.7-6.3 2.5-7 7-.7-4.5-2.5-6.3-7-7 4.5-.7 6.3-2.5 7-7z"/><path d="M19 15.5c.3 1.6 1 2.2 2.5 2.5-1.5.3-2.2.9-2.5 2.5-.3-1.6-.9-2.2-2.5-2.5 1.6-.3 2.2-.9 2.5-2.5z"/>',
-  photopea: '<circle cx="12" cy="12" r="8.5"/><path d="M9 16.5V8h3.5a2.5 2.5 0 0 1 0 5H9"/>',
+  // Photopea's mark (its "P" spiral), drawn to fill the whole square: the stem runs off the bottom edge
+  photopea: '<path stroke-width="2.9" d="M6.75 24.4V11.72A6.16 6.16 0 0 1 19.08 11.72A5.39 6.19 0 0 1 13.78 17.91A2.81 2.81 0 0 1 10.97 15.09A2.63 2.63 0 0 1 13.69 12.47"/>',
   star: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   convert: '<path d="M4 8h13l-3.5-3.5"/><path d="M20 16H7l3.5 3.5"/>',
   eraser: '<path d="m14.5 4.5 5 5-9 9H6l-2.5-2.5a1.5 1.5 0 0 1 0-2.1z"/><path d="M9 10l5 5M6 18.5h14"/>',

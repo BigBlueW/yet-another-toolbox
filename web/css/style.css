@@ -370,14 +370,14 @@ body.dragging .phover { display: none; }
 .hcard.dim { opacity: .35; filter: grayscale(1); }
 .hcard.match { border-color: var(--red); box-shadow: 0 0 0 2px rgba(178, 58, 42, .25), 3px 4px 0 var(--shade); }
 .home-empty { font-family: var(--kai); font-size: 20px; color: var(--ink-3); }
-/* a card that leads to an outside website: blue instead of red */
+/* a card that leads to an outside website (Photopea): in its own colour, with its own mark */
 a.hcard { text-decoration: none; color: inherit; }
-.hcard.extcard { border-color: rgba(31, 79, 181, .6); }
-.hcard.extcard .hicon { color: var(--blue); background: rgba(31, 79, 181, .1); }
+.hcard.extcard { --pp: #26a397; border-color: color-mix(in srgb, var(--pp) 65%, transparent); }
+.hcard.extcard .hicon { color: #fff; background: var(--pp); border-radius: 11px; overflow: hidden; }
 .hcard.extcard .htitle { display: flex; align-items: center; gap: 6px; }
-.hcard.extcard .htitle .ic { color: var(--blue); }
-.hcard.extcard:hover { border-color: var(--blue); }
-.hcard.extcard:hover .hicon { background: rgba(31, 79, 181, .18); }
+.hcard.extcard .htitle .ic { color: var(--pp); }
+.hcard.extcard:hover { border-color: var(--pp); }
+.hcard.extcard:hover .hicon { background: var(--pp); }
 dialog.modal { max-width: 460px; text-align: left; }
 dialog.modal .modal-icon { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(243, 217, 122, .55); color: var(--red); margin-bottom: 12px; }
 dialog.modal p { color: var(--ink-2); line-height: 1.7; }

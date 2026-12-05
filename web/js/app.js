@@ -265,7 +265,7 @@ function home() {
 
   // an outside website for editing one image: a card like the others, drawn in blue, at the end of the image section
   const extCard = el("a", { class: "hcard extcard", href: "https://www.photopea.com/", target: "_blank", rel: "noopener", style: { animationDelay: "500ms" } },
-    el("span", { class: "hicon" }, icon("photopea", 24)),
+    el("span", { class: "hicon" }, icon("photopea", 44)),
     el("span", { class: "htitle" }, "Photopea", icon("external", 14)),
     el("span", { class: "hdesc" }, L({ zh: "修單張圖片（外部網站）", en: "Edit a single image (an outside website)" })));
   extCard._text = "photopea photoshop 修圖 編輯 圖片 edit image 外部";
