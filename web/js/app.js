@@ -313,7 +313,8 @@ function credits() {
       a("Trystero", "https://github.com/dmotz/trystero", L({ zh: "裝置互傳：讓兩台裝置找到彼此（MIT）", en: "send to device: lets two devices find each other (MIT)" })),
       a("qrcode-generator", "https://github.com/kazuhikoarase/qrcode-generator", L({ zh: "產生 QR code（MIT）", en: "making QR codes (MIT)" })),
       a("jsQR", "https://github.com/cozmo/jsQR", L({ zh: "讀取 QR code（瀏覽器沒有內建時用，Apache 2.0）", en: "reading QR codes (when the browser has none built in, Apache 2.0)" })),
-      a("JetBrains Mono", "https://www.jetbrains.com/lp/mono/", L({ zh: "字型（OFL）", en: "font (OFL)" }))),
+      a("JetBrains Mono", "https://www.jetbrains.com/lp/mono/", L({ zh: "字型（OFL）", en: "font (OFL)" })),
+      a("Photopea", "https://www.photopea.com/", L({ zh: "修單張圖片的外部網站（只是連結；卡片用它的標誌）", en: "an outside website for editing an image (a link only; the card uses its mark)" }))),
     el("p", {}, "Yet Another Toolbox · MIT · ", el("a", { href: "https://github.com/BigBlueW/yet-another-toolbox", target: "_blank", rel: "noopener" }, "GitHub")));
 }
 
