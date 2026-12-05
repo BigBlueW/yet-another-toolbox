@@ -74,9 +74,15 @@ function drawScaled(bmp, sx, sy, sw, sh, w, h, mime) {
 try { // an older version had "Crop to ratio" as a mode of its own; it is now part of "Target shape"
   const k = "yatb.opt.imgresize", s = JSON.parse(localStorage.getItem(k) || "{}");
   if (s.mode === "ratio") { s.mode = "shape"; localStorage.setItem(k, JSON.stringify(s)); }
+  // "Custom ratio" and "Exact pixels" are now sizes of one's own (the "+" beside the shapes)
+  if (s.ratio === "custom" || s.ratio === "px") {
+    const px = s.ratio === "px";
+    s.ratio = MyShapes.add({ w: +(px ? s.ew : s.rw) || (px ? 1080 : 4), h: +(px ? s.eh : s.rh) || (px ? 1350 : 5), unit: px ? "px" : "ratio", name: "" });
+    localStorage.setItem(k, JSON.stringify(s));
+  }
 } catch (e) { /* no stored options */ }
 
-const RESIZE_SHAPES = ["custom", "px", "a4p", "a4l", "a5p", "a5l", "ltp", "ltl", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "1:1"];
+const RESIZE_SHAPES = ["a4p", "a4l", "a5p", "a5l", "ltp", "ltl", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "1:1", "in3x5", "in4x6", "in5x7", "in8x10", "id1", "id2", "us2"];
 const isShapeMode = o => o.mode === "shape" || o.mode === "ratio";
 
 /** Where the picture goes: the canvas size (cw, ch), the part of the source used and where it is drawn. */
@@ -91,10 +97,9 @@ function resizePlan(W, H, o) {
     return { cw: Math.max(1, Math.round(w * k)), ch: Math.max(1, Math.round(h * k)), src: [0, 0, W, H], dst: null };
   }
   const how = o.fill || "crop", pr = ratioPreset(o.ratio) || ratioPreset("1:1");
-  // the shape as [width, height] (a ratio, or pixels for "px" / a paper size with a DPI)
+  // the shape as [width, height] (a ratio, or pixels for a pixel size / a paper size with a DPI)
   let sw0, sh0, exact = false;
-  if (o.ratio === "px") { sw0 = clampNum(o.ew, 1, 16000, 1080); sh0 = clampNum(o.eh, 1, 16000, 1350); exact = true; }
-  else if (pr.id === "custom") { sw0 = clampNum(o.rw, .01, 1e4, 4); sh0 = clampNum(o.rh, .01, 1e4, 5); }
+  if (pr.px) { sw0 = clampNum(pr.w, 1, 16000, 1080); sh0 = clampNum(pr.h, 1, 16000, 1080); exact = true; }
   else if (pr.mm && +o.dpi > 0) { sw0 = pr.w / 25.4 * o.dpi; sh0 = pr.h / 25.4 * o.dpi; exact = true; }
   else { sw0 = pr.w; sh0 = pr.h; }
   if (o.autoRot && W !== H && (W > H) !== (sw0 > sh0)) [sw0, sh0] = [sh0, sw0];
@@ -138,14 +143,12 @@ function resizeDraw(bmp, p, o, mime, f = 1) {
 
 M("imgresize").mount = simpleTool(M("imgresize"), {
   accept: IMG, multiple: true, stageIcon: "resize", runLabel: { zh: "改尺寸", en: "Resize" },
-  defaults: { mode: "fit", width: 1920, height: 0, percent: 50, ratio: "1:1", rw: 4, rh: 5, ew: 1080, eh: 1350, fill: "crop", pad: "white", padColor: "#ffffff", dpi: "300", long: 0, autoRot: false, format: "same", quality: 85 },
+  defaults: { mode: "fit", width: 1920, height: 0, percent: 50, ratio: "1:1", fill: "crop", pad: "white", padColor: "#ffffff", dpi: "300", long: 0, autoRot: false, format: "same", quality: 85 },
   schema: [
     { key: "mode", type: "select", label: { zh: "方式", en: "How" }, choices: [["fit", { zh: "限制大小", en: "Max size" }], ["scale", { zh: "百分比", en: "Percent" }], ["shape", { zh: "目標形狀", en: "Shape" }]] },
     { key: "ratio", type: "ratio", ids: RESIZE_SHAPES, label: { zh: "形狀", en: "Target" }, show: isShapeMode },
-    { key: "rw", keys: ["rw", "rh"], sep: ":", type: "pair", min: 0.01, label: { zh: "比例", en: "Ratio" }, show: o => isShapeMode(o) && o.ratio === "custom" },
-    { key: "ew", keys: ["ew", "eh"], type: "pair", min: 1, max: 16000, unit: "px", label: { zh: "大小", en: "Size" }, show: o => isShapeMode(o) && o.ratio === "px" },
     { key: "dpi", type: "select", dropdown: true, label: { zh: "大小", en: "Size" }, choices: [["300", { zh: "印刷（300 dpi）", en: "Print (300 dpi)" }], ["150", { zh: "中等（150 dpi）", en: "Medium (150 dpi)" }], ["72", { zh: "最小（72 dpi）", en: "Smallest (72 dpi)" }], ["0", { zh: "依原圖", en: "From the image" }]], show: o => isShapeMode(o) && !!(ratioPreset(o.ratio) || {}).mm },
-    { key: "long", type: "number", label: { zh: "最長邊", en: "Longest side" }, min: 0, unit: "px", zero: { zh: "不限", en: "No limit" }, show: o => isShapeMode(o) && o.ratio !== "px" && (!(ratioPreset(o.ratio) || {}).mm || +o.dpi === 0) },
+    { key: "long", type: "number", label: { zh: "最長邊", en: "Longest side" }, min: 0, unit: "px", zero: { zh: "不限", en: "No limit" }, show: o => isShapeMode(o) && !(ratioPreset(o.ratio) || {}).px && (!(ratioPreset(o.ratio) || {}).mm || +o.dpi === 0) },
     { key: "fill", type: "select", label: { zh: "對不上時", en: "If it does not fit" }, choices: [["crop", { zh: "裁切", en: "Crop" }], ["pad", { zh: "補邊", en: "Pad" }], ["stretch", { zh: "拉伸", en: "Stretch" }]], show: isShapeMode },
     { key: "pad", type: "select", label: { zh: "補邊顏色", en: "Padding" }, choices: [["white", { zh: "白", en: "White" }], ["black", { zh: "黑", en: "Black" }], ["clear", { zh: "透明", en: "Clear" }], ["custom", { zh: "自選", en: "Pick" }]], show: o => isShapeMode(o) && o.fill === "pad" },
     { key: "padColor", type: "color", label: { zh: "顏色", en: "Colour" }, show: o => isShapeMode(o) && o.fill === "pad" && o.pad === "custom" },

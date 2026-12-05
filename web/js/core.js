@@ -735,7 +735,7 @@ function optionsPanel(schema, opts, onChange) {
           o.ends ? el("div", { class: "spec-ends" }, el("span", {}, L(o.ends[0])), el("span", {}, L(o.ends[1]))) : null),
           el("div", { class: "inp spec-num" }, num)));
     }
-    if (o.type === "ratio") return ratioPicker({ ids: o.ids, value: opts[o.key], onChange: v => set(o, v) });
+    if (o.type === "ratio") return ratioPicker({ ids: o.ids, list: o.list, mine: o.mine || "any", value: opts[o.key], onChange: v => set(o, v) });
     if (o.type === "check") {
       const c = el("input", { type: "checkbox", checked: !!opts[o.key], onchange: () => set(o, c.checked) });
       return el("label", { class: "switch" }, c, el("span"));
@@ -914,8 +914,6 @@ function colorPicker(value, live, change) {
 const RATIO_PRESETS = [
   { id: "free", dash: true, label: { zh: "自由", en: "Free" } },
   { id: "page", page: true, label: { zh: "原頁面比例", en: "Page ratio" } },
-  { id: "custom", dash: true, label: { zh: "自訂比例", en: "Custom ratio" } },
-  { id: "px", dash: true, label: { zh: "自訂像素", en: "Exact pixels" } },
   "-",
   { id: "a4p", w: 210, h: 297, mm: true, label: { zh: "A4 直式", en: "A4 portrait" } },
   { id: "a4l", w: 297, h: 210, mm: true, label: { zh: "A4 橫式", en: "A4 landscape" } },
@@ -925,8 +923,29 @@ const RATIO_PRESETS = [
   { id: "ltl", w: 279.4, h: 215.9, mm: true, label: { zh: "Letter 橫式", en: "Letter landscape" } },
   "-",
   ...[[16, 9], [9, 16], [4, 3], [3, 4], [3, 2], [2, 3], [1, 1]].map(([w, h]) => ({ id: w + ":" + h, w, h, label: w + ":" + h })),
+  "-",
+  // photo prints (inches) and ID photos (Taiwan: 1 inch = 2.8 x 3.5 cm, 2 inch = 3.5 x 4.5 cm)
+  ...[[3, 5], [4, 6], [5, 7], [8, 10]].map(([w, h]) => ({ id: `in${w}x${h}`, w: w * 25.4, h: h * 25.4, mm: true, label: { zh: `${w}×${h} 吋`, en: `${w}×${h} in` } })),
+  { id: "id1", w: 28, h: 35, mm: true, label: { zh: "1 吋大頭照", en: "1-inch ID photo" } },
+  { id: "id2", w: 35, h: 45, mm: true, label: { zh: "2 吋／護照", en: "2-inch / passport" } },
+  { id: "us2", w: 50.8, h: 50.8, mm: true, label: { zh: "美國 2×2 吋", en: "US 2×2 in" } },
 ];
-const ratioPreset = id => RATIO_PRESETS.find(r => r.id === id);
+
+/** Sizes added with "+" (kept in this browser): {id, w, h, unit: ratio | mm | cm | in | px, name}. */
+const MyShapes = {
+  list() { try { return JSON.parse(localStorage.getItem("yatb.shapes") || "[]"); } catch (e) { return []; } },
+  save(l) { localStorage.setItem("yatb.shapes", JSON.stringify(l)); },
+  add(s) { const l = this.list(); s.id = "my" + Date.now().toString(36); l.push(s); this.save(l); return s.id; },
+  remove(id) { this.save(this.list().filter(s => s.id !== id)); },
+  /** As a preset: paper sizes in mm, exact pixels (px), or a plain ratio. */
+  preset(s) {
+    const k = { mm: 1, cm: 10, in: 25.4 }[s.unit];
+    const num = n => +(+n).toFixed(2);
+    const label = s.name || (s.unit === "ratio" ? `${num(s.w)}:${num(s.h)}` : `${num(s.w)}×${num(s.h)} ${{ px: "px", mm: "mm", cm: "cm", in: L({ zh: "吋", en: "in" }) }[s.unit]}`);
+    return { id: s.id, w: k ? s.w * k : +s.w, h: k ? s.h * k : +s.h, mm: !!k, px: s.unit === "px", mine: true, label };
+  },
+};
+const ratioPreset = id => RATIO_PRESETS.find(r => r.id === id) || ((s => s && MyShapes.preset(s))(MyShapes.list().find(s => s.id === id)));
 /** width / height of a preset (the page's own for "page"); null when it has no fixed shape. */
 function ratioOfId(id, pw, ph) {
   const r = ratioPreset(id);
@@ -957,22 +976,38 @@ function ratioSvg(r, size = 24) {
  * ids: which presets to offer (or list: own entries {id, w, h, label, dash} and "-"); value: the selected id; onChange(id).
  * Returns the button, with .set(id).
  */
-function ratioPicker({ ids, list, value, onChange }) {
-  const items = list || RATIO_PRESETS.filter(r => r === "-" || ids.includes(r.id));
+function ratioPicker({ ids, list, value, onChange, mine = "any", toId }) {
+  const base = list || RATIO_PRESETS.filter(r => r === "-" || ids.includes(r.id));
+  // sizes added with "+": all of them, or (mine: "px") only pixel sizes; toId gives them an id the caller understands
+  const myItems = () => mine ? MyShapes.list().filter(s => mine === "any" || (mine === "px" ? s.unit === "px" : ["mm", "cm", "in"].includes(s.unit))).map(s => ({ ...MyShapes.preset(s), id: toId ? toId(s) : s.id, myId: s.id })) : [];
+  let items = base, clean = [];
   const find = id => items.find(r => r !== "-" && r.id === id);
-  ids = ids || items.filter(r => r !== "-").map(r => r.id);
-  const clean = items.filter((r, i) => r !== "-" || (i > 0 && items[i - 1] !== "-"));
-  while (clean.length && clean[clean.length - 1] === "-") clean.pop();
+  const fresh = () => {
+    const my = myItems();
+    items = my.length ? [...base, "-", ...my] : base;
+    clean = items.filter((r, i) => r !== "-" || (i > 0 && items[i - 1] !== "-"));
+    while (clean.length && clean[clean.length - 1] === "-") clean.pop();
+  };
+  fresh();
+  ids = ids || base.filter(r => r !== "-").map(r => r.id);
   const cur = el("span", { class: "ratio-cur" });
   const b = el("button", { class: "ratiobtn", type: "button", "aria-haspopup": "true" }, cur, icon("chevDown", 14));
   const show = () => { const r = find(value) || find(ids[0]); cur.replaceChildren(ratioSvg(r), el("span", {}, L(r.label))); };
   const pick = id => { value = id; show(); closeMenu(); b.focus(); onChange && onChange(id); };
   const open = () => {
     closeMenu();
+    fresh();
     const menu = el("div", { class: "menu floating ratiomenu", role: "listbox" });
     for (const r of clean) {
       if (r === "-") { menu.append(el("hr")); continue; }
-      menu.append(el("button", { type: "button", role: "option", class: (r.id === value ? "on" : "") + (r.wide ? " wide" : ""), "data-id": r.id, onclick: () => pick(r.id) }, ratioSvg(r), el("span", {}, L(r.label))));
+      const item = el("button", { type: "button", role: "option", class: (r.id === value ? "on" : "") + (r.wide ? " wide" : ""), "data-id": r.id, onclick: () => pick(r.id) }, ratioSvg(r), el("span", {}, L(r.label)));
+      if (r.myId) item.append(el("span", { class: "ratiodel", role: "button", title: t("remove"), onclick: e => {
+        e.stopPropagation();
+        MyShapes.remove(r.myId);
+        if (value === r.id) { value = ids[0]; show(); onChange && onChange(value); }
+        open();
+      } }, icon("x", 12)));
+      menu.append(item);
     }
     menu.addEventListener("keydown", e => {
       const bs = [...menu.querySelectorAll("button")], i = bs.indexOf(document.activeElement);
@@ -991,9 +1026,53 @@ function ratioPicker({ ids, list, value, onChange }) {
     requestAnimationFrame(() => { menu.classList.add("open"); (menu.querySelector("button.on") || menu.querySelector("button")).focus({ preventScroll: true }); });
   };
   b.onclick = e => { e.stopPropagation(); if (MENU.owner === b) closeMenu(); else open(); };
-  b.set = id => { value = id; show(); };
+  if (!mine) { b.set = id => { value = id; show(); }; show(); return b; }
+  const plus = el("button", { type: "button", class: "btn icon ratioplus", title: L({ zh: "自訂尺寸", en: "Add a size" }), onclick: e => {
+    e.stopPropagation();
+    if (MENU.owner === plus) return closeMenu();
+    shapeForm(plus, mine === "px" ? ["px"] : mine === "paper" ? ["cm", "mm", "in"] : ["ratio", "cm", "mm", "in", "px"], s => { fresh(); pick(toId ? toId(s) : s.id); });
+  } }, icon("plus", 16));
+  const wrap = el("span", { class: "ratiowrap" }, b, plus);
+  wrap.set = id => { value = id; show(); };
   show();
-  return b;
+  return wrap;
+}
+
+/** The small form behind "+": width, height, unit and an optional name; added(shape) once saved. */
+function shapeForm(anchor, units, added) {
+  closeMenu();
+  const UNIT = { ratio: { zh: "比例", en: "Ratio" }, cm: "cm", mm: "mm", in: { zh: "吋", en: "inch" }, px: "px" };
+  let unit = localStorage.getItem("yatb.shapes.unit");
+  if (!units.includes(unit)) unit = units[0];
+  const num = (v) => el("input", { type: "number", min: 0.01, step: "any", value: v, class: "short" });
+  const w = num(unit === "px" ? 1080 : 4), h = num(unit === "px" ? 1350 : 5);
+  const sep = el("span", { class: "unit" }, unit === "ratio" ? ":" : "×");
+  const name = el("input", { type: "text", placeholder: L({ zh: "名稱（可不填）", en: "Name (optional)" }) });
+  const seg = el("div", { class: "seg" }, units.map(u => el("button", { type: "button", class: u === unit ? "on" : "", onclick: e => {
+    unit = u; sep.textContent = u === "ratio" ? ":" : "×";
+    $$("button", seg).forEach(x => x.classList.toggle("on", x === e.currentTarget));
+  } }, L(UNIT[u]))));
+  const save = () => {
+    const W = parseFloat(w.value), H = parseFloat(h.value);
+    if (!(W > 0 && H > 0)) return (W > 0 ? h : w).focus();
+    localStorage.setItem("yatb.shapes.unit", unit);
+    const s = { w: W, h: H, unit, name: name.value.trim() };
+    s.id = MyShapes.add(s);
+    closeMenu();
+    added(s);
+  };
+  const menu = el("div", { class: "menu floating shapeform", onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); save(); } } },
+    units.length > 1 ? seg : null,
+    el("div", { class: "inp pair" }, w, sep, h),
+    name,
+    btn("check", L({ zh: "加入", en: "Add" }), save, "primary small"));
+  menu.addEventListener("click", e => e.stopPropagation());
+  document.body.append(menu);
+  const r = anchor.getBoundingClientRect(), mh = menu.offsetHeight, mw = menu.offsetWidth;
+  menu.style.top = (innerHeight - r.bottom >= mh + 12 ? r.bottom + 6 : Math.max(8, r.top - mh - 6)) + "px";
+  menu.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.right - mw)) + "px";
+  MENU.el = menu; MENU.owner = anchor; MENU.at = Date.now();
+  requestAnimationFrame(() => { menu.classList.add("open"); w.focus(); w.select(); });
 }
 
 /** A progress bar with a label; .set(p, label), .hide(). */

@@ -1422,7 +1422,7 @@ function framePicker() {
   const fw = fm && fm.w ? fm.w - fm.w % 2 : TL.canvas.w, fh = fm && fm.h ? fm.h - fm.h % 2 : TL.canvas.h;
   const list = [{ id: "auto", w: fw, h: fh, wide: true, label: L({ zh: "原比例", en: "Original" }) + ` · ${fw}×${fh}` }, "-",
     ...FRAMES.map(f => f === "-" ? f : (([w, h]) => ({ id: f[0], w, h, label: `${w}×${h}` }))(f[0].split("x").map(Number)))];
-  return ratioPicker({ list, value: TL.canvas.auto ? "auto" : TL.canvas.w + "x" + TL.canvas.h, onChange: id => {
+  return ratioPicker({ list, mine: "px", toId: s => Math.round(s.w / 2) * 2 + "x" + Math.round(s.h / 2) * 2, value: TL.canvas.auto ? "auto" : TL.canvas.w + "x" + TL.canvas.h, onChange: id => {
     pushUndo();
     if (id === "auto") { TL.canvas.auto = true; TL.canvas.w = fw; TL.canvas.h = fh; }
     else { const [w, h] = id.split("x").map(Number); TL.canvas.auto = false; TL.canvas.w = w; TL.canvas.h = h; }

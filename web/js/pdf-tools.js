@@ -6,6 +6,14 @@ const PDF = ".pdf,application/pdf";
 const IMG = "image/*,.heic,.heif";
 const PT_PER_MM = 72 / 25.4;
 const PAPER = { A4: [595.28, 841.89], A3: [841.89, 1190.55], A5: [419.53, 595.28], Letter: [612, 792] };
+/** A sheet in points: a named paper, or one of my sizes (cm, mm, inches). */
+function paperPt(id) {
+  if (PAPER[id]) return PAPER[id];
+  const r = ratioPreset(id);
+  return r && r.mm ? [r.w * 72 / 25.4, r.h * 72 / 25.4] : PAPER.A4;
+}
+/** Paper choices for the sheet pickers (drawn at their shapes; "+" adds own sizes). */
+const paperList = (...ids) => ids.map(id => id === "auto" ? { id, dash: true, label: { zh: "自動", en: "Auto" } } : id === "fit" ? { id, dash: true, label: { zh: "原尺寸", en: "Original size" } } : { id, w: PAPER[id][0], h: PAPER[id][1], label: id });
 const INK = ["#b23a2a", "#24508c", "#2f7d4f", "#b07b16", "#7a3e9d", "#2a8a8a"];
 
 const loadPdf = async file => PDFDocument.load(await readBytes(file), { ignoreEncryption: true, updateMetadata: false });
@@ -884,7 +892,7 @@ async function buildBooklet(bytes, o) {
   const out = await PDFDocument.create();
   const embs = await out.embedPdf(bytes, src.getPageIndices());
   let W, H;
-  if (o.paper === "auto") { const [w, h] = shownSize(srcPages[0]); W = 2 * w; H = h; } else [H, W] = PAPER[o.paper];
+  if (o.paper === "auto") { const [w, h] = shownSize(srcPages[0]); W = 2 * w; H = h; } else [H, W] = paperPt(o.paper);
   const put = (page, idx, left) => { if (idx < n) drawFitted(page, embs[idx], rotOf(srcPages[idx]), left ? 0 : W / 2, 0, W / 2, H); };
   for (let k = 0; k < N / 4; k++) {
     for (let [l, r] of [[N - 1 - 2 * k, 2 * k], [2 * k + 1, N - 2 - 2 * k]]) {
@@ -904,7 +912,7 @@ async function buildNup(bytes, o) {
   const embs = await out.embedPdf(bytes, src.getPageIndices());
   const [sw, sh] = shownSize(srcPages[0]);
   let [cols, rows] = { 2: [2, 1], 4: [2, 2], 6: [2, 3], 8: [2, 4], 9: [3, 3] }[per];
-  let [pw, ph] = PAPER[o.paper];
+  let [pw, ph] = paperPt(o.paper);
   if (per === 2) [pw, ph] = [ph, pw];
   if (sw > sh) { [cols, rows] = [rows, cols]; [pw, ph] = [ph, pw]; }
   const m = 14, cw = (pw - 2 * m) / cols, ch = (ph - 2 * m) / rows;
@@ -1078,7 +1086,7 @@ T("booklet").mount = previewTool(T("booklet"), {
   caption: (i) => L({ zh: `第 ${Math.floor(i / 2) + 1} 張・${i % 2 ? "背面" : "正面"}`, en: `Sheet ${Math.floor(i / 2) + 1} · ${i % 2 ? "back" : "front"}` }),
   note: { zh: "不足 4 的倍數會補空白頁。", en: "Blank pages fill up to a multiple of 4." },
   schema: [
-    { key: "paper", type: "select", label: { zh: "紙張", en: "Sheet" }, choices: [["A4", "A4"], ["A3", "A3"], ["Letter", "Letter"], ["auto", { zh: "自動", en: "Auto" }]] },
+    { key: "paper", type: "ratio", list: paperList("A4", "A3", "Letter", "auto"), mine: "paper", label: { zh: "紙張", en: "Sheet" } },
     { key: "rtl", type: "check", label: { zh: "右翻（直排書）", en: "Right-to-left" } },
     { key: "guide", type: "check", label: { zh: "對折記號", en: "Fold mark" } },
   ],
@@ -1088,7 +1096,7 @@ T("nup").mount = previewTool(T("nup"), {
   defaults: { per: "2", paper: "A4", border: false }, suffix: "_nup.pdf", build: buildNup,
   schema: [
     { key: "per", type: "select", dropdown: false, label: { zh: "每張幾頁", en: "Per sheet" }, choices: [["2", "2"], ["4", "4"], ["6", "6"], ["9", "9"]] },
-    { key: "paper", type: "select", label: { zh: "紙張", en: "Sheet" }, choices: [["A4", "A4"], ["A3", "A3"], ["Letter", "Letter"]] },
+    { key: "paper", type: "ratio", list: paperList("A4", "A3", "Letter"), mine: "paper", label: { zh: "紙張", en: "Sheet" } },
     { key: "border", type: "check", label: { zh: "邊框", en: "Borders" } },
   ],
 });
@@ -1131,7 +1139,7 @@ T("img2pdf").mount = simpleTool(T("img2pdf"), {
   accept: IMG, multiple: true, ordered: true, stageIcon: "imagesToPdf",
   defaults: { size: "A4", margin: 10, quality: 90 }, runLabel: { zh: "做成 PDF", en: "Make PDF" },
   schema: [
-    { key: "size", type: "select", label: { zh: "頁面", en: "Page" }, choices: [["A4", "A4"], ["fit", { zh: "原尺寸", en: "Original size" }]] },
+    { key: "size", type: "ratio", list: paperList("A4", "A5", "Letter", "fit"), mine: "paper", label: { zh: "頁面", en: "Page" } },
     { key: "margin", type: "number", label: { zh: "邊界", en: "Margin" }, min: 0, max: 50, unit: "mm" },
     { key: "quality", label: { zh: "JPEG 品質", en: "JPEG quality" }, type: "spectrum", min: 30, max: 100, marks: [50, 75, 90], ends: [{ zh: "檔案小", en: "Smaller" }, { zh: "清楚", en: "Sharper" }], reverse: true },
   ],
@@ -1153,7 +1161,7 @@ T("img2pdf").mount = simpleTool(T("img2pdf"), {
         const w = bmp.width * .75, h = bmp.height * .75;
         out.addPage([w + 2 * m, h + 2 * m]).drawImage(img, { x: m, y: m, width: w, height: h });
       } else {
-        let [W, H] = PAPER.A4;
+        let [W, H] = paperPt(o.size);
         if (bmp.width > bmp.height) [W, H] = [H, W];
         const s = Math.min((W - 2 * m) / bmp.width, (H - 2 * m) / bmp.height), w = bmp.width * s, h = bmp.height * s;
         out.addPage([W, H]).drawImage(img, { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h });
