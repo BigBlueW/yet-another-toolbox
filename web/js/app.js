@@ -248,6 +248,9 @@ function home() {
       c.classList.toggle("match", !!pending && okFile);
       if (okText && !c._fav) shown++;
     }
+    const extOk = !q || q.split(/\s+/).every(w => extCard._text.includes(w));
+    extCard.classList.toggle("hide", !extOk);
+    extCard.classList.toggle("dim", !!pending); // files dropped on the home page do not go to an outside website
     $$(".hsec, .hgroup", root).forEach(s => s.classList.toggle("hide", !$$(".hcard:not(.hide)", s).length));
     empty.style.display = shown ? "none" : "";
   };
@@ -260,6 +263,15 @@ function home() {
     filter();
   };
 
+  // an outside website for editing one image: a card like the others, drawn in blue, at the end of the image section
+  const extCard = el("a", { class: "hcard extcard", href: "https://www.photopea.com/", target: "_blank", rel: "noopener", style: { animationDelay: "500ms" } },
+    el("span", { class: "hicon" }, icon("photopea", 24)),
+    el("span", { class: "htitle" }, "Photopea", icon("external", 14)),
+    el("span", { class: "hdesc" }, L({ zh: "修單張圖片（外部網站）", en: "Edit a single image (an outside website)" })));
+  extCard._text = "photopea photoshop 修圖 編輯 圖片 edit image 外部";
+  const imageSec = section("image", 3);
+  [...imageSec.querySelectorAll(".hgrid")].pop().append(extCard);
+
   root.innerHTML = "";
   root.append(el("div", { class: "home" },
     el("div", { class: "home-hero" },
@@ -270,9 +282,7 @@ function home() {
     favSec,
     section("general", 1),
     section("pdf", 2),
-    section("image", 3,
-      el("p", { class: "home-foot" }, L({ zh: "要修單張圖片，可以用 ", en: "To edit a single image, try " }),
-        el("a", { href: "https://www.photopea.com/", target: "_blank", rel: "noopener" }, "Photopea ↗"), L({ zh: "（外部網站）。", en: " (an outside website)." }))),
+    imageSec,
     section("video", 4),
     empty,
     credits()));

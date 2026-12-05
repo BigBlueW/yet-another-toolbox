@@ -370,11 +370,17 @@ body.dragging .phover { display: none; }
 .hcard.dim { opacity: .35; filter: grayscale(1); }
 .hcard.match { border-color: var(--red); box-shadow: 0 0 0 2px rgba(178, 58, 42, .25), 3px 4px 0 var(--shade); }
 .home-empty { font-family: var(--kai); font-size: 20px; color: var(--ink-3); }
-.home-foot { margin-top: 14px; font-family: var(--kai); color: var(--blue); font-size: 16px; }
+/* a card that leads to an outside website: blue instead of red */
+a.hcard { text-decoration: none; color: inherit; }
+.hcard.extcard { border-color: rgba(31, 79, 181, .6); }
+.hcard.extcard .hicon { color: var(--blue); background: rgba(31, 79, 181, .1); }
+.hcard.extcard .htitle { display: flex; align-items: center; gap: 6px; }
+.hcard.extcard .htitle .ic { color: var(--blue); }
+.hcard.extcard:hover { border-color: var(--blue); }
+.hcard.extcard:hover .hicon { background: rgba(31, 79, 181, .18); }
 dialog.modal { max-width: 460px; text-align: left; }
 dialog.modal .modal-icon { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(243, 217, 122, .55); color: var(--red); margin-bottom: 12px; }
 dialog.modal p { color: var(--ink-2); line-height: 1.7; }
-.home-foot a { text-decoration: none; padding-bottom: 3px; background: var(--wave-red) repeat-x 0 100%; }
 .credits { margin-top: 46px; padding-top: 18px; position: relative; font-family: var(--mono); font-size: 12px; letter-spacing: .04em; color: var(--ink-3); }
 .credits::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--rule); filter: url(#sk); }
 .credits h4 { font-size: 12px; letter-spacing: .14em; color: var(--red); margin-bottom: 8px; }
@@ -694,7 +700,7 @@ body.dragging .favgrid .hcard { cursor: grabbing; }
 /* ---------------------------------------------------------------- layout polish: long names, English text, phones */
 /* long text never pushes a box wider than its parent */
 .hcard > *, .notice > div, .metafile, .cbcard, .xf-panel, .xf-box, .xf-status, .xf-allow, .home-dropped > span, .qgroup { min-width: 0; }
-.hdesc, .notice, .xf-status, .home-dropped span, .error, .res-note, .xf-empty, .setnote, .home-foot, .aside, .opt .hint { overflow-wrap: anywhere; }
+.hdesc, .notice, .xf-status, .home-dropped span, .error, .res-note, .xf-empty, .setnote, .aside, .opt .hint { overflow-wrap: anywhere; }
 code { overflow-wrap: anywhere; }
 .htitle { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; overflow-wrap: anywhere; }
 .fname { display: block; }
