@@ -835,6 +835,13 @@ nav#tabs button, .brand { white-space: nowrap; }
 .ratiomenu button { white-space: nowrap; }
 .ratiomenu button.on { background: rgba(243, 217, 122, .6); font-weight: 600; }
 .ratiomenu button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+/* crop frame: the picture, darkened outside the frame */
+.crop-wrap { position: relative; overflow: hidden; touch-action: none; user-select: none; box-shadow: 3px 4px 0 var(--shade); flex: none; }
+.livepv .crop-wrap canvas.crop-img { max-width: none; max-height: none; box-shadow: none; display: block; }
+.crop-frame { position: absolute; box-shadow: 0 0 0 9999px rgba(20, 16, 12, .55); outline: 1.5px solid #fff; cursor: move; }
+.crop-h { position: absolute; width: 14px; height: 14px; background: #fff; border: 1.5px solid var(--ink); border-radius: 3px; }
+.crop-h.nw { left: -7px; top: -7px; cursor: nwse-resize; } .crop-h.se { right: -7px; bottom: -7px; cursor: nwse-resize; }
+.crop-h.ne { right: -7px; top: -7px; cursor: nesw-resize; } .crop-h.sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
 .pvwrap { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 100%; }
 .pvwrap .rvcanvas { max-height: 56vh; width: auto; height: auto; }
 .inp.pair input { width: 78px; }

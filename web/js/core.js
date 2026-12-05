@@ -778,6 +778,61 @@ function optionsPanel(schema, opts, onChange) {
 /** "Other files" button for the line with the file's name. */
 const changeBtn = (accept, load) => btn("folder", t("change"), async () => load(await pickFiles(accept, false)), "ghost small");
 
+// ---------------------------------------------------------------- crop frame
+
+/**
+ * A picture with a frame on it: drag inside the frame to move it, a corner to resize it (kept at `ratio`, width/height,
+ * when given). rect {x, y, w, h} is in picture pixels (null: the largest frame in the middle); onChange(rect) after each drag.
+ * grid [cols, rows]: lines inside the frame. size: the longest side on screen. Returns the element, with .rect() and .setRatio(q).
+ */
+function cropBox(bmp, { ratio = null, rect = null, onChange, grid = null, size = 560 } = {}) {
+  const W = bmp.width, H = bmp.height, k = Math.min(1, size / Math.max(W, H)) || 1;
+  const c = el("canvas", { class: "crop-img" });
+  c.width = Math.round(W * k); c.height = Math.round(H * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  const box = el("div", { class: "crop-frame" }, ...["nw", "ne", "sw", "se"].map(h => el("span", { class: "crop-h " + h, "data-h": h })));
+  const wrap = el("div", { class: "crop-wrap", style: { width: c.width + "px", height: c.height + "px" } }, c, box);
+  const centred = q => { let w = W, h = W / q; if (h > H) { h = H; w = H * q; } return { x: (W - w) / 2, y: (H - h) / 2, w, h }; };
+  let r = rect ? { ...rect } : ratio ? centred(ratio) : { x: 0, y: 0, w: W, h: H };
+  const draw = () => {
+    Object.assign(box.style, { left: r.x * k + "px", top: r.y * k + "px", width: r.w * k + "px", height: r.h * k + "px" });
+    if (grid) {
+      const [cols, rows] = grid;
+      box.style.backgroundImage = [
+        cols > 1 ? `repeating-linear-gradient(to right, transparent 0 calc(${100 / cols}% - 1px), rgba(255,255,255,.9) calc(${100 / cols}% - 1px) ${100 / cols}%)` : "",
+        rows > 1 ? `repeating-linear-gradient(to bottom, transparent 0 calc(${100 / rows}% - 1px), rgba(255,255,255,.9) calc(${100 / rows}% - 1px) ${100 / rows}%)` : ""].filter(Boolean).join(",") || "none";
+    }
+  };
+  box.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    box.setPointerCapture(e.pointerId);
+    const h = e.target.dataset.h, r0 = { ...r }, sx = e.clientX, sy = e.clientY;
+    const move = ev => {
+      const dx = (ev.clientX - sx) / k, dy = (ev.clientY - sy) / k;
+      if (!h) { r.x = Math.max(0, Math.min(W - r.w, r0.x + dx)); r.y = Math.max(0, Math.min(H - r.h, r0.y + dy)); }
+      else {
+        // the opposite corner stays put
+        const ax = h.includes("w") ? r0.x + r0.w : r0.x, ay = h.includes("n") ? r0.y + r0.h : r0.y;
+        let w = Math.max(16 / k, r0.w + (h.includes("w") ? -dx : dx)), hh = Math.max(16 / k, r0.h + (h.includes("n") ? -dy : dy));
+        const maxW = h.includes("w") ? ax : W - ax, maxH = h.includes("n") ? ay : H - ay;
+        if (ratio) { if (w / hh > ratio) hh = w / ratio; else w = hh * ratio; const f = Math.min(1, maxW / w, maxH / hh); w *= f; hh *= f; }
+        else { w = Math.min(w, maxW); hh = Math.min(hh, maxH); }
+        r = { x: h.includes("w") ? ax - w : ax, y: h.includes("n") ? ay - hh : ay, w, h: hh };
+      }
+      draw();
+    };
+    const up = () => { box.removeEventListener("pointermove", move); box.removeEventListener("pointerup", up); onChange && onChange({ ...r }); };
+    box.addEventListener("pointermove", move);
+    box.addEventListener("pointerup", up);
+  });
+  draw();
+  wrap.rect = () => ({ ...r });
+  wrap.setRatio = q => { ratio = q; r = q ? centred(q) : { x: 0, y: 0, w: W, h: H }; draw(); };
+  wrap.setGrid = g => { grid = g; draw(); };
+  return wrap;
+}
+
 // ---------------------------------------------------------------- colour picker
 
 const hexOk = v => /^#?[0-9a-f]{6}$/i.test(v) || /^#?[0-9a-f]{3}$/i.test(v);

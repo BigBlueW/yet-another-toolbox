@@ -141,6 +141,9 @@ function resizeDraw(bmp, p, o, mime, f = 1) {
   return c;
 }
 
+/** The part of a picture picked with the crop frame, if it was picked for this shape (q = width / height). */
+const cropOf = (f, q) => (f._crop && Math.abs(f._crop.q - q) < 1e-3 ? f._crop : null);
+
 M("imgresize").mount = simpleTool(M("imgresize"), {
   accept: IMG, multiple: true, stageIcon: "resize", runLabel: { zh: "改尺寸", en: "Resize" },
   defaults: { mode: "fit", width: 1920, height: 0, percent: 50, ratio: "1:1", fill: "crop", pad: "white", padColor: "#ffffff", dpi: "300", long: 0, autoRot: false, format: "same", quality: 85 },
@@ -167,15 +170,27 @@ M("imgresize").mount = simpleTool(M("imgresize"), {
   },
   preview: async (files, o) => {
     const f = files[0], bmp = await openImage(f), p = resizePlan(bmp.width, bmp.height, o), out = imageOut(f, o.format);
+    const size = el("div", { class: "count" }, bmp.width + " × " + bmp.height + " → " + p.cw + " × " + p.ch + " px");
+    // one picture cropped to a shape: drag the frame to pick the part to keep
+    if (files.length === 1 && isShapeMode(o) && (o.fill || "crop") === "crop") {
+      const q = p.cw / p.ch, kept = cropOf(f, q);
+      const box = cropBox(bmp, { ratio: q, rect: kept, size: Math.min(560, innerWidth - 60), onChange: r => { f._crop = { ...r, q }; } });
+      if (!kept) f._crop = { ...box.rect(), q };
+      return el("div", { class: "pvwrap" }, box, size);
+    }
     const c = resizeDraw(bmp, p, o, out.mime, Math.min(1, 520 / Math.max(p.cw, p.ch)));
     c.className = "rvcanvas";
-    return el("div", { class: "pvwrap" }, c, el("div", { class: "count" }, bmp.width + " × " + bmp.height + " → " + p.cw + " × " + p.ch + " px"));
+    return el("div", { class: "pvwrap" }, c, size);
   },
   async run(files, o, progress) {
     const outs = [];
     for (let i = 0; i < files.length; i++) {
       const f = files[i], bmp = await openImage(f), out = imageOut(f, o.format);
-      const p = resizePlan(bmp.width, bmp.height, o), c = resizeDraw(bmp, p, o, out.mime);
+      const p = resizePlan(bmp.width, bmp.height, o);
+      // the part picked with the frame (one picture only)
+      const kept = files.length === 1 && isShapeMode(o) && (o.fill || "crop") === "crop" && cropOf(f, p.cw / p.ch);
+      if (kept) p.src = [kept.x, kept.y, kept.w, kept.h];
+      const c = resizeDraw(bmp, p, o, out.mime);
       outs.push({ name: baseName(f.name) + "_" + c.width + "x" + c.height + "." + out.ext, blob: await toBlob(c, out.mime, clampNum(o.quality, 1, 100, 85) / 100) });
       progress((i + 1) / files.length);
     }
