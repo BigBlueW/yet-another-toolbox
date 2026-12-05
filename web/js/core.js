@@ -186,11 +186,14 @@ function accepts(accept, f) {
   });
 }
 
-/** Options remembered between visits, per tool. */
+/** Tool options: kept while the page is open (going to another tool and back), not after a reload. */
+const PREFS = new Map();
 const Prefs = {
-  get(id, defs) { try { return { ...defs, ...JSON.parse(localStorage.getItem("yatb.opt." + id) || "{}") }; } catch (e) { return { ...defs }; } },
-  set(id, v) { localStorage.setItem("yatb.opt." + id, JSON.stringify(v)); },
+  get(id, defs) { return { ...defs, ...(PREFS.get(id) || {}) }; },
+  set(id, v) { PREFS.set(id, JSON.parse(JSON.stringify(v))); },
 };
+// earlier versions kept them in the browser: clear those
+Object.keys(localStorage).filter(k => k.startsWith("yatb.opt.")).forEach(k => localStorage.removeItem(k));
 
 // ---------------------------------------------------------------- local server
 
@@ -1119,11 +1122,15 @@ function ratioPicker({ ids, list, value, onChange, mine = "any", toId }) {
   return wrap;
 }
 
+/** The unit last used in the "+" form (for this visit only). */
+let SHAPE_UNIT = null;
+localStorage.removeItem("yatb.shapes.unit");
+
 /** The small form behind "+": width, height, unit and an optional name; added(shape) once saved. */
 function shapeForm(anchor, units, added) {
   closeMenu();
   const UNIT = { ratio: { zh: "比例", en: "Ratio" }, cm: "cm", mm: "mm", in: { zh: "吋", en: "inch" }, px: "px" };
-  let unit = localStorage.getItem("yatb.shapes.unit");
+  let unit = SHAPE_UNIT;
   if (!units.includes(unit)) unit = units[0];
   const num = (v) => el("input", { type: "number", min: 0.01, step: "any", value: v, class: "short" });
   const w = num(unit === "px" ? 1080 : 4), h = num(unit === "px" ? 1350 : 5);
@@ -1136,7 +1143,7 @@ function shapeForm(anchor, units, added) {
   const save = () => {
     const W = parseFloat(w.value), H = parseFloat(h.value);
     if (!(W > 0 && H > 0)) return (W > 0 ? h : w).focus();
-    localStorage.setItem("yatb.shapes.unit", unit);
+    SHAPE_UNIT = unit;
     const s = { w: W, h: H, unit, name: name.value.trim() };
     s.id = MyShapes.add(s);
     closeMenu();

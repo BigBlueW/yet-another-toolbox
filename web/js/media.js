@@ -71,19 +71,9 @@ function drawScaled(bmp, sx, sy, sw, sh, w, h, mime) {
 
 // ---------------------------------------------------------------- batch resize
 
-try { // an older version had "Crop to ratio" as a mode of its own; it is now part of "Target shape"
-  const k = "yatb.opt.imgresize", s = JSON.parse(localStorage.getItem(k) || "{}");
-  if (s.mode === "ratio") { s.mode = "shape"; localStorage.setItem(k, JSON.stringify(s)); }
-  // "Custom ratio" and "Exact pixels" are now sizes of one's own (the "+" beside the shapes)
-  if (s.ratio === "custom" || s.ratio === "px") {
-    const px = s.ratio === "px";
-    s.ratio = MyShapes.add({ w: +(px ? s.ew : s.rw) || (px ? 1080 : 4), h: +(px ? s.eh : s.rh) || (px ? 1350 : 5), unit: px ? "px" : "ratio", name: "" });
-    localStorage.setItem(k, JSON.stringify(s));
-  }
-} catch (e) { /* no stored options */ }
 
 const RESIZE_SHAPES = ["a4p", "a4l", "a5p", "a5l", "ltp", "ltl", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "1:1", "in3x5", "in4x6", "in5x7", "in8x10", "id1", "id2", "us2"];
-const isShapeMode = o => o.mode === "shape" || o.mode === "ratio";
+const isShapeMode = o => o.mode === "shape";
 
 /** Where the picture goes: the canvas size (cw, ch), the part of the source used and where it is drawn. */
 function resizePlan(W, H, o) {
