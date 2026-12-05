@@ -144,8 +144,11 @@ function signaturePad() {
       if (keep.checked) await Stickers.add(new File([result], L({ zh: "簽名", en: "signature" }) + ".png", { type: "image/png" }), { kind: "sign" });
       d.close();
     };
-    const colors = el("div", { class: "seg" }, [["#1d2a4a", { zh: "深藍", en: "Navy" }], ["#111111", { zh: "黑", en: "Black" }], ["#1f4fb5", { zh: "藍", en: "Blue" }]].map(([v, lab], i) =>
-      el("button", { class: i ? "" : "on", onclick: e => { color = v; $$("button", colors).forEach(b => b.classList.toggle("on", b === e.currentTarget)); } }, L(lab))));
+    // three usual inks, or any colour from the picker
+    const pick = colorPicker(color, null, v => { color = v; $$("button", seg).forEach(b => b.classList.remove("on")); });
+    const seg = el("div", { class: "seg" }, [["#1d2a4a", { zh: "深藍", en: "Navy" }], ["#111111", { zh: "黑", en: "Black" }], ["#1f4fb5", { zh: "藍", en: "Blue" }]].map(([v, lab], i) =>
+      el("button", { class: i ? "" : "on", onclick: e => { color = v; pick.setValue(v); $$("button", seg).forEach(b => b.classList.toggle("on", b === e.currentTarget)); } }, L(lab))));
+    const colors = el("div", { class: "signcolors" }, seg, pick);
     const d = modal(
       el("h3", {}, L({ zh: "簽名", en: "Signature" })),
       saved,

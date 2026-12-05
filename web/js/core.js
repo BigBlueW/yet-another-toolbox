@@ -751,13 +751,7 @@ function optionsPanel(schema, opts, onChange) {
       show();
       return box2;
     }
-    if (o.type === "color") {
-      // while the picker is open only o.live (if any) sees the colour; it is set when the picker is closed
-      const c = el("input", { type: "color", value: opts[o.key] || "#000000",
-        oninput: () => { if (o.live) o.live(c.value); },
-        onchange: () => set(o, c.value) });
-      return el("div", { class: "inp" }, c);
-    }
+    if (o.type === "color") return el("div", { class: "inp" }, colorPicker(opts[o.key] || "#000000", v => { if (o.live) o.live(v); }, v => set(o, v)));
     // a password box that browsers do not offer to save: text drawn as dots (where that is supported)
     const dots = o.type === "password" && CSS.supports("-webkit-text-security", "disc");
     const i = el("input", {
@@ -783,6 +777,136 @@ function optionsPanel(schema, opts, onChange) {
 
 /** "Other files" button for the line with the file's name. */
 const changeBtn = (accept, load) => btn("folder", t("change"), async () => load(await pickFiles(accept, false)), "ghost small");
+
+// ---------------------------------------------------------------- colour picker
+
+const hexOk = v => /^#?[0-9a-f]{6}$/i.test(v) || /^#?[0-9a-f]{3}$/i.test(v);
+function hexToRgb(h) {
+  h = h.replace("#", "");
+  if (h.length === 3) h = [...h].map(c => c + c).join("");
+  return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+}
+const rgbToHex = (r, g, b) => "#" + [r, g, b].map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx];
+}
+function hsvToRgb(h, s, v) {
+  const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return [f(5) * 255, f(3) * 255, f(1) * 255];
+}
+
+/**
+ * A colour swatch. Hovering it (or tapping, on touch) opens a panel: saturation/brightness square, hue bar,
+ * R G B and hex boxes, and an eyedropper where the browser has one. live(hex) while dragging; change(hex) when a colour is set.
+ */
+function colorPicker(value, live, change) {
+  let hex = hexOk(value) ? (value[0] === "#" ? value : "#" + value).toLowerCase() : "#000000";
+  let [h, s, v] = rgbToHsv(...hexToRgb(hex));
+  const sw = el("button", { type: "button", class: "cswatch", title: hex }, el("span", { style: { background: hex } }));
+  let pop = null, leaveTimer = 0, dragging = false, picking = false, setTimer = 0, hoverAt = 0;
+
+  const emit = final => {
+    sw.firstChild.style.background = hex; sw.title = hex;
+    live && live(hex);
+    clearTimeout(setTimer);
+    // while dragging the colour is set a few times a second; at the end it is set at once
+    if (final) change(hex); else setTimer = setTimeout(() => change(hex), 120);
+  };
+  const fromHsv = final => { hex = rgbToHex(...hsvToRgb(h, s, v)); sync(); emit(final); };
+  const fromHex = (x, final) => { if (!hexOk(x)) return; hex = rgbToHex(...hexToRgb(x)); [h, s, v] = rgbToHsv(...hexToRgb(hex)); sync(true); emit(final); };
+
+  let sq, dot, hue, knob, inR, inG, inB, inHex;
+  const sync = keepTyping => {
+    if (!pop) return;
+    sq.style.background = `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${h} 100% 50%))`;
+    dot.style.left = s * 100 + "%"; dot.style.top = (1 - v) * 100 + "%"; dot.style.background = hex;
+    knob.style.left = h / 360 * 100 + "%";
+    const [r, g, b] = hexToRgb(hex), act = document.activeElement;
+    [[inR, r], [inG, g], [inB, b]].forEach(([i, n]) => { if (i !== act) i.value = n; });
+    if (inHex !== act || !keepTyping) inHex.value = hex.slice(1);
+  };
+  const drag = (elem, onPos) => elem.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    elem.setPointerCapture(e.pointerId);
+    dragging = true;
+    const at = ev => { const r = elem.getBoundingClientRect(); onPos(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height))); };
+    at(e);
+    const mv = ev => at(ev);
+    const up = () => { elem.removeEventListener("pointermove", mv); elem.removeEventListener("pointerup", up); dragging = false; emit(true); };
+    elem.addEventListener("pointermove", mv);
+    elem.addEventListener("pointerup", up);
+  });
+  const place = () => {
+    const r = sw.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+    let x = r.left, y = r.bottom + 6;
+    if (x + pw > innerWidth - 8) x = innerWidth - 8 - pw;
+    if (y + ph > innerHeight - 8) y = Math.max(8, r.top - 6 - ph);
+    pop.style.left = Math.max(8, x) + "px"; pop.style.top = y + "px";
+  };
+  const open = () => {
+    clearTimeout(leaveTimer);
+    if (pop) return;
+    sq = el("div", { class: "cp-sq" }, dot = el("span", { class: "cp-dot" }));
+    hue = el("div", { class: "cp-hue" }, knob = el("span", { class: "cp-knob" }));
+    drag(sq, (x, y) => { s = x; v = 1 - y; fromHsv(false); });
+    drag(hue, x => { h = Math.min(359.9, x * 360); fromHsv(false); });
+    const num = () => el("input", { type: "number", min: 0, max: 255, class: "cp-n", oninput: () => {
+      const vals = [inR, inG, inB].map(i => Math.max(0, Math.min(255, parseInt(i.value, 10) || 0)));
+      fromHex(rgbToHex(...vals), true);
+    } });
+    inR = num(); inG = num(); inB = num();
+    inHex = el("input", { type: "text", class: "cp-hex", maxlength: 7, spellcheck: "false", oninput: () => fromHex(inHex.value.trim(), true) });
+    const row = el("div", { class: "cp-row" },
+      el("label", {}, el("span", {}, "R"), inR), el("label", {}, el("span", {}, "G"), inG), el("label", {}, el("span", {}, "B"), inB),
+      el("label", { class: "cp-hexl" }, el("span", {}, "#"), inHex));
+    const tools = el("div", { class: "cp-tools" });
+    if (window.EyeDropper) tools.append(btn("pipette", L({ zh: "吸色", en: "Pick from screen" }), async () => {
+      picking = true;
+      try { const r = await new EyeDropper().open(); fromHex(r.sRGBHex, true); } catch (e) { /* cancelled */ }
+      picking = false;
+    }, "ghost small"));
+    pop = el("div", { class: "cpop" }, sq, hue, row, tools);
+    pop.addEventListener("pointerenter", () => clearTimeout(leaveTimer));
+    pop.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") leaveSoon(); });
+    // shown on the top layer where the browser can (so a dialog does not clip it); inside a dialog it stays a part of it
+    (sw.closest("dialog") || document.body).append(pop);
+    if (pop.showPopover) { pop.popover = "manual"; pop.showPopover(); }
+    sync();
+    place();
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", esc, true);
+  };
+  const close = () => {
+    clearTimeout(leaveTimer);
+    if (!pop) return;
+    pop.remove(); pop = null;
+    document.removeEventListener("pointerdown", outside, true);
+    document.removeEventListener("keydown", esc, true);
+  };
+  // the mouse leaving closes it after a moment (not while dragging, typing in it or picking from the screen)
+  const leaveSoon = () => {
+    clearTimeout(leaveTimer);
+    leaveTimer = setTimeout(() => {
+      if (!pop || dragging || picking || pop.contains(document.activeElement) || pop.matches(":hover") || sw.matches(":hover")) return;
+      close();
+    }, 280);
+  };
+  const outside = e => { if (pop && !pop.contains(e.target) && !sw.contains(e.target)) close(); };
+  const esc = e => { if (e.key === "Escape" && pop) { e.preventDefault(); e.stopPropagation(); close(); sw.focus(); } };
+  // a mouse opens it by pointing at it; a finger or pen by tapping
+  sw.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { if (!pop) hoverAt = performance.now(); open(); } });
+  sw.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") leaveSoon(); });
+  sw.addEventListener("click", () => (pop && performance.now() - hoverAt > 600 ? close() : open()));
+  // a swatch taken off the page takes its panel with it
+  const gone = new MutationObserver(() => { if (pop && !sw.isConnected) { close(); gone.disconnect(); } });
+  sw.addEventListener("pointerenter", () => gone.observe(document.body, { childList: true, subtree: true }), { once: true });
+  sw.setValue = x => { if (hexOk(x)) { hex = rgbToHex(...hexToRgb(x)); [h, s, v] = rgbToHsv(...hexToRgb(hex)); sw.firstChild.style.background = hex; sw.title = hex; sync(); } };
+  return sw;
+}
 
 // ---------------------------------------------------------------- shape / ratio picker (PDF crop, batch resize)
 
