@@ -1,10 +1,5 @@
 # Yet Another Toolbox
 
-A toolbox that runs in your browser and keeps your files on your own computer: PDF tools, image and video tools,
-and a small video editor with subtitles. Yes, many tools like this exist; this one is built for my own needs.
-
-**Web version: <https://bigbluew.github.io/yet-another-toolbox/>**
-
 <details>
 <summary><b>中文說明</b> — 點擊展開</summary>
 
@@ -58,6 +53,11 @@ sudo apt install ghostscript ffmpeg imagemagick mupdf-tools
 檔案不會上傳到網路。頁面只跟 `yatb.py` 開的伺服器溝通，伺服器結束時會刪掉工作檔。
 
 </details>
+
+A toolbox that runs in your browser and keeps your files on your own computer: PDF tools, image and video tools,
+and a small video editor with subtitles. Yes, many tools like this exist; this one is built for my own needs.
+
+**Web version: <https://bigbluew.github.io/yet-another-toolbox/>**
 
 ## Features
 
