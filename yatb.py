@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Yet Another Toolbox: a local web toolbox for PDFs, images and videos.
 
-Run this file, and it opens the toolbox in your browser. Everything stays on this computer: the page talks only
-to this small server on 127.0.0.1, which runs Ghostscript and ffmpeg for the jobs a browser cannot do itself.
+Run this file and open the address it prints (it offers to open the browser for you). Everything stays on this
+computer: the page talks only to this small server on 127.0.0.1, which runs Ghostscript and ffmpeg for the jobs a
+browser cannot do itself.
 With --host it can also serve other devices on your network (see --allow). Only the Python standard library is used.
 """
 import argparse
@@ -15,12 +16,12 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import tempfile
 import threading
-import time
 import urllib.parse
 import urllib.request
 import uuid
@@ -36,9 +37,7 @@ WORK = tempfile.mkdtemp(prefix="yatb-")
 FILES = {}  # id -> {"path", "name"}
 JOBS = {}  # id -> {"state", "progress", "outputs", "error"}
 LOCK = threading.Lock()
-LAST_PING = [0.0]  # when a page last said it is open (0 = no page yet)
 STATIC = [False]  # --static: serve the page like a static site
-IDLE_STOP = 180  # seconds without any open page before the server stops by itself
 # --host / --allow: who may use this server. Loopback is always allowed. Other devices ("remote") may use the tools,
 # but not what reaches beyond the uploaded files: reading a path on this computer, installing or choosing programs
 # for the AI part, or stopping the server.
@@ -1165,9 +1164,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send_json(peaks(body["id"]))
             if url.path == "/api/thumbs":
                 return self.send_json({"pages": thumbs(body["id"], int(num(body.get("dpi"), 10, 150, 40)))})
-            if url.path == "/api/ping":
-                LAST_PING[0] = time.time()
-                return self.send_json({"ok": True})
             if url.path == "/api/quit":
                 self.send_json({"ok": True})
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
@@ -1213,8 +1209,8 @@ def own_addresses():
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--port", type=int, default=8765)
-    ap.add_argument("--no-browser", action="store_true", help="do not open the browser")
-    ap.add_argument("--keep", action="store_true", help="keep running after the last page is closed")
+    for old in ("--no-browser", "--keep"):  # no longer needed (it always keeps running and asks about the browser)
+        ap.add_argument(old, action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--static", action="store_true",
                     help="show the page as the web version (GitHub Pages) would: tools that need this server are locked")
     ap.add_argument("--host", default="127.0.0.1",
@@ -1261,19 +1257,27 @@ def main():
               "and Quit work only here.")
     if missing:
         print("Not found (some tools will not work): " + ", ".join(missing))
-    print("Press Ctrl+C to quit." + ("" if args.keep else " It also stops a few minutes after the page is closed."))
-    if not args.keep:
-        def watch():
-            while True:
-                time.sleep(15)
-                busy = any(j["state"] == "running" for j in JOBS.values())
-                if LAST_PING[0] and not busy and time.time() - LAST_PING[0] > IDLE_STOP:
-                    print("The page was closed; stopping.")
-                    srv.shutdown()
-                    return
-        threading.Thread(target=watch, daemon=True).start()
-    if not args.no_browser:
-        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    print("Runs until you press Ctrl+C or close this terminal.", flush=True)
+
+    def stop(*_):
+        raise KeyboardInterrupt
+    for name in ("SIGHUP", "SIGTERM"):  # closing the terminal: still clean up the working files
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), stop)
+
+    asking = [False]
+
+    def ask():
+        asking[0] = True
+        try:
+            answer = input("Open it in the browser? [y/N] ")
+            asking[0] = False
+            if answer.strip().lower() in ("y", "yes"):
+                webbrowser.open(url)
+        except (EOFError, OSError):
+            pass
+    if sys.stdin and sys.stdin.isatty():
+        threading.Thread(target=ask, daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -1281,7 +1285,11 @@ def main():
     finally:
         srv.server_close()
         shutil.rmtree(WORK, ignore_errors=True)
-        print("Bye.")
+        try:
+            print(("\n" if asking[0] else "") + "Bye.", flush=True)
+        except OSError:  # the terminal is already gone
+            pass
+        os._exit(0)  # do not wait for the browser question still reading the terminal
 
 
 if __name__ == "__main__":

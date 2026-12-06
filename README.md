@@ -21,7 +21,7 @@
 python3 yatb.py
 ```
 
-會自動打開瀏覽器（`http://127.0.0.1:8765/`）。按 Ctrl+C 結束，關掉網頁幾分鐘後也會自己結束。Windows 雙擊 `yatb.bat`。
+終端機會印出網址（`http://127.0.0.1:8765/`），並問要不要打開瀏覽器：輸入 `y` 就打開，其他或不理它就只在背景跑。一直跑到按 Ctrl+C 或關掉終端機。Windows 雙擊 `yatb.bat`。
 
 需要 Python 3.8 以上（只用標準函式庫）、Ghostscript、ffmpeg；ImageMagick 和 MuPDF 可選。Ubuntu：
 
@@ -36,13 +36,11 @@ sudo apt install ghostscript ffmpeg imagemagick mupdf-tools
 | 選項 | 作用 |
 |---|---|
 | `--port 8765` | 埠號（被占用就往後找） |
-| `--no-browser` | 不自動打開瀏覽器 |
-| `--keep` | 關掉網頁後不要自己結束 |
 | `--static` | 用網頁版的樣子顯示（需要伺服器的工具會鎖住） |
 | `--host 0.0.0.0` | 讓同網路的其他裝置也能用（也可以填這台電腦的某個位址，例如 Tailscale） |
 | `--allow 192.168.1.0/24` | 搭配 `--host`：允許連線的網段，用逗號分隔；預設是私有網路（區網和 Tailscale） |
 
-用 `--host` 時，其他裝置可以用所有工具處理自己放進來的檔案；但讀這台電腦裡的路徑、安裝元件、關掉伺服器只能在這台電腦上做。沒有登入，所以 `--allow` 只放信得過的網路。沒有螢幕的機器加 `--no-browser --keep`。
+用 `--host` 時，其他裝置可以用所有工具處理自己放進來的檔案；但讀這台電腦裡的路徑、安裝元件、關掉伺服器只能在這台電腦上做。沒有登入，所以 `--allow` 只放信得過的網路。
 
 ### 網頁版
 
@@ -75,8 +73,9 @@ and a small video editor with subtitles. Yes, many tools like this exist; this o
 python3 yatb.py
 ```
 
-It opens the toolbox in your browser (`http://127.0.0.1:8765/`). Press Ctrl+C to stop; it also stops a few minutes
-after you close the page. On Windows, double-click `yatb.bat`.
+It prints the address (`http://127.0.0.1:8765/`) and asks whether to open it in your browser: type `y` to open it;
+anything else, or no answer, just keeps it running. It runs until you press Ctrl+C or close the terminal. On Windows,
+double-click `yatb.bat`.
 
 Needs Python 3.8+ (standard library only), Ghostscript and ffmpeg; ImageMagick and MuPDF are optional. On Ubuntu:
 
@@ -91,15 +90,13 @@ Speech to text is an optional component, installed from the gear at the top righ
 | Option | What it does |
 |---|---|
 | `--port 8765` | port (the next free one is used if it is taken) |
-| `--no-browser` | do not open the browser |
-| `--keep` | keep running after the page is closed |
 | `--static` | show the page as the web version would (tools that need the server are locked) |
 | `--host 0.0.0.0` | let other devices on your network use it (or give one address of this computer, e.g. Tailscale) |
 | `--allow 192.168.1.0/24` | with `--host`: comma-separated networks that may connect; default: private networks (LAN, Tailscale) |
 
 With `--host`, other devices can use every tool on the files they add; reading paths on this computer, installing
 components and stopping the server work only on this computer. There is no login, so keep `--allow` to networks you
-trust. On a machine without a screen, add `--no-browser --keep`.
+trust.
 
 ## Web version
 

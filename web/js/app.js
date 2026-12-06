@@ -388,9 +388,6 @@ setLang(LANG);
 (async () => {
   if (LOCAL) {
     try { CAPS = await API.get("/api/caps"); } catch (e) { /* server gone */ }
-    // tell the server this page is still open (it stops by itself a while after the last page closes)
-    setInterval(() => API.post("/api/ping").catch(() => {}), 20000);
-    API.post("/api/ping").catch(() => {});
   }
   const [tab, tool] = location.hash.slice(1).split("?")[0].split("/");
   App.open(tab || "home", tool);
