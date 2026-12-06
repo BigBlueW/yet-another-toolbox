@@ -1176,6 +1176,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 def free_port(start, host="127.0.0.1"):
     for p in range(start, start + 50):
         with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET) as s:
+            if os.name != "nt":  # like the server itself: a port still in TIME_WAIT after the last run counts as free
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 s.bind((host, p))
                 return p
@@ -1233,6 +1235,9 @@ def main():
     elif args.allow:
         raise SystemExit("--allow needs --host (e.g. --host 0.0.0.0)")
     port = free_port(args.port, host)
+    if port != args.port:
+        print(f"Port {args.port} is in use (is the toolbox already running?), so this one uses {port}. "
+              "Favourites, fonts, signatures and stickers are kept per address, so they do not carry over.", flush=True)
     class Server(http.server.ThreadingHTTPServer):
         address_family = socket.AF_INET6 if ":" in host else socket.AF_INET
 
