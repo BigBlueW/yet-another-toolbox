@@ -29,7 +29,25 @@ Needs:
 On Ubuntu: `sudo apt install ghostscript ffmpeg imagemagick mupdf-tools`.
 
 Nothing is uploaded to the internet. The page talks only to the small server started by `yatb.py`, which listens on
-127.0.0.1 only and asks for a random key on every request. Its working files are deleted when it stops.
+127.0.0.1 only (unless you start it with `--host`, below) and asks for a random key on every request. Its working files are deleted when it stops.
+
+### From other devices on your network
+
+```
+python3 yatb.py --host 0.0.0.0                 # every network of this computer
+python3 yatb.py --host 100.101.102.103            # only one of its addresses (e.g. Tailscale)
+python3 yatb.py --host 0.0.0.0 --allow 192.168.1.0/24
+```
+
+It prints the addresses to open on the other devices (`http://<this computer>:8765/`). Who may connect: this computer, plus
+the networks in `--allow` (default: private networks, i.e. home/office LANs and Tailscale: `10.0.0.0/8`, `172.16.0.0/12`,
+`192.168.0.0/16`, `100.64.0.0/10`, and the IPv6 equivalents). Everyone else gets "403".
+
+Other devices can use every tool with the files they drop in. Three things work only on the computer running `yatb.py`,
+because they reach beyond the uploaded files: reading a pasted file path, installing or choosing programs in
+**Settings → Components**, and stopping the server. Pasted links from other devices must point to public sites.
+There is no login: anyone on an allowed network who opens the address can use it, so keep `--allow` to networks you trust.
+On a machine without a screen, add `--no-browser --keep`. On Windows, the firewall may ask whether to allow Python.
 
 ### Without the server
 
@@ -159,6 +177,8 @@ in `workers/` run in that environment and report progress to the page.
 一個在瀏覽器裡用的工具箱，檔案都留在自己電腦上。
 
 **啟動**：`python3 yatb.py`，會自動打開瀏覽器。按 Ctrl+C 結束；關掉網頁幾分鐘後也會自己結束（加 `--keep` 就不會）。Windows 雙擊 `yatb.bat`。
+
+**讓同網路的其他裝置用**：`python3 yatb.py --host 0.0.0.0`（這台電腦所有網路）或 `--host 100.101.102.103`（只開其中一個位址，例如 Tailscale）。啟動時會印出其他裝置要開的網址。能連的只有這台電腦和 `--allow` 列的網段（預設是私有網路：家裡／辦公室的區網和 Tailscale），例如 `--allow 192.168.1.0/24` 只讓那個區網連。其他裝置可以用所有工具處理自己拖進來的檔案；但讀這台電腦裡的路徑、在「設定 → 元件」安裝或指定程式、關掉伺服器，只能在執行 `yatb.py` 的那台電腦上做，從其他裝置貼的連結也只能是公開網站。沒有登入，允許的網段裡誰打開網址都能用，所以 `--allow` 只放信得過的網路。沒有螢幕的機器加 `--no-browser --keep`。
 
 **需要**：Python 3（不用另外裝套件）、Ghostscript、ffmpeg。有裝 MuPDF（`mutool`）的話，塗黑只會刪掉框裡的內容。Ubuntu：`sudo apt install ghostscript ffmpeg imagemagick mupdf-tools`。
 

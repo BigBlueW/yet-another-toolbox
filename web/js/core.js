@@ -637,6 +637,8 @@ function pastedSources(text) {
 /** A pasted link or path -> a File (the local server fetches it; the web version can only fetch links that allow it). */
 async function fetchSource(src) {
   if (LOCAL) {
+    if (CAPS && CAPS.remote && !/^https?:/i.test(src))
+      throw new Error(L({ zh: "這台裝置是透過網路連進來的，讀不到那台電腦裡的路徑；請把檔案拖進來", en: "This device is connected over the network and cannot read paths on that computer; drop the file instead" }));
     let r;
     try { r = await API.post("/api/grab", { src }); }
     catch (e) { throw new Error(L({ zh: "讀不到這個檔案或連結", en: "Could not get that file or link" }) + "（" + e.message + "）"); }

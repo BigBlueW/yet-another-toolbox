@@ -3,11 +3,12 @@
 
 Run this file, and it opens the toolbox in your browser. Everything stays on this computer: the page talks only
 to this small server on 127.0.0.1, which runs Ghostscript and ffmpeg for the jobs a browser cannot do itself.
-Only the Python standard library is used.
+With --host it can also serve other devices on your network (see --allow). Only the Python standard library is used.
 """
 import argparse
 import array
 import http.server
+import ipaddress
 import json
 import mimetypes
 import os
@@ -38,6 +39,12 @@ LOCK = threading.Lock()
 LAST_PING = [0.0]  # when a page last said it is open (0 = no page yet)
 STATIC = [False]  # --static: serve the page like a static site
 IDLE_STOP = 180  # seconds without any open page before the server stops by itself
+# --host / --allow: who may use this server. Loopback is always allowed. Other devices ("remote") may use the tools,
+# but not what reaches beyond the uploaded files: reading a path on this computer, installing or choosing programs
+# for the AI part, or stopping the server.
+NET = {"host": "127.0.0.1", "allow": [], "names": set()}
+PRIVATE_NETS = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7", "fe80::/10"]
+LOCAL_ONLY = {"/api/ai/install", "/api/ai/remove", "/api/ai/python", "/api/quit"}
 mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("image/svg+xml", ".svg")
 
@@ -92,9 +99,43 @@ def stem(fid):
 GRAB_MAX = 4 << 30  # largest file a pasted link may download (4 GB)
 
 
-def grab(src):
+def ip_of(text):
+    try:
+        ip = ipaddress.ip_address(text.split("%")[0])
+    except ValueError:
+        return None
+    return ip.ipv4_mapped or ip if ip.version == 6 else ip
+
+
+def public_url(url):
+    """Refuse links whose host is this computer or another private address (asked by a device on the network)."""
+    host = urllib.parse.urlparse(url).hostname or ""
+    try:
+        addrs = {a[4][0] for a in socket.getaddrinfo(host, None)}
+    except OSError:
+        raise ValueError("cannot find " + host)
+    if not addrs or not all(ip_of(a) and ip_of(a).is_global for a in addrs):
+        raise ValueError("links to this computer or the local network only work on the computer running yatb")
+
+
+class PublicRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        public_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def open_url(req, remote):
+    if not remote:
+        return urllib.request.urlopen(req, timeout=30)
+    public_url(req.full_url)
+    return urllib.request.build_opener(PublicRedirect).open(req, timeout=30)
+
+
+def grab(src, remote=False):
     """A pasted link or file path -> a registered file (links are downloaded here, so other sites' rules do not matter)."""
     src = src.strip().strip('"').strip("'")
+    if remote and not re.match(r"https?://", src, re.I):
+        raise ValueError("file paths only work on the computer running yatb; drop the file instead")
     if src.startswith("file://"):
         src = urllib.parse.unquote(urllib.parse.urlparse(src).path)
         if os.name == "nt" and re.match(r"/[A-Za-z]:", src):
@@ -105,7 +146,7 @@ def grab(src):
             raise ValueError("not a file: " + src)
         return register(os.path.abspath(path), os.path.basename(path))
     req = urllib.request.Request(src, headers={"User-Agent": "Mozilla/5.0 (yet-another-toolbox)"})
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with open_url(req, remote) as r:
         name = ""
         m = re.search(r"filename\*=UTF-8''([^;]+)|filename=\"?([^\";]+)", r.headers.get("Content-Disposition") or "", re.I)
         if m:
@@ -135,13 +176,13 @@ def grab(src):
 PAGE_MAX = 30 << 20  # largest web page /api/page reads (30 MB)
 
 
-def fetch_page(src):
+def fetch_page(src, remote=False):
     """A web page link -> {url, html}: downloaded here (other sites' CORS rules do not matter) and decoded with its own charset."""
     src = src.strip().strip('"').strip("'")
     if not re.match(r"https?://", src, re.I):
         raise ValueError("not a web link: " + src)
     req = urllib.request.Request(src, headers={"User-Agent": "Mozilla/5.0 (yet-another-toolbox)", "Accept": "text/html,*/*;q=0.8"})
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with open_url(req, remote) as r:
         raw = r.read(PAGE_MAX + 1)
         if len(raw) > PAGE_MAX:
             raise ValueError("page too large")
@@ -951,9 +992,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    def client_ip(self):
+        return ip_of(self.client_address[0])
+
+    def remote(self):
+        ip = self.client_ip()
+        return not (ip and ip.is_loopback)
+
     def host_ok(self):
-        host = (self.headers.get("Host") or "").split(":")[0]
-        return host in ("127.0.0.1", "localhost")
+        """Who is asking (loopback or an allowed network) and under which name (stops DNS-rebinding pages)."""
+        ip = self.client_ip()
+        if not ip or not (ip.is_loopback or any(ip in n for n in NET["allow"])):
+            return False
+        host = (self.headers.get("Host") or "").strip()
+        host = host[1:host.index("]")] if host.startswith("[") and "]" in host else host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+        if host in ("127.0.0.1", "localhost"):
+            return True
+        return bool(NET["allow"]) and (ip_of(host) is not None or host.lower() in NET["names"])
 
     def send_json(self, obj, code=200):
         body = json.dumps(obj).encode()
@@ -983,7 +1038,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if url.path == "/api/caps":
                 return self.send_json(dict({"gs": bool(GS), "ffmpeg": bool(FFMPEG),
                                             "magick": bool(MAGICK), "mutool": bool(MUTOOL),
-                                            "pdfcrypt": bool(MUTOOL or GS)}, **yatb_ai.available()))
+                                            "pdfcrypt": bool(MUTOOL or GS), "remote": self.remote()}, **yatb_ai.available()))
             if url.path == "/api/ai/status":
                 return self.send_json(yatb_ai.status({"gs": GS, "ffmpeg": FFMPEG, "mutool": MUTOOL}))
             m = re.fullmatch(r"/api/job/(\w+)", url.path)
@@ -1055,6 +1110,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send_error(403)
         url = urllib.parse.urlparse(self.path)
         length = int(self.headers.get("Content-Length") or 0)
+        remote = self.remote()
+        if remote and url.path in LOCAL_ONLY:
+            return self.send_json({"error": "only on the computer running yatb"}, 403)
         try:
             if url.path == "/api/upload":
                 name = safe_name(urllib.parse.unquote(self.headers.get("X-Filename") or "file"))
@@ -1093,9 +1151,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     yatb_ai.kill(job["id"])
                 return self.send_json({"ok": True})
             if url.path == "/api/grab":
-                return self.send_json(grab(str(body.get("src", ""))))
+                return self.send_json(grab(str(body.get("src", "")), remote))
             if url.path == "/api/page":
-                return self.send_json(fetch_page(str(body.get("src", ""))))
+                return self.send_json(fetch_page(str(body.get("src", "")), remote))
             if url.path == "/api/probe":
                 info = probe(file_path(body["id"]))
                 if body.get("keyframes") and info["hasVideo"]:
@@ -1119,15 +1177,37 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send_json({"error": str(e)}, 500)
 
 
-def free_port(start):
+def free_port(start, host="127.0.0.1"):
     for p in range(start, start + 50):
-        with socket.socket() as s:
+        with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET) as s:
             try:
-                s.bind(("127.0.0.1", p))
+                s.bind((host, p))
                 return p
             except OSError:
                 continue
     raise SystemExit("no free port")
+
+
+def own_addresses():
+    """This computer's addresses that other devices may reach (best effort, standard library only)."""
+    found = []
+    for probe in ("192.0.2.1", "100.100.100.100"):  # routes only, nothing is sent
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.connect((probe, 9))
+                found.append(s.getsockname()[0])
+        except OSError:
+            pass
+    try:
+        found += [a[4][0] for a in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)]
+    except OSError:
+        pass
+    out = []
+    for a in found:
+        ip = ip_of(a)
+        if ip and not ip.is_loopback and not ip.is_unspecified and a not in out:
+            out.append(a)
+    return out
 
 
 def main():
@@ -1137,19 +1217,48 @@ def main():
     ap.add_argument("--keep", action="store_true", help="keep running after the last page is closed")
     ap.add_argument("--static", action="store_true",
                     help="show the page as the web version (GitHub Pages) would: tools that need this server are locked")
+    ap.add_argument("--host", default="127.0.0.1",
+                    help="address to listen on: 0.0.0.0 for every network of this computer, or one of its addresses "
+                         "(e.g. a Tailscale or LAN address); default 127.0.0.1 = this computer only")
+    ap.add_argument("--allow", default="",
+                    help="with --host: comma-separated networks that may connect, e.g. 192.168.1.0/24,100.64.0.0/10 "
+                         "(default: private networks: " + ", ".join(PRIVATE_NETS) + ")")
     args = ap.parse_args()
     STATIC[0] = args.static
-    port = free_port(args.port)
+    host = args.host.strip("[]")
+    shared = not (ip_of(host) and ip_of(host).is_loopback) and host != "localhost"
+    if shared:
+        try:
+            NET["allow"] = [ipaddress.ip_network(n.strip(), strict=False) for n in (args.allow or ",".join(PRIVATE_NETS)).split(",") if n.strip()]
+        except ValueError as e:
+            raise SystemExit("--allow: " + str(e))
+        name = socket.gethostname().lower()
+        NET["names"] = {name, name + ".local", socket.getfqdn().lower()}
+    elif args.allow:
+        raise SystemExit("--allow needs --host (e.g. --host 0.0.0.0)")
+    port = free_port(args.port, host)
     class Server(http.server.ThreadingHTTPServer):
+        address_family = socket.AF_INET6 if ":" in host else socket.AF_INET
+
         def handle_error(self, request, client_address):
             if not isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):  # the browser dropped a video load
                 super().handle_error(request, client_address)
 
-    srv = Server(("127.0.0.1", port), Handler)
+    srv = Server((host, port), Handler)
     srv.daemon_threads = True
-    url = f"http://127.0.0.1:{port}/"
+    wildcard = host in ("0.0.0.0", "::")
+    url = f"http://127.0.0.1:{port}/" if wildcard or not shared else f"http://{'[' + host + ']' if ':' in host else host}:{port}/"
     missing = [n for n, t in (("Ghostscript", GS), ("ffmpeg", FFMPEG)) if not t]
     print(f"Yet Another Toolbox: {url}", flush=True)
+    if shared:
+        addrs = own_addresses() if wildcard else [host]
+        for a in addrs:
+            print(f"  from other devices: http://{'[' + a + ']' if ':' in a else a}:{port}/", flush=True)
+        if wildcard:
+            print("  (or any other address of this computer)")
+        print("  allowed: " + ", ".join(str(n) for n in NET["allow"]) + " (and this computer)")
+        print("  Devices on those networks can use the tools; reading paths on this computer, the AI install buttons "
+              "and Quit work only here.")
     if missing:
         print("Not found (some tools will not work): " + ", ".join(missing))
     print("Press Ctrl+C to quit." + ("" if args.keep else " It also stops a few minutes after the page is closed."))

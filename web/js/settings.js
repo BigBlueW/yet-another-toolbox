@@ -5,6 +5,8 @@
 const SETTINGS_STATE = { changed: false };
 
 function renderComponents() {
+  if (typeof CAPS !== "undefined" && CAPS && CAPS.remote)   // opened from another device: installing runs programs on the host
+    return el("p", { class: "setnote" }, L({ zh: "這台裝置是透過網路連進來的；安裝或移除元件只能在執行 yatb 的那台電腦上做。", en: "This device is connected over the network; components can be installed or removed only on the computer running yatb." }));
   const rows = new Map();   // component id -> {box, parts...}
   const list = el("div", { class: "setlist" });
   const toolsBox = el("div", { class: "settools" });
