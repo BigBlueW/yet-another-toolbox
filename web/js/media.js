@@ -32,10 +32,38 @@ const M = id => IMAGE_TOOLS.find(x => x.id === id) || VIDEO_TOOLS.find(x => x.id
 const toBlob = (c, mime, q) => new Promise(r => c.toBlob(r, mime, q));
 const clampNum = (v, lo, hi, d) => (isFinite(+v) && v !== "" ? Math.max(lo, Math.min(hi, +v)) : d);
 
-/** A decoded, upright image. Images the browser cannot open (HEIC and such) go through the local server first. */
+const isSvgFile = f => /svg/i.test(f.type || "") || /\.svg$/i.test(f.name || "");
+const SVG_UNIT = { "": 1, px: 1, pt: 4 / 3, pc: 16, in: 96, cm: 96 / 2.54, mm: 96 / 25.4 };
+
+/** An SVG file drawn at scale × its own size (browsers cannot make a bitmap straight from an SVG file).
+ *  The size comes from width/height, else the viewBox, else 512; the longer side is kept to at most 8192. */
+async function svgBitmap(file, scale = 1) {
+  const doc = new DOMParser().parseFromString(await file.text(), "image/svg+xml"), root = doc.documentElement;
+  if (root.nodeName.toLowerCase() !== "svg") throw new Error(file.name + L({ zh: "：不是有效的 SVG", en: ": not a valid SVG" }));
+  const len = v => { const m = /^\s*([\d.]+)\s*(px|pt|pc|in|cm|mm)?\s*$/i.exec(v || ""); return m ? +m[1] * SVG_UNIT[(m[2] || "").toLowerCase()] : 0; };
+  let w = len(root.getAttribute("width")), h = len(root.getAttribute("height"));
+  const vb = (root.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+  if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
+    if (!w && !h) { w = vb[2]; h = vb[3]; } else if (!w) w = h * vb[2] / vb[3]; else if (!h) h = w * vb[3] / vb[2];
+  }
+  w = w || 512; h = h || 512;
+  root.setAttribute("width", w); root.setAttribute("height", h); // every browser then draws it at the same size
+  const k = Math.min(scale, 8192 / Math.max(w, h)), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(doc)], { type: "image/svg+xml" }));
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(file.name + L({ zh: "：瀏覽器畫不出這個 SVG", en: ": the browser cannot draw this SVG" }))); i.src = url; });
+    const c = el("canvas");
+    c.width = W; c.height = H;
+    c.getContext("2d").drawImage(img, 0, 0, W, H);
+    return createImageBitmap(c);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/** A decoded, upright image. SVG is drawn at its own size; images the browser cannot open (HEIC and such) go through the local server first. */
 function openImage(file) {
   if (!file._bmp) {
     file._bmp = (async () => {
+      if (isSvgFile(file)) return svgBitmap(file);
       try { return await createImageBitmap(file, { imageOrientation: "from-image" }); }
       catch (e) {
         if (!LOCAL || !(CAPS.ffmpeg || CAPS.magick)) throw new Error(file.name + L({ zh: "：瀏覽器打不開這種圖片（本機版可以）", en: ": the browser cannot open this image (the local version can)" }));

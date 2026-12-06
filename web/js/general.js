@@ -16,7 +16,7 @@ function fileKind(f) {
   const n = f.name.toLowerCase(), ty = (f.type || "").toLowerCase();
   if (ty === "application/pdf" || n.endsWith(".pdf")) return "pdf";
   if (ty === "image/gif" || n.endsWith(".gif")) return "gif";
-  if (ty.startsWith("image/") || /\.(heic|heif|avif|bmp|tiff?|ico|jxl)$/.test(n)) return "image";
+  if (ty.startsWith("image/") || /\.(heic|heif|avif|bmp|tiff?|ico|jxl|svg)$/.test(n)) return "image";
   if (ty.startsWith("video/") || /\.(mkv|mov|avi|webm|flv|m4v|ts|mts|wmv|3gp)$/.test(n)) return "video";
   if (ty.startsWith("audio/") || /\.(mp3|m4a|wav|ogg|oga|opus|flac|aac|wma|aiff?)$/.test(n)) return "audio";
   return "other";
@@ -78,7 +78,11 @@ async function makeIco(bmp, sizes) {
 
 /** One image file -> a file in another format, in the browser. */
 async function convertImage(f, fmt, q, o) {
-  const bmp = await openImage(f);
+  let bmp;
+  if (isSvgFile(f)) { // vector: draw it at the chosen scale (an icon at least 256 px, so it stays sharp)
+    const k = +o.svgScale || 1, one = await openImage(f);
+    bmp = fmt === "ico" ? await svgBitmap(f, Math.max(k, 256 / Math.max(one.width, one.height))) : k === 1 ? one : await svgBitmap(f, k);
+  } else bmp = await openImage(f);
   if (fmt === "ico") {
     const sizes = o.icoSize === "all" ? ICO_SIZES.filter(n => n <= Math.max(bmp.width, bmp.height) || n === 16) : [+o.icoSize || 256];
     return { name: baseName(f.name) + ".ico", blob: await makeIco(bmp, sizes) };
@@ -115,7 +119,7 @@ async function convertPdf(f, fmt, q, progress) {
 
 G("convert").mount = simpleTool(G("convert"), {
   accept: "", multiple: true, stageIcon: "convert", runLabel: { zh: "轉換", en: "Convert" },
-  defaults: { format: "jpg", quality: 90, icoSize: "all" },
+  defaults: { format: "jpg", quality: 90, icoSize: "all", svgScale: "1" },
   schemaFor(files, o) {
     const targets = convertTargets(files);
     if (!targets.length) return [];
@@ -136,6 +140,8 @@ G("convert").mount = simpleTool(G("convert"), {
       { key: "quality", label: { zh: "品質", en: "Quality" }, type: "spectrum", min: 30, max: 100, marks: [50, 75, 90], ends: [{ zh: "檔案小", en: "Smaller" }, { zh: "清楚", en: "Sharper" }], reverse: true, show: oo => ["jpg", "webp", "avif"].includes(oo.format) },
       { key: "icoSize", type: "select", dropdown: true, label: { zh: "圖示尺寸", en: "Icon size" }, show: oo => oo.format === "ico",
         choices: [["all", { zh: "多尺寸 ICO", en: "Multi-size ICO" }], ...ICO_SIZES.map(n => [String(n), n + " × " + n])] },
+      ...(files.some(isSvgFile) ? [{ key: "svgScale", type: "select", dropdown: true, label: { zh: "SVG 放大", en: "SVG scale" }, show: oo => oo.format !== "ico",
+        choices: ["1", "2", "4", "8"].map(n => [n, n + "×" + (n === "1" ? L({ zh: "（原尺寸）", en: " (own size)" }) : "")]) }] : []),
     ];
   },
   below() { // what each kind of file can become; greyed: needs the local version (ffmpeg)
