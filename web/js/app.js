@@ -7,7 +7,7 @@ const acceptOf = tool => tool.accept ?? PDF;
 const findTool = (tab, id) => (SECTIONS[tab] ? SECTIONS[tab].find(x => x.id === id) : null);
 /** Extra words a tool is found by (formats, other names); the titles and descriptions count too. */
 const TOOL_KEYS = {
-  convert: "轉檔 轉換 格式 heic heif jpeg jpg png webp avif bmp tiff ico gif mp4 webm mov mkv avi mp3 m4a wav ogg flac opus 音樂 聲音 影片 圖片 pdf",
+  convert: "轉檔 轉換 格式 heic heif jpeg jpg png webp svg avif bmp tiff ico gif mp4 webm mov mkv avi mp3 m4a wav ogg flac opus 音樂 聲音 影片 圖片 pdf",
   meta: "exif metadata gps 位置 地點 隱私 privacy 相機 作者",
   clipboard: "貼上 剪貼簿 paste html 複製 copy",
   pages: "合併 merge combine 排序 旋轉 rotate 刪頁 delete pages",

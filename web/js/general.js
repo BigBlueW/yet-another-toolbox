@@ -32,6 +32,14 @@ const CONVERT = {
   audio: { browser: [], server: ["mp3", "m4a", "wav", "ogg", "flac", "opus"] },
   pdf: { browser: ["png", "jpg"], server: [] },
 };
+/** Formats each kind can be read from (for the table under the tool); local: the browser cannot open them, the local version can. */
+const CONVERT_FROM = {
+  image: { browser: ["JPG", "PNG", "WebP", "SVG", "AVIF", "BMP", "ICO"], local: ["HEIC", "TIFF"], localOk: () => LOCAL && (CAPS.ffmpeg || CAPS.magick) },
+  gif: { browser: ["GIF"], local: [], localOk: () => true },
+  video: { browser: [], local: ["MP4", "MOV", "MKV", "WebM", "AVI"], localOk: () => serverOk() },
+  audio: { browser: [], local: ["MP3", "M4A", "WAV", "FLAC", "OGG"], localOk: () => serverOk() },
+  pdf: { browser: ["PDF"], local: [], localOk: () => true },
+};
 const FORMAT_LABEL = { jpg: "JPG", png: "PNG", webp: "WebP", avif: "AVIF", bmp: "BMP", tiff: "TIFF", gif: "GIF", ico: "ICO", pdf: "PDF",
   mp4: "MP4", webm: "WebM", mov: "MOV", mkv: "MKV", mp3: "MP3", m4a: "M4A", wav: "WAV", ogg: "OGG", flac: "FLAC", opus: "Opus" };
 const FORMAT_GROUP = { image: ["jpg", "png", "webp", "avif", "bmp", "tiff", "gif", "ico", "pdf"], video: ["mp4", "webm", "mov", "mkv"], audio: ["mp3", "m4a", "wav", "ogg", "flac", "opus"] };
@@ -144,19 +152,20 @@ G("convert").mount = simpleTool(G("convert"), {
         choices: ["1", "2", "4", "8"].map(n => [n, n + "×" + (n === "1" ? L({ zh: "（原尺寸）", en: " (own size)" }) : "")]) }] : []),
     ];
   },
-  below() { // what each kind of file can become; greyed: needs the local version (ffmpeg)
+  below() { // what each kind of file can be read from and become; greyed: needs the local version
     const kinds = [["image", { zh: "圖片", en: "Images" }], ["gif", "GIF"], ["video", { zh: "影片", en: "Video" }], ["audio", { zh: "聲音", en: "Audio" }], ["pdf", "PDF"]];
+    const order = [...FORMAT_GROUP.image, ...FORMAT_GROUP.video, ...FORMAT_GROUP.audio];
     let greyed = false;
+    const tag = (text, ok) => { if (!ok) greyed = true; return el("span", { class: ok ? "" : "off" }, text); };
     const rows = kinds.map(([k, label]) => {
-      const c = CONVERT[k], order = [...FORMAT_GROUP.image, ...FORMAT_GROUP.video, ...FORMAT_GROUP.audio];
-      const fmts = order.filter(x => c.browser.includes(x) || c.server.includes(x)).map(x => {
-        const ok = c.browser.includes(x) || serverOk();
-        if (!ok) greyed = true;
-        return el("span", { class: ok ? "" : "off" }, L(FORMAT_LABEL[x]).replace(/[（(].*$/, "").trim());
-      });
-      return el("tr", {}, el("th", {}, L(label)), el("td", {}, ...fmts));
+      const c = CONVERT[k], inp = CONVERT_FROM[k];
+      const ins = [...inp.browser.map(x => tag(x, true)), ...inp.local.map(x => tag(x, inp.localOk()))];
+      const outs = order.filter(x => c.browser.includes(x) || c.server.includes(x))
+        .map(x => tag(L(FORMAT_LABEL[x]).replace(/[（(].*$/, "").trim(), c.browser.includes(x) || serverOk()));
+      return el("tr", {}, el("th", {}, L(label)), el("td", { class: "conv-in" }, ...ins), el("td", {}, ...outs));
     });
-    return el("div", { class: "conv-list" }, el("table", {}, ...rows),
+    const head = el("tr", {}, el("th"), el("th", { class: "conv-h" }, L({ zh: "可以丟進來", en: "Reads" })), el("th", { class: "conv-h" }, L({ zh: "可以轉成", en: "Becomes" })));
+    return el("div", { class: "conv-list" }, el("table", {}, head, ...rows),
       greyed ? el("p", {}, L(LOCAL ? { zh: "灰色的要裝 ffmpeg。", en: "Greyed ones need ffmpeg." } : { zh: "灰色的要用本機版。", en: "Greyed ones need the local version." })) : null);
   },
   aside(files) {

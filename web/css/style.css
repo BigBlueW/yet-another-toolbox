@@ -822,6 +822,14 @@ nav#tabs button, .brand { white-space: nowrap; }
 .conv-list tr:last-child td { border-bottom: 0; }
 .conv-list td span { display: inline-block; margin: 0 12px 2px 0; }
 .conv-list td span.off { color: var(--ink-3); text-decoration: line-through; }
+.conv-list th.conv-h { font-size: 13px; color: var(--ink-3); padding-bottom: 2px; }
+.conv-list td.conv-in { padding-right: 16px; }
+@media (max-width: 560px) {
+  .conv-list th.conv-h { display: none; }
+  .conv-list td { display: block; }
+  .conv-list td.conv-in { border-bottom: 0; padding-bottom: 0; }
+  .conv-list td:not(.conv-in)::before { content: "→ "; color: var(--ink-3); }
+}
 .conv-list p { font-family: var(--kai); color: var(--ink-3); font-size: 14px; margin: 8px 0 0; }
 
 /* shape picker */
