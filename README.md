@@ -9,7 +9,7 @@
 
 ### 功能
 
-- **通用**：格式轉換、查看・移除隱藏資訊、裝置互傳、QR code、剪貼簿檢視、Markdown 編輯器、網頁轉 Markdown
+- **通用**：格式轉換、批量改名、查看・移除隱藏資訊、裝置互傳、QR code、剪貼簿檢視、Markdown 編輯器、網頁轉 Markdown
 - **PDF**：合併・整理頁面、壓縮、圖片轉 PDF、轉圖片、拆分、編輯（文字、圖片、簽名、圖形）、塗黑遮蔽、頁碼、浮水印、加／移除密碼、裁切、一張印多頁、小冊子
 - **圖片**：批次改尺寸、去背、拼圖、切圖、相片排版、標註圖片、轉 GIF
 - **影片**：壓縮、截圖、轉 GIF、變速、語音轉文字（字幕）
@@ -59,7 +59,7 @@ and a small video editor with subtitles. Yes, many tools like this exist; this o
 
 ## Features
 
-- **Any file**: convert formats, view and remove hidden information, send files to another device, QR codes,
+- **Any file**: convert formats, batch rename, view and remove hidden information, send files to another device, QR codes,
   clipboard inspector, Markdown editor, web page to Markdown
 - **PDF**: merge and arrange pages, compress, images to PDF, PDF to images, split, edit (text, images, signatures,
   shapes), redact, page numbers, watermark, add / remove password, crop, pages per sheet, booklet

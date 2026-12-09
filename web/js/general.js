@@ -3,6 +3,8 @@
 const GENERAL_TOOLS = [
   { id: "convert", icon: "convert", accept: "", title: { zh: "格式轉換", en: "Convert" }, brief: { zh: "圖片、影片、聲音、PDF 互轉", en: "Images, video, audio and PDF, to any format" },
     desc: { zh: "丟進任何檔案，選要轉成什麼格式。", en: "Drop in any file and pick the format to turn it into." } },
+  { id: "rename", icon: "rename", accept: "", title: { zh: "批量改名", en: "Batch rename" }, brief: { zh: "用日期、編號一次改很多檔名", en: "Rename many files by date and number" },
+    desc: { zh: "把積木拖進框裡排成新檔名，改好的檔案打包下載。", en: "Drag blocks into the box to build the new names; the renamed files are downloaded." } },
   { id: "meta", icon: "shield", accept: "", title: { zh: "查看・移除隱藏資訊", en: "Hidden info" }, brief: { zh: "看檔案藏了哪些資訊，再一鍵刪掉", en: "See what a file carries, then strip it" },
     desc: { zh: "列出檔案裡看不到的資訊（拍攝地點、相機、時間、作者），可以一鍵刪掉，畫質不變。", en: "Lists what a file carries out of sight (location, camera, time, author) and removes it; the quality stays." } },
   { id: "clipboard", icon: "copy", accept: "-", title: { zh: "剪貼簿檢視", en: "Clipboard inspector" }, brief: { zh: "看剪貼簿裡到底有什麼", en: "See what is really on the clipboard" },
@@ -722,4 +724,195 @@ G("clipboard").mount = (body) => {
   body.append(stage, out);
   stage.focus({ preventScroll: true });
   return () => { window.removeEventListener("paste", onPaste); window.removeEventListener("drop", onDrop); };
+};
+
+// ---------------------------------------------------------------- batch rename
+
+/** When a photo or video was taken: EXIF (photos) or the movie header (MP4, MOV); null if the file does not say. */
+async function shotTime(f) {
+  const head = new Uint8Array(await f.slice(0, 512 * 1024).arrayBuffer());
+  const find = (b, sig, from = 0) => { outer: for (let i = from; i <= b.length - sig.length; i++) { for (let j = 0; j < sig.length; j++) if (b[i + j] !== sig[j]) continue outer; return i; } return -1; };
+  // EXIF: after "Exif\0\0" (JPEG, HEIC, WebP), or the file itself (TIFF and camera raw files)
+  let t = -1;
+  const ex = find(head, [0x45, 0x78, 0x69, 0x66, 0, 0]);
+  if (ex >= 0) t = ex + 6;
+  else if ((head[0] === 0x49 && head[1] === 0x49 && head[2] === 42) || (head[0] === 0x4d && head[1] === 0x4d && head[3] === 42)) t = 0;
+  if (t >= 0) {
+    try {
+      const b = head.subarray(t), dv = new DataView(b.buffer, b.byteOffset, b.byteLength), le = dv.getUint16(0) === 0x4949;
+      const u16 = o => dv.getUint16(o, le), u32 = o => dv.getUint32(o, le);
+      const tags = (off) => { const m = new Map(), n = u16(off); for (let i = 0; i < n; i++) { const e = off + 2 + i * 12; m.set(u16(e), e); } return m; };
+      const text = e => new TextDecoder().decode(b.subarray(u32(e + 8), u32(e + 8) + 19));
+      const ifd0 = tags(u32(4));
+      let s = null;
+      if (ifd0.has(0x8769)) { const sub = tags(u32(ifd0.get(0x8769) + 8)); const e = sub.get(0x9003) || sub.get(0x9004); if (e) s = text(e); }
+      if (!s && ifd0.has(0x0132)) s = text(ifd0.get(0x0132));
+      const m = s && s.match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
+      if (m && +m[1] > 1900) return new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    } catch (e) { /* not readable: fall through */ }
+  }
+  // MP4 / MOV: the "mvhd" box, at the start or (often) the end of the file
+  if (/\.(mp4|m4v|mov|3gp)$/i.test(f.name) || /^video\/(mp4|quicktime|3gpp)/.test(f.type)) {
+    const tail = f.size > head.length ? new Uint8Array(await f.slice(Math.max(head.length, f.size - 4 * 1024 * 1024)).arrayBuffer()) : new Uint8Array(0);
+    for (const b of [head, tail]) {
+      const i = find(b, [0x6d, 0x76, 0x68, 0x64]);
+      if (i < 0 || i + 16 > b.length) continue;
+      const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+      const secs = b[i + 4] === 1 ? Number(dv.getBigUint64(i + 8)) : dv.getUint32(i + 8);
+      if (secs > 2082844800) return new Date((secs - 2082844800) * 1000); // counted from 1904, in UTC
+    }
+  }
+  return null;
+}
+
+/** The blocks a name is built from; each is fixed (no settings), so a block shows what it gives. */
+const RENAME_BLOCKS = [
+  { id: "name", cat: "name", label: { zh: "原檔名", en: "Old name" } },
+  { id: "text", cat: "text", label: { zh: "文字", en: "Text" } },
+  { id: "_", cat: "text", label: { zh: "底線", en: "Underscore" }, value: "_" },
+  { id: "-", cat: "text", label: { zh: "橫線", en: "Dash" }, value: "-" },
+  { id: "n1", cat: "num", label: { zh: "編號", en: "Number" }, pad: 1 },
+  { id: "n2", cat: "num", label: { zh: "編號", en: "Number" }, pad: 2 },
+  { id: "n3", cat: "num", label: { zh: "編號", en: "Number" }, pad: 3 },
+  { id: "n4", cat: "num", label: { zh: "編號", en: "Number" }, pad: 4 },
+  { id: "ymd", cat: "date", label: { zh: "日期", en: "Date" }, fmt: "Y-M-D" },
+  { id: "ymd0", cat: "date", label: { zh: "日期", en: "Date" }, fmt: "YMD" },
+  { id: "hms", cat: "date", label: { zh: "時間", en: "Time" }, fmt: "h-m-s" },
+  { id: "hms0", cat: "date", label: { zh: "時間", en: "Time" }, fmt: "hms" },
+];
+
+G("rename").mount = (body, incoming) => {
+  body.append(toolHead(G("rename")));
+  const opts = Prefs.get("rename", { start: 1, order: "name", when: "shot" });
+  const files = [];          // {file, shot: Date|null}
+  const blocks = new Map();  // key -> {def, text}
+  const pad2 = n => String(n).padStart(2, "0");
+  const fmtDate = (d, fmt) => fmt.replace(/[YMDhms]/g, c => ({ Y: d.getFullYear(), M: pad2(d.getMonth() + 1), D: pad2(d.getDate()), h: pad2(d.getHours()), m: pad2(d.getMinutes()), s: pad2(d.getSeconds()) })[c]);
+  const whenOf = x => (opts.when === "shot" && x.shot) || new Date(x.file.lastModified || Date.now());
+  const ext = name => (/\.[^.]+$/.exec(name) || [""])[0];
+  const example = def => {
+    const x = sorted()[0] || { file: { name: "IMG_0001.jpg", lastModified: Date.now() }, shot: null };
+    if (def.cat === "name") return baseName(x.file.name);
+    if (def.cat === "num") return String(clampNum(opts.start, 0, 1e9, 1)).padStart(def.pad, "0");
+    if (def.cat === "date") return fmtDate(whenOf(x), def.fmt);
+    return def.value ?? "";
+  };
+
+  // a block: what kind it is (small) and what it gives (large); the text block is typed into
+  const node = k => {
+    const b = blocks.get(k);
+    if (b.node) return b.node;
+    const def = b.def, inRow = !b.palette;
+    const val = def.id === "text" && inRow
+      ? el("input", { class: "rn-input", value: b.text || "", size: Math.max(2, (b.text || "").length), spellcheck: "false",
+          oninput: e => { b.text = e.target.value; e.target.size = Math.max(2, b.text.length); preview(); } })
+      : el("span", { class: "rn-val" }, def.id === "text" ? "abc" : example(def));
+    b.node = el("div", { class: "rnblock rn-" + def.cat },
+      el("small", {}, L(def.label)), val,
+      inRow ? el("button", { class: "rn-x nodrag", title: t("remove"), onclick: () => { row.set(row.keys.filter(x => x !== k)); preview(); } }, icon("x", 12)) : null);
+    if (!inRow) b.node.onclick = () => { // a tap adds it at the end (phones, or without dragging)
+      if (performance.now() - (SortList.lastDrop || 0) < 300) return;
+      row.set([...row.keys, clone(k)]); preview();
+    };
+    return b.node;
+  };
+  const clone = k => { const nk = uid(); blocks.set(nk, { def: blocks.get(k).def, text: "" }); return nk; };
+  const paletteBox = el("div", { class: "rn-palette" }), rowBox = el("div", { class: "rn-row" });
+  const palette = new SortList(paletteBox, { group: "rename", copyOut: true, node, cloneKey: clone,
+    keys: RENAME_BLOCKS.map(def => { const k = uid(); blocks.set(k, { def, palette: true }); return k; }) });
+  const start = ["ymd", "_", "n3"].map(id => { const k = uid(); blocks.set(k, { def: RENAME_BLOCKS.find(d => d.id === id), text: "" }); return k; });
+  const row = new SortList(rowBox, { group: "rename", node, cloneKey: clone, keys: start, onChange: () => preview() });
+
+  function sorted() {
+    const l = files.slice();
+    if (opts.order === "name") l.sort((a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true }));
+    if (opts.order === "time") l.sort((a, b) => whenOf(a) - whenOf(b));
+    return l;
+  };
+  /** [old file, new name] in order; a name that is already taken gets " (2)", " (3)"… */
+  const plan = () => {
+    const seen = new Map(), first = clampNum(opts.start, 0, 1e9, 1);
+    return sorted().map((x, i) => {
+      let name = row.keys.map(k => {
+        const b = blocks.get(k), d = b.def;
+        if (d.cat === "name") return baseName(x.file.name);
+        if (d.cat === "num") return String(first + i).padStart(d.pad, "0");
+        if (d.cat === "date") return fmtDate(whenOf(x), d.fmt);
+        return d.id === "text" ? b.text || "" : d.value;
+      }).join("").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").trim() || baseName(x.file.name);
+      const e = ext(x.file.name).toLowerCase(), key = (name + e).toLowerCase();
+      const n = (seen.get(key) || 0) + 1;
+      seen.set(key, n);
+      const dup = n > 1;
+      if (dup) name += ` (${n})`;
+      return { x, name: name + ext(x.file.name), dup };
+    });
+  };
+  const table = el("div", { class: "rn-table" });
+  const preview = () => {
+    // every block shows what it gives for the first file
+    for (const [, b] of blocks) { const v = b.node && b.node.querySelector(".rn-val"); if (v && b.def.id !== "text") v.textContent = example(b.def); }
+    const p = plan(), shown = p.slice(0, 300);
+    table.replaceChildren(...shown.map(({ x, name, dup }) => el("div", { class: "rn-line" + (dup ? " dup" : "") },
+      el("span", { class: "rn-old", title: x.file.name }, x.file.name), icon("arrowRight", 14),
+      el("span", { class: "rn-new", title: name }, name),
+      opts.when === "shot" && !x.shot && row.keys.some(k => blocks.get(k).def.cat === "date") ? el("span", { class: "rn-note", title: L({ zh: "沒有拍攝時間，用修改時間", en: "No capture time: the modified time is used" }) }, "*") : null)),
+      p.length > shown.length ? el("div", { class: "count" }, L({ zh: `還有 ${p.length - shown.length} 個`, en: `${p.length - shown.length} more` })) : "");
+  };
+
+  const prog = progressBar(), results = el("div", { class: "results" });
+  const run = async () => {
+    const p = plan();
+    if (!p.length) return;
+    results.innerHTML = "";
+    if (p.length === 1) return showResults(results, [{ name: p[0].name, blob: p[0].x.file }]);
+    prog.set(0, t("running"));
+    try {
+      const parts = [];
+      for (let i = 0; i < p.length; i++) { parts.push({ name: p[i].name, bytes: new Uint8Array(await p[i].x.file.arrayBuffer()) }); prog.set((i + 1) / p.length); }
+      showResults(results, [{ name: L({ zh: "改名", en: "renamed" }) + ".zip", blob: makeZip(parts) }]);
+      prog.set(1, t("done")); setTimeout(() => prog.hide(), 900);
+    } catch (e) { prog.hide(); results.append(el("div", { class: "error" }, String(e.message || e))); }
+  };
+
+  const schema = [
+    { key: "order", type: "select", label: { zh: "編號順序", en: "Number in order of" }, choices: [["name", { zh: "檔名", en: "Name" }], ["time", { zh: "時間", en: "Time" }], ["added", { zh: "放進來的順序", en: "As added" }]] },
+    { key: "start", type: "number", label: { zh: "編號從", en: "Start at" }, min: 0, step: 1 },
+    { key: "when", type: "select", label: { zh: "日期、時間用", en: "Date and time from" }, choices: [["shot", { zh: "拍攝時間", en: "When taken" }], ["modified", { zh: "修改時間", en: "Modified" }]] },
+  ];
+  const work = el("div", { class: "work" });
+  const stage = dropStage({ accept: "", multiple: true, onFiles: fs => add(fs), iconName: "rename" });
+  const draw = () => {
+    work.innerHTML = "";
+    if (!files.length) return work.append(stage);
+    const clearBtn = btn("x", t("clear"), () => { files.length = 0; results.innerHTML = ""; draw(); }, "ghost small");
+    const addBtn = btn("plus", t("add"), async () => add(await pickFiles("", true)), "ghost small");
+    // on a narrow screen the blocks sit right under the row (the side panel would be far below)
+    const narrow = NARROW.matches;
+    work.append(el("div", { class: "split2" },
+      el("div", { class: "main-col" },
+        rowBox, narrow ? paletteBox : null,
+        el("div", { class: "bar" }, el("span", { class: "count" }, files.length + " " + L({ zh: "個檔案", en: "files" })), el("span", { class: "grow" }), addBtn, clearBtn),
+        table, results),
+      el("div", { class: "side note-paper" },
+        narrow ? null : el("div", { class: "side-title" }, icon("rename", 16), L({ zh: "積木", en: "Blocks" })), narrow ? null : paletteBox,
+        el("div", { class: "side-title" }, icon("sliders", 16), t("options")),
+        optionsPanel(schema, opts, () => { Prefs.set("rename", opts); preview(); }),
+        btn("download", L({ zh: "改名並下載", en: "Rename and download" }), run, "primary big"), prog)));
+    preview();
+  };
+  const add = async fs => {
+    if (!fs.length) return;
+    const got = await Promise.all(fs.map(async file => ({ file, shot: await shotTime(file).catch(() => null) })));
+    files.push(...got);
+    draw();
+  };
+  const NARROW = matchMedia("(max-width: 1000px)");
+  const relayout = () => { if (files.length) draw(); };
+  NARROW.addEventListener("change", relayout);
+  body.append(work);
+  setPageDrop("", fs => add(fs));
+  draw();
+  if (incoming) add(incoming);
+  return () => NARROW.removeEventListener("change", relayout);
 };

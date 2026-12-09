@@ -66,6 +66,7 @@ const ICONS = {
   eraser: '<path d="m14.5 4.5 5 5-9 9H6l-2.5-2.5a1.5 1.5 0 0 1 0-2.1z"/><path d="M9 10l5 5M6 18.5h14"/>',
   pen: '<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="m14.5 7.5 3 3"/>',
   sign: '<path d="M3 17c2-4 4-9 6-9s-1 9 1 9 2.5-4 4-4 1 3 2.5 3S19 14 21 14"/><path d="M3 21h18"/>',
+  rename: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 12h5M16 5v14M14 5h4M14 19h4"/>',
   text: '<path d="M5 6V4.5h14V6M12 4.5v15M9 19.5h6"/>',
   redact: '<rect x="3" y="5" width="18" height="4" rx="1" fill="currentColor"/><path d="M3 13h8M3 17h12"/><rect x="13" y="12" width="8" height="3.5" rx="1" fill="currentColor"/>',
   resize: '<path d="M14 4h6v6M10 20H4v-6"/><path d="m20 4-7 7M4 20l7-7"/>',
