@@ -912,12 +912,29 @@ G("rename").mount = (body, incoming) => {
       list.length > shown.length ? el("div", { class: "count" }, L({ zh: `還有 ${list.length - shown.length} 個`, en: `${list.length - shown.length} more` })) : "");
   };
 
+  // "last time": the row and the choices of the last rename, kept in the browser; used only when asked
+  const LAST = "yatb.rename.last";
+  const remember = () => {
+    try { localStorage.setItem(LAST, JSON.stringify({ row: row.keys.map(k => [blocks.get(k).def.id, blocks.get(k).text]), order: opts.order, when: opts.when })); } catch (e) { /* storage full or off */ }
+  };
+  const lastTime = () => { try { return JSON.parse(localStorage.getItem(LAST)); } catch (e) { return null; } };
+  const restore = () => {
+    const l = lastTime();
+    if (!l || !Array.isArray(l.row)) return;
+    row.set(l.row.filter(([id]) => byId(id)).map(([id, text]) => { const k = make(byId(id), false); blocks.get(k).text = String(text ?? ""); return k; }));
+    if (l.order) opts.order = l.order;
+    if (l.when) opts.when = l.when;
+    Prefs.set("rename", opts);
+    draw();
+  };
+
   const prog = progressBar(), results = el("div", { class: "results" });
   const run = async () => {
     const { list: p, bad } = plan();
     if (!p.length) return;
     if (bad.size) return toast(L({ zh: "紅框的積木看不懂，按旁邊的 ? 看可以打什麼", en: "The blocks in red cannot be read; see their ? for what can be typed" }), 5000);
     results.innerHTML = "";
+    remember();
     if (p.length === 1) return showResults(results, [{ name: p[0].name, blob: p[0].x.file }]);
     prog.set(0, t("running"));
     try {
@@ -938,13 +955,14 @@ G("rename").mount = (body, incoming) => {
     work.innerHTML = "";
     if (!files.length) return work.append(stage);
     const clearBtn = btn("x", t("clear"), () => { files.length = 0; results.innerHTML = ""; draw(); }, "ghost small");
+    const lastBtn = lastTime() ? btn("undo", L({ zh: "用上次的", en: "Use last time's" }), restore, "ghost small") : null;
     const addBtn = btn("plus", t("add"), async () => add(await pickFiles("", true)), "ghost small");
     // on a narrow screen the blocks sit right under the row (the side panel would be far below)
     const narrow = NARROW.matches;
     work.append(el("div", { class: "split2" },
       el("div", { class: "main-col" },
         rowBox, narrow ? paletteBox : null,
-        el("div", { class: "bar" }, el("span", { class: "count" }, files.length + " " + L({ zh: "個檔案", en: "files" })), el("span", { class: "grow" }), addBtn, clearBtn),
+        el("div", { class: "bar" }, el("span", { class: "count" }, files.length + " " + L({ zh: "個檔案", en: "files" })), el("span", { class: "grow" }), lastBtn, addBtn, clearBtn),
         table, results),
       el("div", { class: "side note-paper" },
         narrow ? null : el("div", { class: "side-title" }, icon("rename", 16), L({ zh: "積木", en: "Blocks" })), narrow ? null : paletteBox,
