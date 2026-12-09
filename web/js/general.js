@@ -766,11 +766,11 @@ async function shotTime(f) {
 }
 
 /**
- * A small sum inside { }: numbers, the block's names (yyyy, num…) and + - * / ( ). Read by hand (nothing is run).
+ * A small sum inside { }: numbers, the block's names (yyyy, num…) and + - * / % ( ). Read by hand (nothing is run).
  * Returns a whole number; throws on anything else.
  */
 function renameCalc(expr, vars) {
-  const toks = expr.match(/\d+(?:\.\d+)?|[a-z]+|[-+*/()]|\S/gi) || [];
+  const toks = expr.match(/\d+(?:\.\d+)?|[a-z]+|[-+*/%()]|\S/gi) || [];
   let i = 0;
   const peek = () => toks[i], take = () => toks[i++];
   const atom = () => {
@@ -782,7 +782,11 @@ function renameCalc(expr, vars) {
     if (/^[a-z]+$/i.test(x) && x.toLowerCase() in vars) return vars[x.toLowerCase()];
     throw new Error(x);
   };
-  const prod = () => { let v = atom(); while (peek() === "*" || peek() === "/") v = take() === "*" ? v * atom() : v / atom(); return v; };
+  const prod = () => {
+    let v = atom();
+    while (["*", "/", "%"].includes(peek())) { const op = take(), w = atom(); v = op === "*" ? v * w : op === "/" ? v / w : v % w; }
+    return v;
+  };
   const sum = () => { let v = prod(); while (peek() === "+" || peek() === "-") v = take() === "+" ? v + prod() : v - prod(); return v; };
   const v = sum();
   if (i < toks.length || !isFinite(v)) throw new Error("rest");
@@ -808,14 +812,14 @@ const RENAME_BLOCKS = [
   { id: "name", cat: "name", label: { zh: "原檔名", en: "Old name" } },
   { id: "text", cat: "text", label: { zh: "文字", en: "Text" }, value: "" },
   { id: "date", cat: "date", label: { zh: "日期", en: "Date" }, value: "yyyymmdd",
-    help: { zh: "yyyy 年、yy 年後兩位、mm 月、dd 日，其他字照打。\n{ } 裡可以算：{yyyy-1911} 是民國年；{dd+1:2} 的 :2 是補到兩位。",
-      en: "yyyy year, yy two-digit year, mm month, dd day; anything else stays.\nSums go in { }: {yyyy-1911} gives the Taiwan (ROC) year; :2 in {dd+1:2} pads to two digits." } },
+    help: { zh: "yyyy 年、yy 年後兩位、mm 月、dd 日，其他字照打。\n{ } 裡可以算（+ - * / %）：{yyyy-1911} 是民國年；{dd+1:2} 的 :2 是補到兩位。",
+      en: "yyyy year, yy two-digit year, mm month, dd day; anything else stays.\nSums go in { } (+ - * / %): {yyyy-1911} gives the Taiwan (ROC) year; :2 in {dd+1:2} pads to two digits." } },
   { id: "time", cat: "date", label: { zh: "時間", en: "Time" }, value: "hhmmss",
-    help: { zh: "hh 時、mm 分、ss 秒，其他字照打。\n{ } 裡可以算，例如 {hh+8:2}。",
-      en: "hh hours, mm minutes, ss seconds; anything else stays.\nSums go in { }, e.g. {hh+8:2}." } },
-  { id: "num", cat: "num", label: { zh: "編號", en: "Number" }, value: "001",
-    help: { zh: "打第一個號碼，幾位數就補到幾位：001 → 001、002…；100 → 100、101…\n{ } 裡可以算，num 是第幾個檔（從 1 開始）：{num*5} → 5、10…；{num*5:3} → 005、010…",
-      en: "Type the first number; its digits set the padding: 001 → 001, 002…; 100 → 100, 101…\nSums go in { }, num is the file's place (from 1): {num*5} → 5, 10…; {num*5:3} → 005, 010…" } },
+    help: { zh: "hh 時、mm 分、ss 秒，其他字照打。\n{ } 裡可以算（+ - * / %），例如 {hh+8:2}。",
+      en: "hh hours, mm minutes, ss seconds; anything else stays.\nSums go in { } (+ - * / %), e.g. {hh+8:2}." } },
+  { id: "num", cat: "num", label: { zh: "編號", en: "Number" }, value: "{num:3}",
+    help: { zh: "num 是第幾個檔（從 1 開始），其他字照打。\n{ } 裡可以算（+ - * / %），:3 是補到三位：{num:3} → 001、002…；{num*5} → 5、10…；{num+99} → 100、101…；{num%2} → 1、0、1…",
+      en: "num is the file's place (from 1); anything else stays.\nSums go in { } (+ - * / %), :3 pads to three digits: {num:3} → 001, 002…; {num*5} → 5, 10…; {num+99} → 100, 101…; {num%2} → 1, 0, 1…" } },
 ];
 
 /** What a block gives for one file: x = {file, when: Date}, i = its place (0 = first). Throws on a pattern that cannot be read. */
@@ -832,11 +836,7 @@ function renamePart(def, text, x, i) {
     const v = { hh: d.getHours(), mm: d.getMinutes(), ss: d.getSeconds() };
     return renameFill(text, { ...v, $hh: p2(v.hh), $mm: p2(v.mm), $ss: p2(v.ss) }, ["hh", "mm", "ss"]);
   }
-  // number: with { } the sums give it; otherwise the last run of digits counts up from itself
-  if (/\{/.test(text)) return renameFill(text, { num: i + 1 }, ["(?!)"]);
-  const m = text.match(/^(.*?)(\d+)(\D*)$/);
-  if (!m) throw new Error("no digits");
-  return m[1] + String(+m[2] + i).padStart(m[2].length, "0") + m[3];
+  return renameFill(text, { num: i + 1, $num: i + 1 }, ["num"]);
 }
 
 G("rename").mount = (body, incoming) => {
@@ -846,7 +846,6 @@ G("rename").mount = (body, incoming) => {
   const blocks = new Map();  // key -> {def, text, palette, node}
   const whenOf = x => (opts.when === "shot" && x.shot) || new Date(x.file.lastModified || Date.now());
   const ext = name => (/\.[^.]+$/.exec(name) || [""])[0];
-  const sample = () => { const x = sorted()[0] || { file: { name: "IMG_0001.jpg", lastModified: Date.now() }, shot: null }; return { file: x.file, when: whenOf(x) }; };
   const give = (b, x, i) => { try { return renamePart(b.def, b.text, x, i); } catch (e) { return null; } };
 
   // a block: what kind it is, a "?" for what can be typed, and the pattern (typed in the row; in the palette, what it gives)
@@ -901,8 +900,7 @@ G("rename").mount = (body, incoming) => {
   };
   const table = el("div", { class: "rn-table" });
   const preview = () => {
-    const smp = sample();
-    for (const [, b] of blocks) { const v = b.node && b.node.querySelector(".rn-val"); if (v) v.textContent = b.def.id === "text" ? "abc" : give(b, smp, 0) ?? ""; }
+    for (const [, b] of blocks) { const v = b.node && b.node.querySelector(".rn-val"); if (v) v.textContent = b.def.id === "name" ? "{filename}" : b.def.id === "text" ? "abc" : b.text; }
     const { list, bad } = plan(), shown = list.slice(0, 300);
     for (const k of row.keys) blocks.get(k).node.classList.toggle("bad", bad.has(k));
     table.replaceChildren(...shown.map(({ x, name, dup }) => el("div", { class: "rn-line" + (dup ? " dup" : "") },
