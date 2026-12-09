@@ -1217,9 +1217,9 @@ def main():
                     help="show the page as the web version (GitHub Pages) would: tools that need this server are locked")
     ap.add_argument("--host", default="127.0.0.1",
                     help="address to listen on: 0.0.0.0 for every network of this computer, or one of its addresses "
-                         "(e.g. a Tailscale or LAN address); default 127.0.0.1 = this computer only")
+                         "(e.g. its LAN address); default 127.0.0.1 = this computer only")
     ap.add_argument("--allow", default="",
-                    help="with --host: comma-separated networks that may connect, e.g. 192.168.1.0/24,100.64.0.0/10 "
+                    help="with --host: comma-separated networks that may connect, e.g. 192.168.1.0/24,10.0.0.0/8 "
                          "(default: private networks: " + ", ".join(PRIVATE_NETS) + ")")
     args = ap.parse_args()
     STATIC[0] = args.static

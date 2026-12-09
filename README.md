@@ -37,8 +37,8 @@ sudo apt install ghostscript ffmpeg imagemagick mupdf-tools
 |---|---|
 | `--port 8765` | 埠號（被占用就往後找） |
 | `--static` | 用網頁版的樣子顯示（需要伺服器的工具會鎖住） |
-| `--host 0.0.0.0` | 讓同網路的其他裝置也能用（也可以填這台電腦的某個位址，例如 Tailscale） |
-| `--allow 192.168.1.0/24` | 搭配 `--host`：允許連線的網段，用逗號分隔；預設是私有網路（區網和 Tailscale） |
+| `--host 0.0.0.0` | 讓同網路的其他裝置也能用（也可以填這台電腦的某個位址） |
+| `--allow 192.168.1.0/24` | 搭配 `--host`：允許連線的網段，用逗號分隔；預設是私有網路 |
 
 用 `--host` 時，其他裝置可以用所有工具處理自己放進來的檔案；但讀這台電腦裡的路徑、安裝元件、關掉伺服器只能在這台電腦上做。沒有登入，所以 `--allow` 只放信得過的網路。
 
@@ -91,8 +91,8 @@ Speech to text is an optional component, installed from the gear at the top righ
 |---|---|
 | `--port 8765` | port (the next free one is used if it is taken) |
 | `--static` | show the page as the web version would (tools that need the server are locked) |
-| `--host 0.0.0.0` | let other devices on your network use it (or give one address of this computer, e.g. Tailscale) |
-| `--allow 192.168.1.0/24` | with `--host`: comma-separated networks that may connect; default: private networks (LAN, Tailscale) |
+| `--host 0.0.0.0` | let other devices on your network use it (or give one address of this computer) |
+| `--allow 192.168.1.0/24` | with `--host`: comma-separated networks that may connect; default: private networks |
 
 With `--host`, other devices can use every tool on the files they add; reading paths on this computer, installing
 components and stopping the server work only on this computer. There is no login, so keep `--allow` to networks you
