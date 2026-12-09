@@ -765,50 +765,103 @@ async function shotTime(f) {
   return null;
 }
 
-/** The blocks a name is built from; each is fixed (no settings), so a block shows what it gives. */
+/**
+ * A small sum inside { }: numbers, the block's names (yyyy, num…) and + - * / ( ). Read by hand (nothing is run).
+ * Returns a whole number; throws on anything else.
+ */
+function renameCalc(expr, vars) {
+  const toks = expr.match(/\d+(?:\.\d+)?|[a-z]+|[-+*/()]|\S/gi) || [];
+  let i = 0;
+  const peek = () => toks[i], take = () => toks[i++];
+  const atom = () => {
+    const x = take();
+    if (x === undefined) throw new Error("end");
+    if (x === "(") { const v = sum(); if (take() !== ")") throw new Error(")"); return v; }
+    if (x === "-") return -atom();
+    if (/^\d/.test(x)) return +x;
+    if (/^[a-z]+$/i.test(x) && x.toLowerCase() in vars) return vars[x.toLowerCase()];
+    throw new Error(x);
+  };
+  const prod = () => { let v = atom(); while (peek() === "*" || peek() === "/") v = take() === "*" ? v * atom() : v / atom(); return v; };
+  const sum = () => { let v = prod(); while (peek() === "+" || peek() === "-") v = take() === "+" ? v + prod() : v - prod(); return v; };
+  const v = sum();
+  if (i < toks.length || !isFinite(v)) throw new Error("rest");
+  return Math.floor(v);
+}
+
+/** A block's pattern filled in: {sums} (":3" pads to 3 digits) and the names (longest first) outside them. */
+function renameFill(pattern, vars, names) {
+  const pad = (n, w) => (n < 0 ? "-" : "") + String(Math.abs(n)).padStart(w, "0");
+  const re = new RegExp(names.join("|"), "g");
+  return pattern.split(/(\{[^{}]*\})/).map(part => {
+    if (part.startsWith("{") && part.endsWith("}")) {
+      const [, expr, w] = part.match(/^\{([^:]*)(?::(\d+))?\}$/) || [];
+      if (expr === undefined) throw new Error(part);
+      return pad(renameCalc(expr, vars), +(w || 0));
+    }
+    return part.replace(re, m => vars["$" + m]);
+  }).join("");
+}
+
+/** The blocks a name is built from. Date, time and number are typed patterns; "?" says what can be typed. */
 const RENAME_BLOCKS = [
   { id: "name", cat: "name", label: { zh: "原檔名", en: "Old name" } },
-  { id: "text", cat: "text", label: { zh: "文字", en: "Text" } },
-  { id: "_", cat: "text", label: { zh: "底線", en: "Underscore" }, value: "_" },
-  { id: "-", cat: "text", label: { zh: "橫線", en: "Dash" }, value: "-" },
-  { id: "n1", cat: "num", label: { zh: "編號", en: "Number" }, pad: 1 },
-  { id: "n2", cat: "num", label: { zh: "編號", en: "Number" }, pad: 2 },
-  { id: "n3", cat: "num", label: { zh: "編號", en: "Number" }, pad: 3 },
-  { id: "n4", cat: "num", label: { zh: "編號", en: "Number" }, pad: 4 },
-  { id: "ymd", cat: "date", label: { zh: "日期", en: "Date" }, fmt: "Y-M-D" },
-  { id: "ymd0", cat: "date", label: { zh: "日期", en: "Date" }, fmt: "YMD" },
-  { id: "hms", cat: "date", label: { zh: "時間", en: "Time" }, fmt: "h-m-s" },
-  { id: "hms0", cat: "date", label: { zh: "時間", en: "Time" }, fmt: "hms" },
+  { id: "text", cat: "text", label: { zh: "文字", en: "Text" }, value: "" },
+  { id: "date", cat: "date", label: { zh: "日期", en: "Date" }, value: "yyyymmdd",
+    help: { zh: "yyyy 年、yy 年後兩位、mm 月、dd 日，其他字照打。\n{ } 裡可以算：{yyyy-1911} 是民國年；{dd+1:2} 的 :2 是補到兩位。",
+      en: "yyyy year, yy two-digit year, mm month, dd day; anything else stays.\nSums go in { }: {yyyy-1911} gives the Taiwan (ROC) year; :2 in {dd+1:2} pads to two digits." } },
+  { id: "time", cat: "date", label: { zh: "時間", en: "Time" }, value: "hhmmss",
+    help: { zh: "hh 時、mm 分、ss 秒，其他字照打。\n{ } 裡可以算，例如 {hh+8:2}。",
+      en: "hh hours, mm minutes, ss seconds; anything else stays.\nSums go in { }, e.g. {hh+8:2}." } },
+  { id: "num", cat: "num", label: { zh: "編號", en: "Number" }, value: "001",
+    help: { zh: "打第一個號碼，幾位數就補到幾位：001 → 001、002…；100 → 100、101…\n{ } 裡可以算，num 是第幾個檔（從 1 開始）：{num*5} → 5、10…；{num*5:3} → 005、010…",
+      en: "Type the first number; its digits set the padding: 001 → 001, 002…; 100 → 100, 101…\nSums go in { }, num is the file's place (from 1): {num*5} → 5, 10…; {num*5:3} → 005, 010…" } },
 ];
+
+/** What a block gives for one file: x = {file, when: Date}, i = its place (0 = first). Throws on a pattern that cannot be read. */
+function renamePart(def, text, x, i) {
+  const p2 = n => String(n).padStart(2, "0");
+  const d = x.when;
+  if (def.id === "name") return baseName(x.file.name);
+  if (def.id === "text") return text;
+  if (def.id === "date") {
+    const v = { yyyy: d.getFullYear(), yy: d.getFullYear() % 100, mm: d.getMonth() + 1, dd: d.getDate() };
+    return renameFill(text, { ...v, $yyyy: v.yyyy, $yy: p2(v.yy), $mm: p2(v.mm), $dd: p2(v.dd) }, ["yyyy", "yy", "mm", "dd"]);
+  }
+  if (def.id === "time") {
+    const v = { hh: d.getHours(), mm: d.getMinutes(), ss: d.getSeconds() };
+    return renameFill(text, { ...v, $hh: p2(v.hh), $mm: p2(v.mm), $ss: p2(v.ss) }, ["hh", "mm", "ss"]);
+  }
+  // number: with { } the sums give it; otherwise the last run of digits counts up from itself
+  if (/\{/.test(text)) return renameFill(text, { num: i + 1 }, ["(?!)"]);
+  const m = text.match(/^(.*?)(\d+)(\D*)$/);
+  if (!m) throw new Error("no digits");
+  return m[1] + String(+m[2] + i).padStart(m[2].length, "0") + m[3];
+}
 
 G("rename").mount = (body, incoming) => {
   body.append(toolHead(G("rename")));
-  const opts = Prefs.get("rename", { start: 1, order: "name", when: "shot" });
+  const opts = Prefs.get("rename", { order: "name", when: "shot" });
   const files = [];          // {file, shot: Date|null}
-  const blocks = new Map();  // key -> {def, text}
-  const pad2 = n => String(n).padStart(2, "0");
-  const fmtDate = (d, fmt) => fmt.replace(/[YMDhms]/g, c => ({ Y: d.getFullYear(), M: pad2(d.getMonth() + 1), D: pad2(d.getDate()), h: pad2(d.getHours()), m: pad2(d.getMinutes()), s: pad2(d.getSeconds()) })[c]);
+  const blocks = new Map();  // key -> {def, text, palette, node}
   const whenOf = x => (opts.when === "shot" && x.shot) || new Date(x.file.lastModified || Date.now());
   const ext = name => (/\.[^.]+$/.exec(name) || [""])[0];
-  const example = def => {
-    const x = sorted()[0] || { file: { name: "IMG_0001.jpg", lastModified: Date.now() }, shot: null };
-    if (def.cat === "name") return baseName(x.file.name);
-    if (def.cat === "num") return String(clampNum(opts.start, 0, 1e9, 1)).padStart(def.pad, "0");
-    if (def.cat === "date") return fmtDate(whenOf(x), def.fmt);
-    return def.value ?? "";
-  };
+  const sample = () => { const x = sorted()[0] || { file: { name: "IMG_0001.jpg", lastModified: Date.now() }, shot: null }; return { file: x.file, when: whenOf(x) }; };
+  const give = (b, x, i) => { try { return renamePart(b.def, b.text, x, i); } catch (e) { return null; } };
 
-  // a block: what kind it is (small) and what it gives (large); the text block is typed into
+  // a block: what kind it is, a "?" for what can be typed, and the pattern (typed in the row; in the palette, what it gives)
   const node = k => {
     const b = blocks.get(k);
     if (b.node) return b.node;
     const def = b.def, inRow = !b.palette;
-    const val = def.id === "text" && inRow
-      ? el("input", { class: "rn-input", value: b.text || "", size: Math.max(2, (b.text || "").length), spellcheck: "false",
-          oninput: e => { b.text = e.target.value; e.target.size = Math.max(2, b.text.length); preview(); } })
-      : el("span", { class: "rn-val" }, def.id === "text" ? "abc" : example(def));
+    const help = def.help ? el("span", { class: "rn-help nodrag", title: L(def.help), onclick: e => { e.stopPropagation(); toast(L(def.help), 9000); } }, "?") : null;
+    let val;
+    if (inRow && def.id !== "name") {
+      val = el("input", { class: "rn-input", value: b.text, size: Math.max(2, b.text.length), spellcheck: "false", autocomplete: "off",
+        oninput: e => { b.text = e.target.value; e.target.size = Math.max(2, b.text.length); preview(); } });
+    } else val = el("span", { class: "rn-val" });
     b.node = el("div", { class: "rnblock rn-" + def.cat },
-      el("small", {}, L(def.label)), val,
+      el("small", {}, L(def.label), help), val,
       inRow ? el("button", { class: "rn-x nodrag", title: t("remove"), onclick: () => { row.set(row.keys.filter(x => x !== k)); preview(); } }, icon("x", 12)) : null);
     if (!inRow) b.node.onclick = () => { // a tap adds it at the end (phones, or without dragging)
       if (performance.now() - (SortList.lastDrop || 0) < 300) return;
@@ -816,54 +869,54 @@ G("rename").mount = (body, incoming) => {
     };
     return b.node;
   };
-  const clone = k => { const nk = uid(); blocks.set(nk, { def: blocks.get(k).def, text: "" }); return nk; };
+  const make = (def, palette) => { const k = uid(); blocks.set(k, { def, text: def.value ?? "", palette }); return k; };
+  const clone = k => make(blocks.get(k).def, false);
   const paletteBox = el("div", { class: "rn-palette" }), rowBox = el("div", { class: "rn-row" });
-  const palette = new SortList(paletteBox, { group: "rename", copyOut: true, node, cloneKey: clone,
-    keys: RENAME_BLOCKS.map(def => { const k = uid(); blocks.set(k, { def, palette: true }); return k; }) });
-  const start = ["ymd", "_", "n3"].map(id => { const k = uid(); blocks.set(k, { def: RENAME_BLOCKS.find(d => d.id === id), text: "" }); return k; });
-  const row = new SortList(rowBox, { group: "rename", node, cloneKey: clone, keys: start, onChange: () => preview() });
+  const palette = new SortList(paletteBox, { group: "rename", copyOut: true, node, cloneKey: clone, keys: RENAME_BLOCKS.map(def => make(def, true)) });
+  const byId = id => RENAME_BLOCKS.find(d => d.id === id);
+  const row = new SortList(rowBox, { group: "rename", node, cloneKey: clone, keys: [make(byId("date")), make({ ...byId("text"), value: "_" }), make(byId("num"))], onChange: () => preview() });
+  // the text block made for the row above keeps the real definition
+  for (const k of row.keys) { const b = blocks.get(k); b.def = byId(b.def.id); }
 
   function sorted() {
     const l = files.slice();
     if (opts.order === "name") l.sort((a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true }));
     if (opts.order === "time") l.sort((a, b) => whenOf(a) - whenOf(b));
     return l;
-  };
-  /** [old file, new name] in order; a name that is already taken gets " (2)", " (3)"… */
+  }
+  /** [old file, new name] in order; a name that is already taken gets " (2)", " (3)"…; bad: blocks whose pattern cannot be read */
   const plan = () => {
-    const seen = new Map(), first = clampNum(opts.start, 0, 1e9, 1);
-    return sorted().map((x, i) => {
-      let name = row.keys.map(k => {
-        const b = blocks.get(k), d = b.def;
-        if (d.cat === "name") return baseName(x.file.name);
-        if (d.cat === "num") return String(first + i).padStart(d.pad, "0");
-        if (d.cat === "date") return fmtDate(whenOf(x), d.fmt);
-        return d.id === "text" ? b.text || "" : d.value;
-      }).join("").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").trim() || baseName(x.file.name);
-      const e = ext(x.file.name).toLowerCase(), key = (name + e).toLowerCase();
+    const seen = new Map(), bad = new Set();
+    const list = sorted().map((x0, i) => {
+      const x = { file: x0.file, when: whenOf(x0) };
+      let name = row.keys.map(k => { const v = give(blocks.get(k), x, i); if (v === null) { bad.add(k); return ""; } return v; })
+        .join("").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").trim() || baseName(x.file.name);
+      const key = (name + ext(x.file.name)).toLowerCase();
       const n = (seen.get(key) || 0) + 1;
       seen.set(key, n);
-      const dup = n > 1;
-      if (dup) name += ` (${n})`;
-      return { x, name: name + ext(x.file.name), dup };
+      if (n > 1) name += ` (${n})`;
+      return { x: x0, name: name + ext(x.file.name), dup: n > 1 };
     });
+    return { list, bad };
   };
   const table = el("div", { class: "rn-table" });
   const preview = () => {
-    // every block shows what it gives for the first file
-    for (const [, b] of blocks) { const v = b.node && b.node.querySelector(".rn-val"); if (v && b.def.id !== "text") v.textContent = example(b.def); }
-    const p = plan(), shown = p.slice(0, 300);
+    const smp = sample();
+    for (const [, b] of blocks) { const v = b.node && b.node.querySelector(".rn-val"); if (v) v.textContent = b.def.id === "text" ? "abc" : give(b, smp, 0) ?? ""; }
+    const { list, bad } = plan(), shown = list.slice(0, 300);
+    for (const k of row.keys) blocks.get(k).node.classList.toggle("bad", bad.has(k));
     table.replaceChildren(...shown.map(({ x, name, dup }) => el("div", { class: "rn-line" + (dup ? " dup" : "") },
       el("span", { class: "rn-old", title: x.file.name }, x.file.name), icon("arrowRight", 14),
       el("span", { class: "rn-new", title: name }, name),
       opts.when === "shot" && !x.shot && row.keys.some(k => blocks.get(k).def.cat === "date") ? el("span", { class: "rn-note", title: L({ zh: "沒有拍攝時間，用修改時間", en: "No capture time: the modified time is used" }) }, "*") : null)),
-      p.length > shown.length ? el("div", { class: "count" }, L({ zh: `還有 ${p.length - shown.length} 個`, en: `${p.length - shown.length} more` })) : "");
+      list.length > shown.length ? el("div", { class: "count" }, L({ zh: `還有 ${list.length - shown.length} 個`, en: `${list.length - shown.length} more` })) : "");
   };
 
   const prog = progressBar(), results = el("div", { class: "results" });
   const run = async () => {
-    const p = plan();
+    const { list: p, bad } = plan();
     if (!p.length) return;
+    if (bad.size) return toast(L({ zh: "紅框的積木看不懂，按旁邊的 ? 看可以打什麼", en: "The blocks in red cannot be read; see their ? for what can be typed" }), 5000);
     results.innerHTML = "";
     if (p.length === 1) return showResults(results, [{ name: p[0].name, blob: p[0].x.file }]);
     prog.set(0, t("running"));
@@ -877,7 +930,6 @@ G("rename").mount = (body, incoming) => {
 
   const schema = [
     { key: "order", type: "select", label: { zh: "編號順序", en: "Number in order of" }, choices: [["name", { zh: "檔名", en: "Name" }], ["time", { zh: "時間", en: "Time" }], ["added", { zh: "放進來的順序", en: "As added" }]] },
-    { key: "start", type: "number", label: { zh: "編號從", en: "Start at" }, min: 0, step: 1 },
     { key: "when", type: "select", label: { zh: "日期、時間用", en: "Date and time from" }, choices: [["shot", { zh: "拍攝時間", en: "When taken" }], ["modified", { zh: "修改時間", en: "Modified" }]] },
   ];
   const work = el("div", { class: "work" });

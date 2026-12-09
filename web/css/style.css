@@ -1021,3 +1021,9 @@ dialog.modal.ps-cropdlg { max-width: min(740px, calc(100vw - 24px)); }
   .rn-new { grid-column: 1; }
   .rn-note { grid-column: 2; grid-row: 1 / span 2; }
 }
+.rnblock small { display: flex; align-items: center; gap: 5px; }
+.rn-help { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--ink-3);
+  font-size: 10px; line-height: 1; color: var(--ink-3); cursor: help; }
+.rn-help:hover { color: var(--ink); border-color: var(--ink); }
+.rnblock.bad { border-color: var(--red); background: color-mix(in srgb, var(--red) 10%, var(--white)); }
+#toast { white-space: pre-line; }
