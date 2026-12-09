@@ -62,7 +62,8 @@ const pdfOut = (bytes, name) => ({ name, blob: new Blob([bytes], { type: "applic
 /**
  * cfg: {accept, multiple, ordered, autorun, schema, defaults, needs, runLabel, run(files, opts, progress) -> outputs}
  * optional: schemaFor(files) -> schema (options that depend on the files), preview(files, opts) -> element (live preview),
- * aside(files, opts) -> element or null (a short note under the options).
+ * aside(files, opts) -> element or null (a short note under the options),
+ * onChoice(key, files, opts) -> true when it took over (e.g. opened another tool).
  */
 function simpleTool(tool, cfg) {
   return (body, incoming) => {
@@ -111,7 +112,13 @@ function simpleTool(tool, cfg) {
     const stopBtn = cfg.cancellable ? btn("x", L({ zh: "取消", en: "Cancel" }), () => API.lastJob && API.post("/api/cancel", { job: API.lastJob }), "ghost small") : null;
     if (stopBtn) stopBtn.style.display = "none";
     const optBox = el("div", {}), asideBox = el("div", {});
-    const changed = () => { persist(); refreshPreview(); drawAside(); };
+    const changed = key => {
+      // a choice may hand the files to another tool instead
+      const handed = cfg.onChoice && cfg.onChoice(key, list.keys.map(k => files.get(k)), opts);
+      persist();
+      if (handed) return;
+      refreshPreview(); drawAside();
+    };
     const drawAside = () => { asideBox.replaceChildren(cfg.aside ? cfg.aside(list.keys.map(k => files.get(k)), opts) || "" : ""); };
     let lastSchema = null;
     const drawOptions = () => {

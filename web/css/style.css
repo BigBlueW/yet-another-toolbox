@@ -987,3 +987,7 @@ dialog.modal.ps-cropdlg { max-width: min(740px, calc(100vw - 24px)); }
   background: repeating-conic-gradient(#d6d6d6 0 25%, #fff 0 50%) 0 0 / 16px 16px;
 }
 .ps-cell.overlap { outline: 2px solid var(--red); outline-offset: -1px; }
+/* tapping the page to pick a colour (browsers without an eyedropper) */
+.pickveil { position: fixed; inset: 0; z-index: 10000; cursor: crosshair; touch-action: none; }
+.pickveil-note { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
+  padding: 8px 14px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }

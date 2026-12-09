@@ -164,11 +164,13 @@ function home() {
   const root = $("#tab-home");
   document.title = "Yet Another Toolbox";
   let pending = null;   // files dropped on the home page, waiting for a tool
+  let unzipped = null;  // the same with each zip replaced by the files in it (for tools that do not take zips)
+  const forTool = tool => (pending && unzipped && !takesZip(acceptOf(tool)) ? unzipped : pending);
   let cards = [];
   const dropped = el("div", { class: "home-dropped" });
   const empty = el("p", { class: "home-empty" }, t("home.nomatch"));
   const openTool = (tab, tool) => {
-    const files = pending && pending.filter(f => accepts(acceptOf(tool), f));
+    const files = pending && forTool(tool).filter(f => accepts(acceptOf(tool), f));
     App.open(tab, tool.id, files && files.length ? files : null);
   };
 
@@ -242,7 +244,7 @@ function home() {
     let shown = 0;
     for (const c of cards) {
       const okText = !q || q.split(/\s+/).every(w => c._text.includes(w));
-      const okFile = !pending || (!c._locked && pending.some(f => accepts(acceptOf(c._tool), f)));
+      const okFile = !pending || (!c._locked && forTool(c._tool).some(f => accepts(acceptOf(c._tool), f)));
       c.classList.toggle("hide", !okText);
       c.classList.toggle("dim", !okFile);
       c.classList.toggle("match", !!pending && okFile);
@@ -254,8 +256,14 @@ function home() {
     $$(".hsec, .hgroup", root).forEach(s => s.classList.toggle("hide", !$$(".hcard:not(.hide)", s).length));
     empty.style.display = shown ? "none" : "";
   };
-  const setPending = fs => {
+  const setPending = async fs => {
     pending = fs;
+    unzipped = null;
+    if (fs && fs.some(isZip)) {
+      const got = await openZips(fs);
+      if (pending !== fs) return; // something else was dropped meanwhile
+      unzipped = got;
+    }
     dropped.innerHTML = "";
     if (fs) dropped.append(icon("file", 18), el("span", {}, t("home.dropped", { n: fs.length }) + " " + fs.slice(0, 3).map(f => f.name).join("、") + (fs.length > 3 ? "…" : "")),
       btn("x", t("home.cancel"), () => setPending(null), "ghost small"));

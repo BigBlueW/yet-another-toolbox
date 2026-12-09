@@ -6,7 +6,7 @@ const GENERAL_TOOLS = [
   { id: "meta", icon: "shield", accept: "", title: { zh: "查看・移除隱藏資訊", en: "Hidden info" }, brief: { zh: "看檔案藏了哪些資訊，再一鍵刪掉", en: "See what a file carries, then strip it" },
     desc: { zh: "列出檔案裡看不到的資訊（拍攝地點、相機、時間、作者），可以一鍵刪掉，畫質不變。", en: "Lists what a file carries out of sight (location, camera, time, author) and removes it; the quality stays." } },
   { id: "clipboard", icon: "copy", accept: "-", title: { zh: "剪貼簿檢視", en: "Clipboard inspector" }, brief: { zh: "看剪貼簿裡到底有什麼", en: "See what is really on the clipboard" },
-    desc: { zh: "按 Ctrl+V 或拖東西進來，列出裡面每一種格式和內容。", en: "Press Ctrl+V or drop something here to list every format it carries, and what is in each." } },
+    desc: { zh: "點一下、按 Ctrl+V 或拖東西進來，列出裡面每一種格式和內容。", en: "Tap, press Ctrl+V or drop something here to list every format it carries, and what is in each." } },
 ];
 
 const G = id => GENERAL_TOOLS.find(x => x.id === id);
@@ -177,6 +177,13 @@ G("convert").mount = simpleTool(G("convert"), {
     return el("p", { class: "aside" }, kinds.has("other") ?
       L({ zh: "有不認得的檔案，只能轉圖片、影片、聲音和 PDF。", en: "Some files are not images, video, audio or PDF." }) :
       L({ zh: "這幾種檔案沒有共同能轉的格式，請分開轉。", en: "These kinds of files have no format in common; convert them separately." }));
+  },
+  onChoice(key, files, o) {
+    // several pictures to GIF means one animation: that is "Images to GIF" (the files go along)
+    if (key !== "format" || o.format !== "gif" || files.length < 2 || !files.every(f => fileKind(f) === "image")) return false;
+    o.format = "jpg";
+    App.open("image", "gifimages", files);
+    return true;
   },
   async run(files, o, progress) {
     const targets = convertTargets(files), want = targets.find(x => x.fmt === o.format);
@@ -681,11 +688,34 @@ G("clipboard").mount = (body) => {
   const out = el("div", { class: "cbout" });
   const stage = el("div", { class: "stage cbstage", tabindex: 0 },
     el("div", { class: "stage-inner" }, el("div", { class: "stage-icon" }, icon("copy", 54)),
-      el("div", { class: "stage-title" }, L({ zh: "按 Ctrl+V 貼上", en: "Press Ctrl+V" })),
+      el("div", { class: "stage-title" }, L({ zh: "點一下或按 Ctrl+V 貼上", en: "Tap, or press Ctrl+V" })),
       el("div", { class: "stage-sub" }, L({ zh: "或把東西拖進來", en: "or drop something here" }))));
   const show = (dt, how) => { out.replaceChildren(...inspectTransfer(dt, how)); stage.classList.add("small"); };
-  // this tool reads pastes and drops itself (no tool takes them while it is open)
-  const onPaste = e => { if (!body.isConnected || !e.clipboardData) return; e.preventDefault(); show(e.clipboardData, L({ zh: "貼上的格式：", en: "Pasted formats:" })); };
+  // this tool reads pastes and drops itself (no tool takes them while it is open); a paste into a text box (the search) stays there
+  const onPaste = e => {
+    if (!body.isConnected || !e.clipboardData) return;
+    const tg = e.target;
+    if (tg && (tg.isContentEditable || tg.tagName === "TEXTAREA" || tg.tagName === "INPUT")) return;
+    e.preventDefault();
+    show(e.clipboardData, L({ zh: "貼上的格式：", en: "Pasted formats:" }));
+  };
+  // a tap reads the clipboard (phones have no Ctrl+V); the browser may ask first
+  stage.onclick = async () => {
+    if (!navigator.clipboard || !navigator.clipboard.read) return toast(L({ zh: "這個瀏覽器不能直接讀剪貼簿，請用 Ctrl+V", en: "This browser cannot read the clipboard directly; use Ctrl+V" }), 4000);
+    let items;
+    try { items = await navigator.clipboard.read(); }
+    catch (e) { return toast(L({ zh: "瀏覽器不讓我讀剪貼簿，請用 Ctrl+V", en: "The browser did not allow reading the clipboard; use Ctrl+V" }), 4000); }
+    // the same shape as a paste: text formats by type, everything else as files
+    const texts = {}, files = [];
+    for (const it of items) for (const type of it.types) {
+      const b = await it.getType(type);
+      if (type.startsWith("text/")) texts[type] = await b.text();
+      else files.push(new File([b], "clipboard." + (type === "image/jpeg" ? "jpg" : (type.split("/")[1] || "bin").split(/[+;]/)[0]), { type }));
+    }
+    const types = [...Object.keys(texts), ...(files.length ? ["Files"] : [])];
+    show({ types, getData: k => texts[k] || "", files }, L({ zh: "剪貼簿的格式：", en: "Clipboard formats:" }));
+  };
+  stage.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); stage.onclick(); } };
   const onDrop = e => { if (!body.isConnected || !e.dataTransfer) return; show(e.dataTransfer, L({ zh: "拖進來的格式：", en: "Dropped formats:" })); };
   window.addEventListener("paste", onPaste);
   window.addEventListener("drop", onDrop);

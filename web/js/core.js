@@ -612,9 +612,32 @@ function setPageDrop(accept, fn) { PAGE_DROP = fn ? { accept, fn } : null; }
     depth = 0;
     over().classList.remove("show");
     if (!PAGE_DROP || !e.dataTransfer) return;
-    giveFiles([...e.dataTransfer.files]);
+    droppedFiles(e.dataTransfer).then(giveFiles);
   });
 })();
+
+/** The files in a drop; a dropped folder gives every file in it (and in its folders). */
+async function droppedFiles(dt) {
+  // the entries must be taken during the drop event, before anything is awaited
+  const entries = [...(dt.items || [])].filter(i => i.kind === "file").map(i => i.webkitGetAsEntry && i.webkitGetAsEntry());
+  if (!entries.some(x => x && x.isDirectory)) return [...dt.files];
+  const out = [];
+  const walk = async entry => {
+    if (!entry || entry.name.startsWith(".")) return;
+    if (entry.isFile) { out.push(await new Promise((ok, bad) => entry.file(ok, bad))); return; }
+    const reader = entry.createReader();
+    // a folder is read in batches until an empty one comes back
+    for (;;) {
+      const batch = await new Promise((ok, bad) => reader.readEntries(ok, bad));
+      if (!batch.length) break;
+      batch.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      for (const x of batch) await walk(x);
+    }
+  };
+  try { for (const x of entries) await walk(x); }
+  catch (err) { toast(L({ zh: "有些檔案讀不到", en: "Some files could not be read" }), 4000); }
+  return out;
+}
 
 /** Hands files to the current tool, like a drop. */
 async function giveFiles(files) {
@@ -879,6 +902,62 @@ function hsvToRgb(h, s, v) {
   return [f(5) * 255, f(3) * 255, f(1) * 255];
 }
 
+/** The colour of the page at a point: from a picture, a canvas or a video under it, else the background. Null if it cannot be read. */
+function colourAt(x, y) {
+  const hexOf = (r, g, b) => rgbToHex(r, g, b);
+  for (const n of document.elementsFromPoint(x, y)) {
+    if (n.closest && n.closest(".pickveil")) continue;
+    if (n instanceof HTMLCanvasElement || n instanceof HTMLImageElement || n instanceof HTMLVideoElement) {
+      const r = n.getBoundingClientRect();
+      const w = n.naturalWidth || n.videoWidth || n.width, h = n.naturalHeight || n.videoHeight || n.height;
+      if (!w || !h || !r.width || !r.height) continue;
+      // where the picture is drawn in its box ("contain" leaves bands)
+      let bx = r.left, by = r.top, bw = r.width, bh = r.height;
+      if (getComputedStyle(n).objectFit === "contain") {
+        const k = Math.min(r.width / w, r.height / h);
+        bw = w * k; bh = h * k; bx += (r.width - bw) / 2; by += (r.height - bh) / 2;
+      }
+      const px = Math.floor((x - bx) / bw * w), py = Math.floor((y - by) / bh * h);
+      if (px < 0 || py < 0 || px >= w || py >= h) continue;
+      try {
+        let d;
+        if (n instanceof HTMLCanvasElement && n.getContext("2d")) d = n.getContext("2d").getImageData(px, py, 1, 1).data;
+        else {
+          const c = document.createElement("canvas"); c.width = 1; c.height = 1;
+          const g = c.getContext("2d", { willReadFrequently: true });
+          g.drawImage(n, px, py, 1, 1, 0, 0, 1, 1);
+          d = g.getImageData(0, 0, 1, 1).data;
+        }
+        if (d[3] > 0) return hexOf(d[0], d[1], d[2]);
+      } catch (e) { /* a picture from another site cannot be read */ }
+      continue;
+    }
+    for (let m = n; m && m.nodeType === 1; m = m.parentElement) {
+      const c = getComputedStyle(m).backgroundColor.match(/[\d.]+/g);
+      if (c && (c.length < 4 || +c[3] > 0)) return hexOf(+c[0], +c[1], +c[2]);
+    }
+  }
+  return null;
+}
+
+/** Where the browser has no eyedropper (phones): the next tap on the page gives its colour; Esc or a second tap on the note cancels. */
+function pickFromPage() {
+  return new Promise(resolve => {
+    const veil = el("div", { class: "pickveil" }, el("div", { class: "pickveil-note" }, icon("pipette", 16), L({ zh: "點一下要吸的顏色", en: "Tap the colour to pick" })));
+    const done = v => { veil.remove(); document.removeEventListener("keydown", esc, true); resolve(v); };
+    const esc = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(null); } };
+    veil.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      if (e.target.closest(".pickveil-note")) return done(null);
+      const v = colourAt(e.clientX, e.clientY);
+      if (!v) toast(L({ zh: "這裡的顏色讀不到", en: "Could not read the colour there" }));
+      done(v);
+    });
+    document.addEventListener("keydown", esc, true);
+    (document.querySelector("dialog[open]") || document.body).append(veil);
+  });
+}
+
 /**
  * A colour swatch. Hovering it (or tapping, on touch) opens a panel: saturation/brightness square, hue bar,
  * R G B and hex boxes, and an eyedropper where the browser has one. live(hex) while dragging; change(hex) when a colour is set.
@@ -985,10 +1064,12 @@ function colorPicker(value, live, change) {
   const gone = new MutationObserver(() => { if (pop && !sw.isConnected) { close(); gone.disconnect(); } });
   sw.addEventListener("pointerenter", () => gone.observe(document.body, { childList: true, subtree: true }), { once: true });
   const wrap = el("span", { class: "cpick" }, sw);
-  // the eyedropper sits beside the swatch (where the browser has one)
-  if (window.EyeDropper) wrap.append(el("button", { type: "button", class: "btn icon ghost cp-drop", title: L({ zh: "從畫面吸色", en: "Pick a colour from the screen" }), onclick: async () => {
+  // the eyedropper sits beside the swatch; where the browser has none (phones), a tap on the page picks from it
+  wrap.append(el("button", { type: "button", class: "btn icon ghost cp-drop", title: L({ zh: "從畫面吸色", en: "Pick a colour from the screen" }), onclick: async () => {
     close();
-    try { const r = await new EyeDropper().open(); fromHex(r.sRGBHex, true); } catch (e) { /* cancelled */ }
+    if (window.EyeDropper) { try { const r = await new EyeDropper().open(); fromHex(r.sRGBHex, true); } catch (e) { /* cancelled */ } return; }
+    const got = await pickFromPage();
+    if (got) fromHex(got, true);
   } }, icon("pipette", 17)));
   wrap.setValue = x => { if (hexOk(x)) { hex = rgbToHex(...hexToRgb(x)); [h, s, v] = rgbToHsv(...hexToRgb(hex)); sw.firstChild.style.background = hex; sw.title = hex; sync(); } };
   return wrap;
