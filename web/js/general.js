@@ -1,11 +1,11 @@
 // Tools for any kind of file: format conversion and removing hidden information (metadata).
 
 const GENERAL_TOOLS = [
-  { id: "convert", icon: "convert", accept: "", title: { zh: "格式轉換", en: "Convert" }, brief: { zh: "圖片、影片、聲音、PDF 互轉", en: "Images, video, audio and PDF, to any format" },
+  { id: "convert", icon: "convert", accept: "", takes: f => fileKind(f) !== "other", title: { zh: "格式轉換", en: "Convert" }, brief: { zh: "圖片、影片、聲音、PDF 互轉", en: "Images, video, audio and PDF, to any format" },
     desc: { zh: "丟進任何檔案，選要轉成什麼格式。", en: "Drop in any file and pick the format to turn it into." } },
   { id: "rename", icon: "rename", accept: "", title: { zh: "批量改名", en: "Batch rename" }, brief: { zh: "用日期、編號一次改很多檔名", en: "Rename many files by date and number" },
     desc: { zh: "把積木拖進框裡排成新檔名，改好的檔案打包下載。", en: "Drag blocks into the box to build the new names; the renamed files are downloaded." } },
-  { id: "meta", icon: "shield", accept: "", title: { zh: "查看・移除隱藏資訊", en: "Hidden info" }, brief: { zh: "看檔案藏了哪些資訊，再一鍵刪掉", en: "See what a file carries, then strip it" },
+  { id: "meta", icon: "shield", accept: "", takes: f => fileKind(f) !== "other", title: { zh: "查看・移除隱藏資訊", en: "Hidden info" }, brief: { zh: "看檔案藏了哪些資訊，再一鍵刪掉", en: "See what a file carries, then strip it" },
     desc: { zh: "列出檔案裡看不到的資訊（拍攝地點、相機、時間、作者），可以一鍵刪掉，畫質不變。", en: "Lists what a file carries out of sight (location, camera, time, author) and removes it; the quality stays." } },
   { id: "clipboard", icon: "copy", accept: "-", title: { zh: "剪貼簿檢視", en: "Clipboard inspector" }, brief: { zh: "看剪貼簿裡到底有什麼", en: "See what is really on the clipboard" },
     desc: { zh: "點一下、按 Ctrl+V 或拖東西進來，列出裡面每一種格式和內容。", en: "Tap, press Ctrl+V or drop something here to list every format it carries, and what is in each." } },

@@ -4,6 +4,9 @@ const SECTIONS = { general: GENERAL_TOOLS, pdf: PDF_TOOLS, image: IMAGE_TOOLS, v
 const SECTION_TITLE = { general: { zh: "通用", en: "Any file" }, pdf: { zh: "PDF", en: "PDF" }, image: { zh: "圖片", en: "Images" }, video: { zh: "影片", en: "Video" } };
 /** What kind of files a tool takes (for the home page's drop suggestions). */
 const acceptOf = tool => tool.accept ?? PDF;
+/** Whether a file dropped on the home page lights up a tool: its own test where "any file" is wider than what it can do. */
+const homeTakes = (tool, f) => (tool.takes ? tool.takes(f) : accepts(acceptOf(tool), f));
+const homeTakesZip = tool => homeTakes(tool, new File([], "a.zip", { type: "application/zip" }));
 const findTool = (tab, id) => (SECTIONS[tab] ? SECTIONS[tab].find(x => x.id === id) : null);
 /** Extra words a tool is found by (formats, other names); the titles and descriptions count too. */
 const TOOL_KEYS = {
@@ -166,12 +169,12 @@ function home() {
   document.title = "Yet Another Toolbox";
   let pending = null;   // files dropped on the home page, waiting for a tool
   let unzipped = null;  // the same with each zip replaced by the files in it (for tools that do not take zips)
-  const forTool = tool => (pending && unzipped && !takesZip(acceptOf(tool)) ? unzipped : pending);
+  const forTool = tool => (pending && unzipped && !homeTakesZip(tool) ? unzipped : pending);
   let cards = [];
   const dropped = el("div", { class: "home-dropped" });
   const empty = el("p", { class: "home-empty" }, t("home.nomatch"));
   const openTool = (tab, tool) => {
-    const files = pending && forTool(tool).filter(f => accepts(acceptOf(tool), f));
+    const files = pending && forTool(tool).filter(f => homeTakes(tool, f));
     App.open(tab, tool.id, files && files.length ? files : null);
   };
 
@@ -245,7 +248,7 @@ function home() {
     let shown = 0;
     for (const c of cards) {
       const okText = !q || q.split(/\s+/).every(w => c._text.includes(w));
-      const okFile = !pending || (!c._locked && forTool(c._tool).some(f => accepts(acceptOf(c._tool), f)));
+      const okFile = !pending || (!c._locked && forTool(c._tool).some(f => homeTakes(c._tool, f)));
       c.classList.toggle("hide", !okText);
       c.classList.toggle("dim", !okFile);
       c.classList.toggle("match", !!pending && okFile);
