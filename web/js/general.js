@@ -2,13 +2,13 @@
 
 const GENERAL_TOOLS = [
   { id: "convert", icon: "convert", accept: "", takes: f => fileKind(f) !== "other", title: { zh: "格式轉換", en: "Convert" }, brief: { zh: "圖片、影片、聲音、PDF 互轉", en: "Images, video, audio and PDF, to any format" },
-    desc: { zh: "丟進任何檔案，選要轉成什麼格式。", en: "Drop in any file and pick the format to turn it into." } },
+    desc: { zh: "將圖片、影片、聲音或 PDF 轉成其他格式。", en: "Turns images, video, audio or PDF into another format." } },
   { id: "rename", icon: "rename", accept: "", title: { zh: "批量改名", en: "Batch rename" }, brief: { zh: "用日期、編號一次改很多檔名", en: "Rename many files by date and number" },
-    desc: { zh: "把積木拖進框裡排成新檔名，改好的檔案打包下載。", en: "Drag blocks into the box to build the new names; the renamed files are downloaded." } },
+    desc: { zh: "拖動積木組成新檔名，改好的檔案打包下載。", en: "Drag blocks into the box to build the new names; the renamed files are downloaded." } },
   { id: "meta", icon: "shield", accept: "", takes: f => fileKind(f) !== "other", title: { zh: "查看・移除隱藏資訊", en: "Hidden info" }, brief: { zh: "看檔案藏了哪些資訊，再一鍵刪掉", en: "See what a file carries, then strip it" },
-    desc: { zh: "列出檔案裡看不到的資訊（拍攝地點、相機、時間、作者），可以一鍵刪掉，畫質不變。", en: "Lists what a file carries out of sight (location, camera, time, author) and removes it; the quality stays." } },
+    desc: { zh: "列出並移除檔案裡看不到的資訊，畫質不變。", en: "Lists and removes what a file carries out of sight; the quality stays." } },
   { id: "clipboard", icon: "copy", accept: "-", title: { zh: "剪貼簿檢視", en: "Clipboard inspector" }, brief: { zh: "看剪貼簿裡到底有什麼", en: "See what is really on the clipboard" },
-    desc: { zh: "點一下、按 Ctrl+V 或拖東西進來，列出裡面每一種格式和內容。", en: "Tap, press Ctrl+V or drop something here to list every format it carries, and what is in each." } },
+    desc: { zh: "點一下、按 Ctrl+V 或拖入內容，列出所有格式與內容。", en: "Tap, press Ctrl+V or drop something here to list every format and its content." } },
 ];
 
 const G = id => GENERAL_TOOLS.find(x => x.id === id);
@@ -142,7 +142,7 @@ G("convert").mount = simpleTool(G("convert"), {
       if (last && grp !== last) choices.push(["-"]);
       last = grp;
       const ok = x.browser || serverOk();
-      const lab = L(FORMAT_LABEL[x.fmt]) + (ok ? "" : L({ zh: "（本機版）", en: " (local version)" }));
+      const lab = L(FORMAT_LABEL[x.fmt]);
       choices.push([x.fmt, lab, !ok]);
     }
     return [
@@ -166,19 +166,19 @@ G("convert").mount = simpleTool(G("convert"), {
         .map(x => tag(L(FORMAT_LABEL[x]).replace(/[（(].*$/, "").trim(), c.browser.includes(x) || serverOk()));
       return el("tr", {}, el("th", {}, L(label)), el("td", { class: "conv-in" }, ...ins), el("td", {}, ...outs));
     });
-    const head = el("tr", {}, el("th"), el("th", { class: "conv-h" }, L({ zh: "可以丟進來", en: "Reads" })), el("th", { class: "conv-h" }, L({ zh: "可以轉成", en: "Becomes" })));
+    const head = el("tr", {}, el("th"), el("th", { class: "conv-h" }, L({ zh: "支援輸入", en: "Reads" })), el("th", { class: "conv-h" }, L({ zh: "可轉換為", en: "Becomes" })));
     return el("div", { class: "conv-list" }, el("table", {}, head, ...rows),
-      greyed ? el("p", {}, L(LOCAL ? { zh: "灰色的要裝 ffmpeg。", en: "Greyed ones need ffmpeg." } : { zh: "灰色的要用本機版。", en: "Greyed ones need the local version." })) : null);
+      greyed ? el("p", {}, L(LOCAL ? { zh: "灰色選項需預先安裝 ffmpeg。", en: "Greyed ones need ffmpeg." } : { zh: "灰色選項靜態網頁版無法使用。", en: "Greyed ones are not available on the static web version." })) : null);
   },
   aside(files) {
     const targets = convertTargets(files);
     if (targets.length && !targets.some(x => x.browser || serverOk()))
-      return el("p", { class: "aside" }, L({ zh: "影片和聲音要用本機版（ffmpeg）才能轉。", en: "Video and audio need the local version (ffmpeg)." }));
+      return el("p", { class: "aside" }, L({ zh: "需要 ffmpeg 才能轉換影片和聲音。", en: "Video and audio need ffmpeg." }));
     if (targets.length) return null;
     const kinds = new Set(files.map(fileKind));
     return el("p", { class: "aside" }, kinds.has("other") ?
-      L({ zh: "有不認得的檔案，只能轉圖片、影片、聲音和 PDF。", en: "Some files are not images, video, audio or PDF." }) :
-      L({ zh: "這幾種檔案沒有共同能轉的格式，請分開轉。", en: "These kinds of files have no format in common; convert them separately." }));
+      L({ zh: "含有無法辨識的檔案；僅支援圖片、影片、聲音和 PDF。", en: "Some files are not images, video, audio or PDF." }) :
+      L({ zh: "這些檔案沒有共同的目標格式，請分開轉換。", en: "These kinds of files have no format in common; convert them separately." }));
   },
   onChoice(key, files, o) {
     // several pictures to GIF means one animation: that is "Images to GIF" (the files go along)
@@ -189,7 +189,7 @@ G("convert").mount = simpleTool(G("convert"), {
   },
   async run(files, o, progress) {
     const targets = convertTargets(files), want = targets.find(x => x.fmt === o.format);
-    if (!want) throw new Error(L({ zh: "這些檔案不能轉成這個格式", en: "These files cannot become that format" }));
+    if (!want) throw new Error(L({ zh: "這些檔案無法轉成此格式", en: "These files cannot become that format" }));
     const q = clampNum(o.quality, 1, 100, 90);
     // in the browser when every file can be done there; otherwise everything goes to the local server
     if (want.browser) {
@@ -201,7 +201,7 @@ G("convert").mount = simpleTool(G("convert"), {
       }
       return outs;
     }
-    if (!serverOk()) throw new Error(L({ zh: "這個格式要用本機版（ffmpeg）才能轉", en: "This format needs the local version (ffmpeg)" }));
+    if (!serverOk()) throw new Error(L({ zh: "此格式需要 ffmpeg 才能轉換", en: "This format needs ffmpeg" }));
     return serverTool("convert", files, { format: o.format, quality: q, kinds: files.map(fileKind) }, progress);
   },
 });
@@ -212,7 +212,7 @@ const FOUND_LABEL = { location: { zh: "拍攝地點", en: "location" }, device: 
   author: { zh: "作者", en: "author" }, software: { zh: "軟體", en: "software" }, title: { zh: "標題", en: "title" }, other: { zh: "其他", en: "other" } };
 const foundNote = found => (found.length ?
   L({ zh: "已移除：", en: "Removed: " }) + found.map(k => L(FOUND_LABEL[k] || FOUND_LABEL.other)).join(LANG === "zh" ? "、" : ", ") :
-  L({ zh: "沒有找到隱藏資訊", en: "No hidden information found" }));
+  L({ zh: "未找到隱藏資訊", en: "No hidden information found" }));
 
 /** Reads an EXIF block (starting at the TIFF header): what kinds of information it holds, and the orientation. */
 function readExif(b, found) {
@@ -445,7 +445,7 @@ function exifEntries(b) {
       }
     };
     ifd(u32(4), 0);
-  } catch (e) { out.push({ kind: "other", label: "EXIF", value: L({ zh: "讀不懂的資料", en: "unreadable" }) }); }
+  } catch (e) { out.push({ kind: "other", label: "EXIF", value: L({ zh: "無法辨識的資料", en: "unreadable" }) }); }
   return out;
 }
 
@@ -591,9 +591,9 @@ async function inspectView(files) {
     let entries;
     try { entries = await inspectFile(f); } catch (e) { entries = [{ kind: "other", label: L({ zh: "讀取失敗", en: "Could not read" }), value: e.message }]; }
     const rows = !entries ? [el("p", { class: "aside" }, fileKind(f) === "video" || fileKind(f) === "audio" ?
-        L({ zh: "網頁版看不到影片和聲音裡的資訊（本機版可以）", en: "The web version cannot read video and audio (the local version can)" }) :
-        L({ zh: "這種檔案還看不了", en: "This kind of file cannot be read yet" }))] :
-      !entries.length ? [el("p", { class: "aside" }, L({ zh: "沒有找到隱藏資訊", en: "No hidden information found" }))] :
+        L({ zh: "需要 ffmpeg 才能讀取影片和聲音的資訊", en: "Reading video and audio needs ffmpeg" }) :
+        L({ zh: "尚不支援此類檔案", en: "This kind of file cannot be read yet" }))] :
+      !entries.length ? [el("p", { class: "aside" }, L({ zh: "未找到隱藏資訊", en: "No hidden information found" }))] :
       entries.map(x => el("div", { class: "metarow" },
         el("span", { class: "metakind k-" + x.kind }, L(FOUND_LABEL[x.kind] || FOUND_LABEL.other)),
         el("span", { class: "metaname" }, L(x.label)),
@@ -623,11 +623,11 @@ G("meta").mount = simpleTool(G("meta"), {
       }
       if (blob) outs.push({ name, blob, note: foundNote([...found]) });
       else if (kind === "video" || kind === "audio") toServer.push(f);
-      else throw new Error(f.name + L({ zh: "：這種檔案還不能處理（可以用 JPG、PNG、WebP、GIF、PDF、影片、聲音）", en: ": this kind of file is not supported yet (JPG, PNG, WebP, GIF, PDF, video and audio are)" }));
+      else throw new Error(f.name + L({ zh: "：尚不支援此類檔案", en: ": this kind of file is not supported yet" }));
       progress((i + 1) / files.length);
     }
     if (toServer.length) {
-      if (!serverOk()) throw new Error(L({ zh: "影片和聲音要用本機版（ffmpeg）處理", en: "Video and audio need the local version (ffmpeg)" }));
+      if (!serverOk()) throw new Error(L({ zh: "影片和聲音需要 ffmpeg 才能處理", en: "Video and audio need ffmpeg" }));
       const res = await serverTool("meta.strip", toServer, {}, progress);
       for (const r of res) outs.push({ ...r, note: foundNote(r.note || []) });
     }
@@ -681,7 +681,7 @@ function inspectTransfer(dt, how) {
     cards.push(card("File · " + f.name, meta, body, saveBtn(f, f.name), f.type.startsWith("image/") ? copyBtn(() => f) : null));
   }
   const summary = el("div", { class: "cbsum" }, el("b", {}, how),
-    dt.types.length ? dt.types.map(x => el("code", {}, x)) : L({ zh: "（是空的）", en: "(empty)" }));
+    dt.types.length ? dt.types.map(x => el("code", {}, x)) : L({ zh: "（空）", en: "(empty)" }));
   return [summary, ...cards];
 }
 
@@ -691,7 +691,7 @@ G("clipboard").mount = (body) => {
   const stage = el("div", { class: "stage cbstage", tabindex: 0 },
     el("div", { class: "stage-inner" }, el("div", { class: "stage-icon" }, icon("copy", 54)),
       el("div", { class: "stage-title" }, L({ zh: "點一下或按 Ctrl+V 貼上", en: "Tap, or press Ctrl+V" })),
-      el("div", { class: "stage-sub" }, L({ zh: "或把東西拖進來", en: "or drop something here" }))));
+      el("div", { class: "stage-sub" }, L({ zh: "或拖入內容", en: "or drop it here" }))));
   const show = (dt, how) => { out.replaceChildren(...inspectTransfer(dt, how)); stage.classList.add("small"); };
   // this tool reads pastes and drops itself (no tool takes them while it is open); a paste into a text box (the search) stays there
   const onPaste = e => {
@@ -703,10 +703,10 @@ G("clipboard").mount = (body) => {
   };
   // a tap reads the clipboard (phones have no Ctrl+V); the browser may ask first
   stage.onclick = async () => {
-    if (!navigator.clipboard || !navigator.clipboard.read) return toast(L({ zh: "這個瀏覽器不能直接讀剪貼簿，請用 Ctrl+V", en: "This browser cannot read the clipboard directly; use Ctrl+V" }), 4000);
+    if (!navigator.clipboard || !navigator.clipboard.read) return toast(L({ zh: "此瀏覽器無法直接讀取剪貼簿，請用 Ctrl+V", en: "This browser cannot read the clipboard directly; use Ctrl+V" }), 4000);
     let items;
     try { items = await navigator.clipboard.read(); }
-    catch (e) { return toast(L({ zh: "瀏覽器不讓我讀剪貼簿，請用 Ctrl+V", en: "The browser did not allow reading the clipboard; use Ctrl+V" }), 4000); }
+    catch (e) { return toast(L({ zh: "沒有讀取剪貼簿的權限，請用 Ctrl+V", en: "No permission to read the clipboard; use Ctrl+V" }), 4000); }
     // the same shape as a paste: text formats by type, everything else as files
     const texts = {}, files = [];
     for (const it of items) for (const type of it.types) {
@@ -853,7 +853,7 @@ G("rename").mount = (body, incoming) => {
     const b = blocks.get(k);
     if (b.node) return b.node;
     const def = b.def, inRow = !b.palette;
-    const help = def.help ? el("span", { class: "rn-help nodrag", title: L(def.help), onclick: e => { e.stopPropagation(); toast(L(def.help), 9000); } }, "?") : null;
+    const help = def.help ? el("span", { class: "rn-help nodrag", title: L(def.help), onclick: e => { e.stopPropagation(); stickNote(e.currentTarget, el("div", { class: "note-text" }, L(def.help))); } }, "?") : null;
     let val;
     if (inRow && def.id !== "name") {
       val = el("input", { class: "rn-input", value: b.text, size: Math.max(2, b.text.length), spellcheck: "false", autocomplete: "off",
@@ -906,7 +906,7 @@ G("rename").mount = (body, incoming) => {
     table.replaceChildren(...shown.map(({ x, name, dup }) => el("div", { class: "rn-line" + (dup ? " dup" : "") },
       el("span", { class: "rn-old", title: x.file.name }, x.file.name), icon("arrowRight", 14),
       el("span", { class: "rn-new", title: name }, name),
-      opts.when === "shot" && !x.shot && row.keys.some(k => blocks.get(k).def.cat === "date") ? el("span", { class: "rn-note", title: L({ zh: "沒有拍攝時間，用修改時間", en: "No capture time: the modified time is used" }) }, "*") : null)),
+      opts.when === "shot" && !x.shot && row.keys.some(k => blocks.get(k).def.cat === "date") ? el("span", { class: "rn-note", title: L({ zh: "無拍攝時間，改用修改時間", en: "No capture time: the modified time is used" }) }, "*") : null)),
       list.length > shown.length ? el("div", { class: "count" }, L({ zh: `還有 ${list.length - shown.length} 個`, en: `${list.length - shown.length} more` })) : "");
   };
 
@@ -930,7 +930,7 @@ G("rename").mount = (body, incoming) => {
   const run = async () => {
     const { list: p, bad } = plan();
     if (!p.length) return;
-    if (bad.size) return toast(L({ zh: "紅框的積木看不懂，按旁邊的 ? 看可以打什麼", en: "The blocks in red cannot be read; see their ? for what can be typed" }), 5000);
+    if (bad.size) return toast(L({ zh: "紅框積木格式錯誤，按 ? 查看用法", en: "The blocks in red cannot be read; see their ? for what can be typed" }), 5000);
     results.innerHTML = "";
     remember();
     if (p.length === 1) return showResults(results, [{ name: p[0].name, blob: p[0].x.file }]);
@@ -945,7 +945,7 @@ G("rename").mount = (body, incoming) => {
 
   const schema = [
     { key: "order", type: "select", label: { zh: "編號順序", en: "Number in order of" }, choices: [["name", { zh: "檔名", en: "Name" }], ["time", { zh: "時間", en: "Time" }], ["added", { zh: "放進來的順序", en: "As added" }]] },
-    { key: "when", type: "select", label: { zh: "日期、時間用", en: "Date and time from" }, choices: [["shot", { zh: "拍攝時間", en: "When taken" }], ["modified", { zh: "修改時間", en: "Modified" }]] },
+    { key: "when", type: "select", label: { zh: "日期時間來源", en: "Date and time from" }, choices: [["shot", { zh: "拍攝時間", en: "When taken" }], ["modified", { zh: "修改時間", en: "Modified" }]] },
   ];
   const work = el("div", { class: "work" });
   const stage = dropStage({ accept: "", multiple: true, onFiles: fs => add(fs), iconName: "rename" });

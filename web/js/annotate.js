@@ -66,7 +66,7 @@ function annotator(tool) {
       const f = fs.find(x => accepts(IMG, x));
       if (!f) return;
       let bmp;
-      try { bmp = await openImage(f); } catch (e) { return toast(e.message || L({ zh: "打不開這張圖片", en: "Cannot open this image" })); }
+      try { bmp = await openImage(f); } catch (e) { return toast(e.message || L({ zh: "無法開啟圖片", en: "Cannot open this image" })); }
       st.file = f; st.bmp = bmp; st.W = bmp.width; st.H = bmp.height;
       core.reset();
       const big = Math.max(st.W, st.H), last = core.st.last;

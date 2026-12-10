@@ -97,7 +97,7 @@ function parseRanges(str, n) {
     let a, b;
     if (m) { a = m[1] ? +m[1] : 1; b = m[2] ? +m[2] : n; }
     else if (/^\d+$/.test(part)) a = b = +part;
-    else throw new Error(L({ zh: "看不懂的頁碼：", en: "Cannot read: " }) + part);
+    else throw new Error(L({ zh: "頁碼格式錯誤：", en: "Cannot read: " }) + part);
     if (a < 1 || b > n || a > b) throw new Error(L({ zh: "頁碼超出範圍（共 " + n + " 頁）：", en: "Out of range (" + n + " pages): " }) + part);
     groups.push(Array.from({ length: b - a + 1 }, (_, i) => a - 1 + i));
   }
@@ -140,7 +140,7 @@ async function unzip(file) {
   const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer);
   let e = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
-  if (e < 0) throw new Error(L({ zh: "不是正常的 zip 檔", en: "Not a valid zip file" }));
+  if (e < 0) throw new Error(L({ zh: "zip 檔無法辨識", en: "Not a valid zip file" }));
   const count = dv.getUint16(e + 10, true);
   let p = dv.getUint32(e + 16, true), skipped = 0;
   const out = [], utf8 = new TextDecoder("utf-8", { fatal: true });
@@ -161,7 +161,7 @@ async function unzip(file) {
     const bytes = method === 0 ? raw : new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
     out.push(new File([bytes], base, { type: EXT_MIME[base.split(".").pop().toLowerCase()] || "", lastModified: file.lastModified }));
   }
-  if (skipped) toast(L({ zh: `zip 裡有 ${skipped} 個檔案打不開（加密或太大）`, en: `${skipped} files in the zip could not be opened (encrypted or too large)` }), 5000);
+  if (skipped) toast(L({ zh: `zip 裡有 ${skipped} 個檔案打不開`, en: `${skipped} files in the zip could not be opened` }), 5000);
   return out;
 }
 
@@ -635,7 +635,7 @@ async function droppedFiles(dt) {
     }
   };
   try { for (const x of entries) await walk(x); }
-  catch (err) { toast(L({ zh: "有些檔案讀不到", en: "Some files could not be read" }), 4000); }
+  catch (err) { toast(L({ zh: "部分檔案無法讀取", en: "Some files could not be read" }), 4000); }
   return out;
 }
 
@@ -647,7 +647,7 @@ async function giveFiles(files) {
   if (PAGE_DROP !== drop) return; // the tool changed meanwhile
   const fs = files.filter(f => accepts(drop.accept, f));
   if (fs.length) drop.fn(fs);
-  else toast(L({ zh: "這個工具不收這種檔案", en: "This tool does not take that kind of file" }));
+  else toast(L({ zh: "該工具無法處理這種檔案", en: "This tool does not take that kind of file" }));
 }
 
 /** Pasted links and file paths (one per line); null if the text is something else. */
@@ -661,16 +661,16 @@ function pastedSources(text) {
 async function fetchSource(src) {
   if (LOCAL) {
     if (CAPS && CAPS.remote && !/^https?:/i.test(src))
-      throw new Error(L({ zh: "這台裝置是透過網路連進來的，讀不到那台電腦裡的路徑；請把檔案拖進來", en: "This device is connected over the network and cannot read paths on that computer; drop the file instead" }));
+      throw new Error(L({ zh: "無法讀取路徑；請把檔案拖進來", en: "Cannot read the path; drop the file instead" }));
     let r;
     try { r = await API.post("/api/grab", { src }); }
-    catch (e) { throw new Error(L({ zh: "讀不到這個檔案或連結", en: "Could not get that file or link" }) + "（" + e.message + "）"); }
+    catch (e) { throw new Error(L({ zh: "無法存取該檔案或連結", en: "Could not get that file or link" }) + "（" + e.message + "）"); }
     const blob = await (await fetch(API.fileUrl(r.id))).blob();
     return new File([blob], r.name, { type: blob.type });
   }
-  if (!/^https?:/i.test(src)) throw new Error(L({ zh: "網頁版讀不到電腦裡的路徑，請把檔案拖進來", en: "The web version cannot read paths on your computer; drop the file instead" }));
+  if (!/^https?:/i.test(src)) throw new Error(L({ zh: "無法讀取路徑；請把檔案拖進來", en: "Cannot read the path; drop the file instead" }));
   let r;
-  try { r = await fetch(src); } catch (e) { throw new Error(L({ zh: "這個網站不讓網頁版直接下載（本機版可以）", en: "That site does not allow the web version to download it (the local version can)" })); }
+  try { r = await fetch(src); } catch (e) { throw new Error(L({ zh: "靜態網頁版無法讀取該網站", en: "The static web version cannot read that site" })); }
   if (!r.ok) throw new Error(r.status + " " + r.statusText);
   const blob = await r.blob();
   let name = decodeURIComponent(new URL(r.url || src).pathname.split("/").pop() || "") || "download";
@@ -950,7 +950,7 @@ function pickFromPage() {
       e.preventDefault();
       if (e.target.closest(".pickveil-note")) return done(null);
       const v = colourAt(e.clientX, e.clientY);
-      if (!v) toast(L({ zh: "這裡的顏色讀不到", en: "Could not read the colour there" }));
+      if (!v) toast(L({ zh: "顏色無法辨識", en: "Could not read the colour there" }));
       done(v);
     });
     document.addEventListener("keydown", esc, true);
@@ -1218,7 +1218,7 @@ function shapeForm(anchor, units, added) {
   const num = (v) => el("input", { type: "number", min: 0.01, step: "any", value: v, class: "short" });
   const w = num(unit === "px" ? 1080 : 4), h = num(unit === "px" ? 1350 : 5);
   const sep = el("span", { class: "unit" }, unit === "ratio" ? ":" : "×");
-  const name = el("input", { type: "text", placeholder: L({ zh: "名稱（可不填）", en: "Name (optional)" }) });
+  const name = el("input", { type: "text", placeholder: L({ zh: "名稱（選填）", en: "Name (optional)" }) });
   const seg = el("div", { class: "seg" }, units.map(u => el("button", { type: "button", class: u === unit ? "on" : "", onclick: e => {
     unit = u; sep.textContent = u === "ratio" ? ":" : "×";
     $$("button", seg).forEach(x => x.classList.toggle("on", x === e.currentTarget));
@@ -1424,7 +1424,7 @@ function needsNotice(needs) {
   const missing = needs.filter(n => !CAPS[n]);
   if (!missing.length) return null;
   const parts = missing.filter(n => INSTALLABLE.includes(n));
-  if (parts.length) return el("div", { class: "notice" }, icon("sliders", 22), el("div", {}, el("b", {}, L({ zh: "需要先安裝：", en: "Needs to be installed first: " }) + parts.map(n => L(COMPONENT_NAME[n])).join("、")),
+  if (parts.length) return el("div", { class: "notice" }, icon("sliders", 22), el("div", {}, el("b", {}, L({ zh: "需預先安裝：", en: "Needs to be installed first: " }) + parts.map(n => L(COMPONENT_NAME[n])).join("、")),
     el("div", {}, btn("sliders", L({ zh: "開啟設定", en: "Open settings" }), () => openSettings(), "primary small"))));
   return el("div", { class: "notice" }, icon("x", 22), el("div", {}, t("missing", { x: missing.map(n => ({ gs: "Ghostscript", ffmpeg: "ffmpeg", pdfcrypt: "MuPDF / Ghostscript" })[n] || n).join(", ") })));
 }
@@ -1466,4 +1466,134 @@ function makeZip(files) {
 function bundle(outs, zipName, mime) {
   if (outs.length === 1) return [{ name: outs[0].name, blob: new Blob([outs[0].bytes], { type: mime }) }];
   return [{ name: zipName, blob: makeZip(outs) }];
+}
+
+// ---------------------------------------------------------------- shortcuts and sticky notes
+// The shortcuts of each tool, shown on a sticky note from the keyboard button beside its title.
+// "Ctrl+Shift+Z / Ctrl+Y": keys joined by +, other ways after " / "; @click, @drag, @wheel, @right, @dbl are mouse actions;
+// a {zh, en} pair in place of keys is an action in words.
+const SHORTCUTS = {
+  pages: [
+    ["Ctrl+A", { zh: "全選", en: "Select all" }], ["Shift+@click", { zh: "連續多選", en: "Select a range" }], ["Ctrl+@click", { zh: "加選", en: "Add to the selection" }],
+    ["Ctrl+D", { zh: "複製", en: "Duplicate" }], ["Delete", { zh: "刪除", en: "Delete" }],
+    ["R", { zh: "向左轉", en: "Rotate left" }], ["Shift+R", { zh: "向右轉", en: "Rotate right" }],
+    ["Ctrl+Z", { zh: "復原", en: "Undo" }], ["Ctrl+Shift+Z / Ctrl+Y", { zh: "重做", en: "Redo" }], ["@right", { zh: "頁面選單", en: "Page menu" }]],
+  split: [["Shift+@click", { zh: "連續多選", en: "Select a range" }], ["Ctrl+@click", { zh: "加選", en: "Add to the selection" }]],
+  crop: [["Shift+@drag", { zh: "以中心縮放", en: "Resize from the centre" }]],
+  pdfedit: "draw", annotate: "draw",
+  redact: [["Delete", { zh: "刪除選取的框", en: "Delete the selected box" }], ["Ctrl+Z", { zh: "復原", en: "Undo" }]],
+  photosheet: [["Alt+@drag", { zh: "移動時不吸附", en: "Move without snapping" }]],
+  gifvideo: [
+    ["Space", { zh: "播放／暫停", en: "Play / pause" }], ["I", { zh: "設為開始", en: "Set the start" }], ["O", { zh: "設為結束", en: "Set the end" }],
+    ["← →", { zh: "前後一幀", en: "One frame" }], ["Shift+← →", { zh: "前後一秒", en: "One second" }]],
+  markdown: [
+    ["Ctrl+B", { zh: "粗體", en: "Bold" }], ["Ctrl+I", { zh: "斜體", en: "Italic" }], ["Ctrl+D", { zh: "刪除線", en: "Strikethrough" }],
+    ["Ctrl+G", { zh: "行內程式碼", en: "Inline code" }], ["Ctrl+K", { zh: "連結", en: "Link" }], ["Ctrl+Alt+1～6", { zh: "標題 1～6", en: "Heading 1–6" }],
+    ["Ctrl+L", { zh: "清單", en: "List" }], ["Ctrl+O", { zh: "編號清單", en: "Numbered list" }], ["Ctrl+J", { zh: "待辦清單", en: "Checklist" }],
+    ["Ctrl+;", { zh: "引用", en: "Quote" }], ["Ctrl+M", { zh: "表格", en: "Table" }],
+    ["Ctrl+Z", { zh: "復原", en: "Undo" }], ["Ctrl+Y", { zh: "重做", en: "Redo" }], ["Ctrl+S", { zh: "儲存", en: "Save" }],
+    ["@right", { zh: "編輯選單", en: "Edit menu" }], ["Shift+@right", { zh: "瀏覽器選單", en: "The browser's menu" }]],
+  editor: [
+    ["Space", { zh: "播放／暫停", en: "Play / pause" }], ["S", { zh: "在播放位置切開（有選就切選的，沒選就切全部）", en: "Split at the playhead (selected clips, or all)" }],
+    ["Delete", { zh: "刪除選取的片段", en: "Delete the selected clips" }], ["N", { zh: "在播放位置新增字幕", en: "New subtitle at the playhead" }],
+    ["[ / ]", { zh: "把選取片段的開頭／結尾移到播放位置", en: "Move the selected clip's start / end to the playhead" }],
+    ["← →", { zh: "前後一幀", en: "One frame" }], ["Shift+← →", { zh: "前後一秒", en: "One second" }],
+    ["Ctrl+Z", { zh: "復原", en: "Undo" }], ["Ctrl+Shift+Z", { zh: "重做", en: "Redo" }], ["Shift+@click", { zh: "多選", en: "Select several" }],
+    ["@drag", { zh: "移動片段，會貼齊播放位置和其他片段", en: "Move a clip; snaps to the playhead and other clips" }],
+    ["@drag", { zh: "拖片段兩邊：裁頭尾", en: "A clip's edge: trim" }],
+    ["Ctrl+@wheel", { zh: "縮放時間軸", en: "Zoom the timeline" }], ["@wheel", { zh: "左右捲動", en: "Scroll left / right" }],
+    ["Shift+@wheel", { zh: "上下捲動軌道", en: "Scroll the tracks" }], ["Alt+@wheel", { zh: "在片段上：調整長度", en: "Over a clip: change its length" }],
+    ["@right", { zh: "片段選單：速度、分離音訊、複製…", en: "Clip menu: speed, detach audio, duplicate…" }],
+    ["@dbl", { zh: "在字幕軌上：新增字幕", en: "On the subtitle track: new subtitle" }],
+    ["@drag", { zh: "把素材從左邊拖到時間軸", en: "Media from the left onto the timeline" }],
+    [{ zh: "預覽畫面", en: "Preview" }, { zh: "拖貼圖移動、右下角縮放、上方圓點旋轉（Shift 每 15°）；上下拖字幕", en: "Drag a sticker; bottom-right corner resizes, top dot rotates (Shift: 15° steps); drag subtitles up / down" }]],
+  draw: [
+    ["Ctrl+Z", { zh: "復原", en: "Undo" }], ["Ctrl+Shift+Z / Ctrl+Y", { zh: "重做", en: "Redo" }],
+    ["Delete", { zh: "刪除選取的物件", en: "Delete the selected item" }], ["Enter", { zh: "編輯選取的文字", en: "Edit the selected text" }],
+    ["Esc", { zh: "放下工具／取消選取", en: "Put the tool down / deselect" }],
+    ["← ↑ → ↓", { zh: "移動 1 px", en: "Move 1 px" }], ["Shift+← ↑ → ↓", { zh: "移動 10 px", en: "Move 10 px" }],
+    ["Shift+@drag", { zh: "畫正方形、正圓；箭頭每 45°；旋轉每 15°", en: "Squares and circles; arrows in 45° steps; rotation in 15° steps" }]],
+};
+const shortcutsOf = id => { const v = SHORTCUTS[id]; return typeof v === "string" ? SHORTCUTS[v] : v; };
+const MOUSE = { click: { zh: "點", en: "Click" }, drag: { zh: "拖", en: "Drag" }, wheel: { zh: "滾輪", en: "Wheel" }, right: { zh: "右鍵", en: "Right-click" }, dbl: { zh: "雙擊", en: "Double-click" } };
+/** A small mouse with the button in use filled: rays for a click, arrows for a drag or the wheel. */
+function mouseIcon(kind) {
+  // drawn on a 28 x 28 grid: the mouse in the middle, room around it for rays and arrows
+  const body = '<rect x="8" y="5" width="12" height="19" rx="6"/><path d="M14 5v7M8 12h12"/>';
+  const left = '<path class="fill" d="M13.4 5.7v5.7H8.7V11a4.7 4.7 0 0 1 4.7-5.3z"/>', right = '<path class="fill" d="M14.6 5.7v5.7h4.7V11a4.7 4.7 0 0 0-4.7-5.3z"/>';
+  const raysL = '<path d="M6 5 3.8 2.8M5 8.3H2M8.6 3 8 .6"/>', raysR = '<path d="M22 5l2.2-2.2M23 8.3h3M19.4 3l.6-2.4"/>';
+  const extra = {
+    click: left + raysL,
+    dbl: left + raysL + '<path d="M5.4 11.6 2.8 12.6"/>',
+    right: right + raysR,
+    drag: left + '<path d="M5.5 17H1.5M3.2 15.2 1.5 17l1.7 1.8M22.5 17h4M24.8 15.2l1.7 1.8-1.7 1.8"/>',
+    wheel: '<rect class="fill" x="12.8" y="6.8" width="2.4" height="4" rx="1.2"/><path d="M14 .6v2.6M12.4 1.9 14 .4l1.6 1.5M14 25v2.6M12.4 26.1l1.6 1.5 1.6-1.5"/>',
+  }[kind];
+  const s = el("span", { class: "kmouse", title: L(MOUSE[kind]) });
+  s.innerHTML = `<svg viewBox="0 0 28 28" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}${extra}</svg>`;
+  s.setAttribute("aria-label", L(MOUSE[kind]));
+  return s;
+}
+const ARROWS = { "←": "M19 12H5M11 6l-6 6 6 6", "→": "M5 12h14M13 6l6 6-6 6", "↑": "M12 19V5M6 11l6-6 6 6", "↓": "M12 5v14M6 13l6 6 6-6" };
+/** One keycap; arrow keys are drawn, the font's arrows are too thin. */
+function keycap(t) {
+  if (!ARROWS[t]) return el("kbd", {}, t);
+  const k = el("kbd", { class: "karrow", "aria-label": t });
+  k.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${ARROWS[t]}"/></svg>`;
+  return k;
+}
+
+/** Keys like "Ctrl+Shift+Z / Ctrl+Y" drawn as keycaps. */
+function keyCombo(k) {
+  if (typeof k === "object") return el("span", { class: "kcombo" }, el("span", { class: "kact" }, L(k)));
+  const out = el("span", { class: "kcombo" });
+  k.split(" / ").forEach((alt, i) => {
+    if (i) out.append(el("span", { class: "kor" }, "/"));
+    alt.split("+").forEach((t, j) => {
+      if (j) out.append(el("span", { class: "kplus" }, "+"));
+      if (t[0] === "@") out.append(mouseIcon(t.slice(1)));
+      else t.split(" ").forEach(x => out.append(keycap(x)));
+    });
+  });
+  return out;
+}
+
+let NOTE = null;
+/** Sticks a note on `anchor` (it comes in from in front of the screen); clicking it, the anchor again or Esc tears it off. */
+function stickNote(anchor, content) {
+  const again = NOTE && NOTE.anchor === anchor;
+  tearNote();
+  if (again) return;
+  const note = el("div", { class: "sticky", role: "note", onclick: e => { e.stopPropagation(); tearNote(); } }, content);
+  note.style.setProperty("--tilt", (Math.random() * 5 - 2.5).toFixed(1) + "deg");
+  document.body.append(note);
+  const r = anchor.getBoundingClientRect(), w = note.offsetWidth, h = note.offsetHeight;
+  // the note's top-left corner lands on the anchor, moved in so it stays on the screen
+  const x = Math.max(10, Math.min(r.left + r.width / 2 - 28, innerWidth - w - 10)), y = Math.max(10, Math.min(r.top + r.height / 2 - 20, innerHeight - h - 10));
+  const dx = x - r.left, dy = y - r.top;
+  const follow = () => {   // stays on the anchor while the page scrolls
+    if (!NOTE || NOTE.el !== note) return;
+    const q = anchor.getBoundingClientRect();
+    if (!anchor.isConnected || (!q.width && !q.height)) return tearNote();   // gone, or its page was hidden
+    note.style.left = q.left + dx + "px"; note.style.top = q.top + dy + "px";
+    NOTE.raf = requestAnimationFrame(follow);
+  };
+  NOTE = { el: note, anchor };
+  follow();
+}
+function tearNote() {
+  if (!NOTE) return;
+  const n = NOTE.el; cancelAnimationFrame(NOTE.raf); NOTE = null;
+  n.classList.add("torn");
+  setTimeout(() => n.remove(), 700);
+}
+window.addEventListener("keydown", e => { if (e.key === "Escape" && NOTE) tearNote(); });
+
+/** The keyboard button that sticks a tool's shortcuts on the page (not shown on touch screens). */
+function keysButton(rows) {
+  const b = el("button", { class: "keysbtn nodrag", type: "button", title: L({ zh: "快捷鍵", en: "Shortcuts" }), "aria-label": L({ zh: "快捷鍵", en: "Shortcuts" }),
+    onclick: e => { e.stopPropagation(); stickNote(b, el("div", { class: "note-keys" },
+      el("div", { class: "note-title" }, icon("keyboard", 16), L({ zh: "快捷鍵", en: "Shortcuts" })),
+      ...rows.map(([k, d]) => el("div", { class: "krow" }, keyCombo(k), el("span", { class: "kdesc" }, L(d)))))); } }, icon("keyboard", 19));
+  return b;
 }

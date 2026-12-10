@@ -51,7 +51,7 @@ function drawFitted(out, emb, rot, x, y, w, h) {
 }
 
 function toolHead(tool) {
-  return el("div", { class: "tool-head" }, el("h2", {}, icon(tool.icon, 26), el("span", {}, L(tool.title))), el("p", { class: "desc" }, L(tool.desc)));
+  return el("div", { class: "tool-head" }, el("h2", {}, icon(tool.icon, 26), el("span", {}, L(tool.title)), shortcutsOf(tool.id) ? keysButton(shortcutsOf(tool.id)) : null), el("p", { class: "desc" }, L(tool.desc)));
 }
 
 const pdfOut = (bytes, name) => ({ name, blob: new Blob([bytes], { type: "application/pdf" }) });
@@ -143,7 +143,7 @@ function simpleTool(tool, cfg) {
     };
     const run = async () => {
       const fs = list.keys.map(k => files.get(k));
-      if (!fs.length) return toast(L({ zh: "先加檔案", en: "Add files first" }));
+      if (!fs.length) return toast(L({ zh: "請先加入檔案", en: "Add files first" }));
       runBtn.disabled = true;
       if (stopBtn) stopBtn.style.display = "";
       results.innerHTML = "";
@@ -397,7 +397,7 @@ function workbench(tool) {
 
     const draw = () => {
       work.innerHTML = "";
-      if (!st.files.length) { work.append(dropStage({ accept: PDF, multiple: true, onFiles: add, iconName: "layers", hint: L({ zh: "可以一次放好幾個 PDF，也可以 Ctrl+V 貼上", en: "Several PDFs at once is fine; Ctrl+V pastes too" }) })); return; }
+      if (!st.files.length) { work.append(dropStage({ accept: PDF, multiple: true, onFiles: add, iconName: "layers", hint: L({ zh: "可一次加入多個 PDF，或 Ctrl+V 貼上", en: "Several PDFs at once is fine; Ctrl+V pastes too" }) })); return; }
       const tb = toolbar();
       // tooltips for the icon-only buttons
       const tips = [["rotateCcw", "↺ R"], ["rotateCw", "↻ Shift+R"], ["flip180", "180°"], ["copy", L({ zh: "複製（Ctrl+D）", en: "Duplicate (Ctrl+D)" })],
@@ -558,7 +558,7 @@ function splitter(tool) {
 
     const saveRows = async rs => {
       rs = rs.filter(r => r.list.keys.length);
-      if (!rs.length) return toast(L({ zh: "下面還沒有放頁面", en: "No pages in the files yet" }));
+      if (!rs.length) return toast(L({ zh: "下方尚未加入頁面", en: "No pages in the files yet" }));
       const src = await loadPdf(file);
       const outs = [];
       for (const r of rs) {
@@ -589,7 +589,7 @@ function splitter(tool) {
           el("div", { class: "toolbar" },
             el("span", { class: "fileline", title: file.name }, icon("file", 16), file.name, " · ", t("pages", { n })), selCount,
             el("span", { class: "grow" }),
-            btn("rows", L({ zh: "選的頁變一個檔", en: "Selection to a new file" }), () => { const s = stripList.selected(); if (!s.length) return toast(L({ zh: "先在上面選頁", en: "Select pages above first" })); addRow(s.map(cloneKey)); stripList.select([]); }, "ghost"),
+            btn("rows", L({ zh: "選的頁變一個檔", en: "Selection to a new file" }), () => { const s = stripList.selected(); if (!s.length) return toast(L({ zh: "請先在上方選頁", en: "Select pages above first" })); addRow(s.map(cloneKey)); stripList.select([]); }, "ghost"),
             btn("folder", t("change"), async () => load(await pickFiles(PDF, false)), "ghost")),
           strip),
         el("div", { class: "toolbar quick" },
@@ -597,7 +597,7 @@ function splitter(tool) {
           el("span", { class: "qgroup" }, btn("split", L({ zh: "每頁一個檔", en: "One file per page" }), () => fill("each"), "small")),
           el("span", { class: "qgroup" }, L({ zh: "每", en: "Every" }), everyIn, L({ zh: "頁一個檔", en: "pages" }), btn("arrowRight", L({ zh: "套用", en: "Apply" }), () => fill("every"), "small")),
           el("span", { class: "qgroup" }, L({ zh: "照範圍", en: "Ranges" }), rangeIn, btn("arrowRight", L({ zh: "套用", en: "Apply" }), () => fill("ranges"), "small")),
-          btn("trash", L({ zh: "清空下面", en: "Clear files" }), () => { clearRows(); updateBadges(); }, "ghost small"),
+          btn("trash", L({ zh: "清空下方", en: "Clear files" }), () => { clearRows(); updateBadges(); }, "ghost small"),
           el("span", { class: "grow" }),
           btn("download", L({ zh: "全部下載", en: "Download all" }), () => saveRows(rows), "primary")),
         results, rowsBox);
@@ -733,7 +733,7 @@ function cropper(tool) {
         const i = (y * W + x) * 4;
         if (d[i] < 235 || d[i + 1] < 235 || d[i + 2] < 235) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
       }
-      if (x1 < 0) return toast(L({ zh: "這頁是空白的", en: "This page is blank" }));
+      if (x1 < 0) return toast(L({ zh: "此頁為空白", en: "This page is blank" }));
       const s = st.pw / W, pad = 3 * PT_PER_MM;
       st.ratio = "free"; ratioSel.set("free");
       setRect(x0 * s - pad, y0 * s - pad, (x1 - x0) * s + 2 * pad, (y1 - y0) * s + 2 * pad);
@@ -993,7 +993,7 @@ async function imageMark(file, angle, maxPx = 2000) {
   if (cached && cached.key === key) return cached.mark;
   let bmp;
   try { bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); }
-  catch (e) { throw new Error(L({ zh: "打不開這張圖片", en: "Cannot open this image" })); }
+  catch (e) { throw new Error(L({ zh: "無法開啟圖片", en: "Cannot open this image" })); }
   const a = angle * Math.PI / 180, s = Math.min(1, maxPx / Math.max(bmp.width, bmp.height));
   const w = bmp.width * s, h = bmp.height * s;
   const W = Math.ceil(Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))), H = Math.ceil(Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)));
@@ -1051,7 +1051,7 @@ const PDF_TOOLS = [
     desc: { zh: "多張圖片合成 PDF，一張一頁。", en: "Images into one PDF, one per page." } },
   { id: "pdfimg", icon: "pdfToImage", title: { zh: "轉圖片・平面化", en: "To images / flatten" }, brief: { zh: "PDF 轉圖片，或平面化", en: "PDF to images, or flatten" }, desc: { zh: "每頁轉成圖片，或平面化成不能編輯的 PDF。", en: "Each page to an image, or a flattened PDF that cannot be edited." } },
   { id: "split", icon: "scissors", title: { zh: "拆分", en: "Split" }, brief: { zh: "把 PDF 拆成多個檔案", en: "Split a PDF into several files" },
-    desc: { zh: "在上面選頁（Shift 多選、Ctrl 加選），拖到下面的檔案裡。每一列存成一個 PDF。", en: "Select pages above (Shift for a range, Ctrl to add) and drag them into the files below. Each row becomes a PDF." } },
+    desc: { zh: "在上面選頁，拖到下面的檔案裡。每一列存成一個 PDF。", en: "Select pages above (Shift for a range, Ctrl to add) and drag them into the files below. Each row becomes a PDF." } },
   { id: "pdfedit", group: { zh: "編輯", en: "Edit" }, icon: "pen", title: { zh: "編輯 PDF", en: "Edit PDF" }, brief: { zh: "加文字、圖片、簽名、貼圖", en: "Add text, images, signatures, stickers" },
     desc: { zh: "在頁面上加文字、圖片、簽名、貼圖和形狀。", en: "Put text, images, signatures, stickers and shapes on the pages." } },
   { id: "redact", icon: "redact", title: { zh: "塗黑遮蔽", en: "Redact" }, brief: { zh: "把文字真的刪掉並塗黑", en: "Remove text for good and black it out" },
@@ -1061,7 +1061,7 @@ const PDF_TOOLS = [
   { id: "protect", group: { zh: "密碼", en: "Password" }, icon: "lock", needs: ["pdfcrypt"], title: { zh: "加密碼", en: "Add password" }, brief: { zh: "設定開啟密碼", en: "Set an open password" }, desc: { zh: "設定開啟密碼。", en: "Set a password to open the PDF." } },
   { id: "unlock", icon: "unlock", needs: ["pdfcrypt"], title: { zh: "移除密碼", en: "Remove password" }, brief: { zh: "移除開啟密碼", en: "Remove the password" }, desc: { zh: "移除開啟密碼。", en: "Remove the password." } },
   { id: "crop", group: { zh: "列印排版", en: "Print layout" }, icon: "crop", title: { zh: "裁切", en: "Crop" }, brief: { zh: "裁掉頁面邊界", en: "Trim page margins" },
-    desc: { zh: "拖框或輸入邊界，可鎖定 A4、Letter 等比例；按住 Shift 以中心縮放。", en: "Drag the box or type the margins; lock to A4, Letter and more. Hold Shift to resize from the centre." } },
+    desc: { zh: "拖框或輸入邊界，可鎖定 A4、Letter 等比例。", en: "Drag the box or type the margins; lock to A4, Letter and more. Hold Shift to resize from the centre." } },
   { id: "nup", icon: "grid", title: { zh: "一張印多頁", en: "Pages per sheet" }, brief: { zh: "多頁印在一張紙上", en: "Several pages on one sheet" }, desc: { zh: "多頁縮印在同一張紙上。", en: "Several pages on one sheet." } },
   { id: "booklet", icon: "book", title: { zh: "小冊子", en: "Booklet" }, brief: { zh: "排成對折小冊子", en: "Lay out a folded booklet" },
     desc: { zh: "排成對折裝訂的小冊子，雙面列印選「短邊翻頁」。", en: "Lay out pages for a folded booklet; print duplex, flipping on the short edge." } },
@@ -1123,7 +1123,7 @@ T("pagenum").mount = previewTool(T("pagenum"), {
         ...(LANG === "zh" ? [["第 {n} 頁", "第 1 頁"], ["第 {n} 頁，共 {total} 頁", "第 1 頁，共 10 頁"]] : [["Page {n}", "Page 1"], ["Page {n} of {total}", "Page 1 of 10"]])] },
     { key: "first", type: "number", label: { zh: "從第幾頁開始", en: "Start on page" }, min: 1 },
     { key: "start", type: "number", label: { zh: "第一個號碼", en: "First number" } },
-    { key: "size", type: "number", label: { zh: "字體大小", en: "Font size" }, min: 4, max: 72, unit: "pt" },
+    { key: "size", type: "number", label: { zh: "字型大小", en: "Font size" }, min: 4, max: 72, unit: "pt" },
     { key: "margin", type: "number", label: { zh: "離邊緣", en: "From the edge" }, min: 0, max: 100, unit: "mm" },
   ],
 });
@@ -1159,7 +1159,7 @@ T("img2pdf").mount = simpleTool(T("img2pdf"), {
       const f = files[i];
       let bmp;
       try { bmp = await createImageBitmap(f, { imageOrientation: "from-image" }); }
-      catch (e) { throw new Error(f.name + L({ zh: "：瀏覽器打不開這種圖片，請先用「圖片轉檔」轉成 JPG", en: ": the browser cannot open this image; convert it to JPG first" })); }
+      catch (e) { throw new Error(f.name + L({ zh: "：瀏覽器無法開啟此格式，請先用「格式轉換」轉成 JPG", en: ": the browser cannot open this image; convert it to JPG first" })); }
       const c = el("canvas"); c.width = bmp.width; c.height = bmp.height;
       const g = c.getContext("2d"), png = /png|gif|webp/i.test(f.type);
       if (!png) { g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); }
@@ -1241,10 +1241,10 @@ T("unlock").mount = simpleTool(T("unlock"), {
     const lib = await PDFJS.load();
     for (const f of files) {
       const doc = await PDFDocument.load(await readBytes(f), { ignoreEncryption: true, updateMetadata: false });
-      if (!doc.isEncrypted) throw new Error(f.name + L({ zh: "：這個 PDF 沒有密碼", en: ": this PDF has no password" }));
+      if (!doc.isEncrypted) throw new Error(f.name + L({ zh: "：此 PDF 沒有密碼", en: ": this PDF has no password" }));
       try { await (await lib.getDocument({ data: await readBytes(f), password: o.password, isEvalSupported: false }).promise).destroy(); }
       catch (e) {
-        if (e.name === "PasswordException") throw new Error(f.name + L(o.password ? { zh: "：密碼不對", en: ": wrong password" } : { zh: "：請輸入密碼", en: ": enter the password" }));
+        if (e.name === "PasswordException") throw new Error(f.name + L(o.password ? { zh: "：密碼錯誤", en: ": wrong password" } : { zh: "：請輸入密碼", en: ": enter the password" }));
         throw e;
       }
     }

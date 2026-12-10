@@ -207,13 +207,13 @@ function gifClipper(tool) {
       video.onerror = async () => {
         video.onerror = null;
         // a kind of video the browser cannot play: the local server makes a small copy to look at; the GIF comes from the original
-        if (!LOCAL || !CAPS.ffmpeg) return toast(L({ zh: "瀏覽器播不了這種影片（本機版可以）", en: "The browser cannot play this video (the local version can)" }), 5000);
-        toast(L({ zh: "這種影片要先轉一下才能播放…", en: "Preparing this video for playback…" }), 60000);
+        if (!LOCAL || !CAPS.ffmpeg) return toast(L({ zh: "瀏覽器無法播放此影片", en: "The browser cannot play this video" }), 5000);
+        toast(L({ zh: "此影片需先轉換才能播放…", en: "Preparing this video for playback…" }), 60000);
         try {
           const [o] = await serverTool("video.proxy", [f], {}, () => {});
           viaServer = true;
           video.src = API.fileUrl(o.id);
-          toast(L({ zh: "可以播放了", en: "Ready" }));
+          toast(L({ zh: "已可播放", en: "Ready" }));
         } catch (e) { toast(e.message, 5000); }
       };
       video.onloadedmetadata = onMeta;

@@ -5,7 +5,7 @@ IMAGE_TOOLS.splice(IMAGE_TOOLS.findIndex(x => x.id === "collage") + 1, 0,
   { id: "imgsplit", icon: "tiles", accept: IMG, title: { zh: "切圖", en: "Split image" }, brief: { zh: "一張圖切成幾格（輪播、九宮格）", en: "One picture cut into tiles (carousel, grid)" },
     desc: { zh: "選格數和每格的形狀，拖框選要用的範圍。", en: "Pick the tiles and their shape, then drag the frame over the part to use." } },
   { id: "photosheet", icon: "idphoto", accept: IMG, title: { zh: "相片排版", en: "Photo sheet" }, brief: { zh: "證件照、相片排在 4×6 等相紙上列印", en: "ID photos and pictures laid out on a 4×6 or other print" },
-    desc: { zh: "選相紙和照片尺寸，自動排滿；點照片可以裁切，也可以自己拖動位置。", en: "Pick the paper and the photo size; it fills the sheet. Click a photo to crop it, or drag photos where you want them." } });
+    desc: { zh: "選擇相紙和照片尺寸自動排滿；點照片可裁切，也可拖動位置。", en: "Pick the paper and the photo size; it fills the sheet. Click a photo to crop it, or drag photos where you want them." } });
 
 // ---------------------------------------------------------------- split image
 
@@ -183,7 +183,7 @@ M("photosheet").mount = (body, incoming) => {
     const fmt = n => +n.toFixed(1);
     countLbl.textContent = L({ zh: `${cells.length} 張 · ${fmt(st.W)} × ${fmt(st.H)} mm`, en: `${cells.length} photos · ${fmt(st.W)} × ${fmt(st.H)} mm` });
     sheetBox.append(sheet);
-    if (!cells.length) sheetBox.append(el("div", { class: "error" }, L({ zh: "照片比相紙大，放不下", en: "The photo is larger than the paper" })));
+    if (!cells.length) sheetBox.append(el("div", { class: "error" }, L({ zh: "照片尺寸大於相紙", en: "The photo is larger than the paper" })));
   };
 
   /** Moves a dragged photo onto a nearby edge: beside another photo (at the gap), lined up with one, or at the margin. */
@@ -239,7 +239,7 @@ M("photosheet").mount = (body, incoming) => {
   const add = async fs => {
     for (const f of fs.filter(x => accepts(IMG, x))) {
       try { st.photos.push({ file: f, bmp: await openImage(f), size: opts.size, copies: 0, crop: null }); }
-      catch (e) { toast(e.message || L({ zh: "打不開這張圖片", en: "Cannot open this image" })); }
+      catch (e) { toast(e.message || L({ zh: "無法開啟圖片", en: "Cannot open this image" })); }
     }
     if (!st.photos.length) return;
     if (!work.querySelector(".split2")) draw(); else { relayout(); drawList(); }

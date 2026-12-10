@@ -131,7 +131,7 @@ function signaturePad() {
       saved.style.display = saved.children.length ? "" : "none";
     };
     const use = async () => {
-      if (empty) return toast(L({ zh: "先簽名", en: "Sign first" }));
+      if (empty) return toast(L({ zh: "請先簽名", en: "Sign first" }));
       // cut to the drawn part
       const img = g.getImageData(0, 0, c.width, c.height).data;
       let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
@@ -267,7 +267,7 @@ function pdfEditor(tool) {
     setPageDrop(PDF + ",image/*", fs => {
       const pdf = fs.find(f => accepts(PDF, f));
       if (pdf) return load([pdf]);
-      if (!st.file) return toast(L({ zh: "先放一個 PDF", en: "Open a PDF first" }));
+      if (!st.file) return toast(L({ zh: "請先加入 PDF", en: "Open a PDF first" }));
       fs.filter(f => f.type.startsWith("image/")).forEach(f => core.addPicture(f, 0.35));
     });
     draw();
@@ -434,11 +434,11 @@ function redactor(tool) {
       }
       const boxes = mergeBoxes(rectsToBoxes(rects));
       addBoxes(boxes);
-      toast(boxes.length ? L({ zh: `找到 ${boxes.length} 處，已塗黑`, en: `Found ${boxes.length}; blacked out` }) : L({ zh: "沒找到", en: "Not found" }));
+      toast(boxes.length ? L({ zh: `找到 ${boxes.length} 處，已塗黑`, en: `Found ${boxes.length}; blacked out` }) : L({ zh: "未找到", en: "Not found" }));
     };
 
     const save = async () => {
-      if (!st.boxes.length) return toast(L({ zh: "還沒有塗黑任何地方", en: "Nothing is blacked out yet" }));
+      if (!st.boxes.length) return toast(L({ zh: "尚未塗黑任何內容", en: "Nothing is blacked out yet" }));
       const prog = el("div", { class: "count" }, t("running") + "…");
       results.replaceChildren(prog);
       try {
@@ -514,10 +514,10 @@ function redactor(tool) {
     };
     const findInput = el("input", { type: "text", placeholder: L({ zh: "要塗黑的字", en: "Text to black out" }), onkeydown: e => { if (e.key === "Enter") search(findInput.value); } });
     let howNote = null;
-    const howText = () => (exact() ? L({ zh: "會把框裡的字、圖和線條從檔案裡刪掉，其他內容不變。", en: "Text, pictures and lines under the boxes are removed from the file; the rest stays." }) :
-      L({ zh: "有塗黑的頁面會轉成圖片，那幾頁的字就不能再選取。", en: "Pages with boxes become pictures, so their text can no longer be selected." }) + (LOCAL && CAPS.mutool ? "" : " " +
-      L(LOCAL ? { zh: "裝了 MuPDF（mutool）就只會刪掉框裡的內容。", en: "With MuPDF (mutool) installed, only what is under the boxes is removed." } :
-        { zh: "本機版裝了 MuPDF 就只會刪掉框裡的內容。", en: "The local version with MuPDF removes only what is under the boxes." })));
+    const howText = () => (exact() ? L({ zh: "框內的文字、圖片和線條會從檔案中刪除，其他內容不變。", en: "Text, pictures and lines under the boxes are removed from the file; the rest stays." }) :
+      L({ zh: "有塗黑的頁面會轉成圖片，該頁文字將無法選取。", en: "Pages with boxes become pictures, so their text can no longer be selected." }) + (LOCAL && CAPS.mutool ? "" : " " +
+      L(LOCAL ? { zh: "已安裝 MuPDF（mutool）時，只會刪除框內內容。", en: "With MuPDF (mutool) installed, only what is under the boxes is removed." } :
+        { zh: "本機版安裝 MuPDF 後，只會刪除框內內容。", en: "The local version with MuPDF removes only what is under the boxes." })));
     const draw2 = () => { if (howNote) howNote.textContent = howText(); };
     const draw = () => {
       work.innerHTML = "";
@@ -532,7 +532,7 @@ function redactor(tool) {
             el("div", { class: "opt" }, el("label", {}, L({ zh: "方式", en: "How" })), modeSeg),
             el("div", { class: "opt" }, el("label", {}, L({ zh: "搜尋", en: "Search" })), el("div", { class: "inp" }, findInput),
               btn("redact", L({ zh: "全部塗黑", en: "Black out all" }), () => search(findInput.value), "ghost small"),
-              el("div", { class: "hint" }, L({ zh: "不保證找得到全部，存檔前請自己看過", en: "It may miss some; look it over before saving" }))),
+              el("div", { class: "hint" }, L({ zh: "可能有遺漏，存檔前請自行檢查", en: "It may miss some; look it over before saving" }))),
             LOCAL && CAPS.mutool ? el("div", { class: "opt" }, el("label", {}, L({ zh: "有塗黑的頁面轉成圖片", en: "Turn pages with boxes into pictures" })),
               el("label", { class: "switch" }, el("input", { type: "checkbox", checked: st.picture, onchange: e => { st.picture = e.target.checked; draw2(); } }), el("span"))) : null),
           howNote = el("p", { class: "aside" }, howText()),

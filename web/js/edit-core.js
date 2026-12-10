@@ -378,7 +378,7 @@ function editCore(cfg) {
   const addPicture = async (blob, share, type, extra) => {
     let d;
     try { d = await blobDrawable(blob); }
-    catch (e) { return toast(L({ zh: "打不開這張圖片", en: "Cannot open this image" })); }
+    catch (e) { return toast(L({ zh: "無法開啟圖片", en: "Cannot open this image" })); }
     const sf = cfg.defaultSurface();
     if (!sf) return;
     const nw = d.naturalWidth || d.width, nh = d.naturalHeight || d.height;

@@ -231,7 +231,7 @@ async function mdPasteFromClipboard(vd) {
     }
   } catch (e) {
     try { const t = await navigator.clipboard.readText(); if (t) return vd.insertValue(mdBlobify(t)); } catch (e2) { /* not allowed */ }
-    toast(L({ zh: "瀏覽器不讓我讀剪貼簿，請用 Ctrl+V", en: "The browser did not allow reading the clipboard; use Ctrl+V" }), 4000);
+    toast(L({ zh: "沒有讀取剪貼簿的權限，請用 Ctrl+V", en: "No permission to read the clipboard; use Ctrl+V" }), 4000);
   }
 }
 

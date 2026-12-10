@@ -153,7 +153,7 @@ function makeView(area, cleanups) {
   };
   let icon_ = null;
   const setIcon = async f => {
-    try { icon_ = await qrLoadIcon(f); } catch (e) { return toast(L({ zh: "讀不到這張圖片", en: "Could not read that image" })); }
+    try { icon_ = await qrLoadIcon(f); } catch (e) { return toast(L({ zh: "無法讀取圖片", en: "Could not read that image" })); }
     drawIconRow(); draw();
   };
   const panel = optionsPanel([
@@ -213,7 +213,7 @@ function readView(area, cleanups) {
   const show = (texts, thumb) => {
     stage.classList.add("small");
     results.replaceChildren(...(texts.length ? texts.map(tx => resultCard(tx, thumb)) :
-      [el("div", { class: "qr-none" }, L({ zh: "沒有找到 QR code", en: "No QR code found" }))]));
+      [el("div", { class: "qr-none" }, L({ zh: "未找到 QR code", en: "No QR code found" }))]));
   };
   const resultCard = (tx, thumb) => {
     const url = /^https?:\/\/\S+$/i.test(tx.trim());
@@ -232,16 +232,16 @@ function readView(area, cleanups) {
       const bmp = await createImageBitmap(f);
       const texts = await qrRead(bmp);
       show(texts, URL.createObjectURL(f));
-    } catch (e) { toast(L({ zh: "讀不到這張圖片", en: "Could not read that image" })); }
+    } catch (e) { toast(L({ zh: "無法讀取圖片", en: "Could not read that image" })); }
   }
 
   // camera: starts only when asked
   let stream = null, timer = 0;
   async function startCam() {
     if (stream) return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast(L({ zh: "這個瀏覽器不能使用鏡頭", en: "This browser cannot use the camera" }));
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast(L({ zh: "此瀏覽器無法使用鏡頭", en: "This browser cannot use the camera" }));
     try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }); }
-    catch (e) { return toast(L({ zh: "無法使用鏡頭（沒有權限或沒有鏡頭）", en: "Cannot use the camera (no permission or no camera)" }), 4000); }
+    catch (e) { return toast(L({ zh: "無法使用鏡頭", en: "Cannot use the camera" }), 4000); }
     const v = el("video", { class: "qr-video", playsinline: true, muted: true, autoplay: true });
     v.srcObject = stream;
     cam.replaceChildren(v, btn("x", L({ zh: "停止", en: "Stop" }), () => stopCam(), "ghost"));

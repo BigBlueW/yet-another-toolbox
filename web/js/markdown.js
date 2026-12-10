@@ -4,7 +4,7 @@
 const MD_TOOLS = [
   { id: "markdown", icon: "markdown", accept: ".md,.markdown,.mdown,.txt", group: { zh: "文件", en: "Documents" },
     title: { zh: "Markdown 編輯器", en: "Markdown editor" }, brief: { zh: "看和改在同一個畫面的 Markdown 文件", en: "Read and edit Markdown in one view" },
-    desc: { zh: "看和改在同一個畫面的 Markdown 編輯器。",
+    desc: { zh: "即時預覽的 Markdown 編輯器。",
       en: "Read and edit Markdown in one view." } },
   { id: "html2md", icon: "htmlmd", accept: ".html,.htm,.xhtml", title: { zh: "網頁轉 Markdown", en: "Web page to Markdown" },
     brief: { zh: "網頁、HTML 檔轉成 Markdown", en: "Web pages and HTML files to Markdown" },
@@ -70,7 +70,7 @@ const mdDirty = () => MDE.text !== MDE.saved;
 function mdSaveDraft() {
   try { localStorage.setItem(MD_DRAFT, JSON.stringify({ name: MDE.name, text: MDE.text, saved: MDE.saved === MDE.text ? null : MDE.saved })); }
   catch (e) {
-    if (!MDE.warned) { MDE.warned = true; toast(L({ zh: "草稿太大，沒辦法自動保存（記得存檔）", en: "The draft is too big to keep automatically (remember to save)" }), 5000); }
+    if (!MDE.warned) { MDE.warned = true; toast(L({ zh: "草稿過大，無法自動儲存，請記得存檔", en: "The draft is too big to keep automatically; remember to save" }), 5000); }
   }
 }
 let mdDraftTimer = 0;
@@ -93,10 +93,10 @@ function mdInit() {
 function mdConfirmReplace() {
   if (!mdDirty()) return Promise.resolve(true);
   return new Promise(res => {
-    const d = modal(el("h3", {}, L({ zh: "目前的文件還沒存", en: "This document is not saved" })),
-      el("p", {}, L({ zh: "要放掉目前的修改，改開別的內容嗎？", en: "Drop the changes and open something else?" })),
+    const d = modal(el("h3", {}, L({ zh: "目前文件尚未儲存", en: "This document is not saved" })),
+      el("p", {}, L({ zh: "要放棄目前的修改並開啟其他內容嗎？", en: "Drop the changes and open something else?" })),
       el("div", { class: "ed-pane-actions", style: { marginTop: "16px" } },
-        btn(null, L({ zh: "放掉，改開", en: "Drop and open" }), () => { res(true); d.close(); }, "primary"),
+        btn(null, L({ zh: "放棄並開啟", en: "Drop and open" }), () => { res(true); d.close(); }, "primary"),
         btn(null, L({ zh: "取消", en: "Cancel" }), () => d.close(), "ghost")));
     d.addEventListener("close", () => res(false));
   });
@@ -134,11 +134,30 @@ MDT("markdown").mount = (body, incoming) => {
   let gone = false, ready = false, offExtras = null;
   const nameIn = el("input", { class: "md-name", value: MDE.name, spellcheck: "false", title: L({ zh: "檔名", en: "File name" }),
     onchange: () => { MDE.name = nameIn.value.trim() || MDE.name; MDE.handle = null; mdDraftSoon(); } });
-  const dot = el("span", { class: "md-dot", title: L({ zh: "還沒存", en: "Not saved" }) }, "●");
+  const dot = el("span", { class: "md-dot", title: L({ zh: "尚未儲存", en: "Not saved" }) }, "●");
   const refresh = () => { dot.style.visibility = mdDirty() ? "visible" : "hidden"; if (document.activeElement !== nameIn) nameIn.value = MDE.name; };
 
   const host = el("div", { class: "md-host" });
   const vdEl = el("div");
+  // Ctrl+Alt+7 / 8 / 9 would switch the editor to its other modes (a split view with share-to-WeChat buttons); this one stays as it is
+  vdEl.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.altKey && /^(Digit|Numpad)[789]$/.test(e.code)) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  // Shift+Enter at the end of a paragraph: the new line is only drawn once something follows it, so the cursor stayed on the old line.
+  // A zero-width space after the break gives the line something to show; the editor leaves it out of the Markdown.
+  vdEl.addEventListener("keydown", e => {
+    if (e.key !== "Enter" || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    setTimeout(() => {
+      const sel = getSelection();
+      if (!sel.rangeCount) return;
+      const r = sel.getRangeAt(0), n = r.startContainer;
+      if (!r.collapsed || n.nodeType !== 3 || r.startOffset !== n.length || !n.data.endsWith("\n") || !vdEl.contains(n)) return;
+      if (n.nextSibling && n.nextSibling.textContent) return;   // text follows: the line shows already
+      n.data += "\u200b";
+      r.setStart(n, n.length - 1); r.collapse(true);
+      sel.removeAllRanges(); sel.addRange(r);
+    }, 20);   // after the editor has put its line break in
+  }, true);
   // the editor's parts take a few seconds on a slow (phone) connection the first time
   const loading = el("div", { class: "md-loading" }, el("span", { class: "md-dots" }, el("i"), el("i"), el("i")), L({ zh: "載入編輯器…", en: "Loading the editor…" }));
   host.append(vdEl, loading);
@@ -198,7 +217,7 @@ MDT("markdown").mount = (body, incoming) => {
 
   body.append(
     el("div", { class: "md-bar" },
-      icon("markdown", 26), nameIn, dot, el("span", { class: "grow" }),
+      icon("markdown", 26), nameIn, dot, el("span", { class: "grow" }), keysButton(shortcutsOf("markdown")),
       btn("filePlus", L({ zh: "新增", en: "New" }), newDoc, "ghost"),
       btn("upload", L({ zh: "開啟", en: "Open" }), pick, "ghost"),
       btn("printer", L({ zh: "匯出 PDF", en: "Export PDF" }), () => mdExportPdf(MDE.vd ? vdText() : MDE.text, MDE.name).catch(e => toast(e.message, 5000)), "ghost"),
@@ -226,7 +245,7 @@ MDT("markdown").mount = (body, incoming) => {
       placeholder: L({ zh: "開始寫…", en: "Start writing…" }), cache: { enable: false }, tab: "  ",
       toolbarConfig: { pin: true }, counter: { enable: true, type: "text" },
       toolbar: ["headings", "bold", "italic", "strike", "|", "line", "quote", "list", "ordered-list", "check", "|", "code", "inline-code", "link", "table", "upload", "|", "undo", "redo", "|", "outline"],
-      preview: { hljs: { style: "github", lineNumber: false }, math: { engine: "KaTeX", inlineDigit: true }, theme: { current: "light", path: VDITOR_CDN() + "/dist/css/content-theme" } },
+      preview: { actions: [], hljs: { style: "github", lineNumber: false }, math: { engine: "KaTeX", inlineDigit: true }, theme: { current: "light", path: VDITOR_CDN() + "/dist/css/content-theme" } },
       upload: {
         accept: "image/*", multiple: true,
         handler: async files => {
@@ -240,6 +259,12 @@ MDT("markdown").mount = (body, incoming) => {
         ready = true; MDE.vd = vd;
         loading.remove();
         offExtras = mdSetupExtras(vd, vdEl, host);
+        // tooltips open downwards: upwards they go under the bar above
+        for (const t of vdEl.querySelectorAll(".vditor-tooltipped__n, .vditor-tooltipped__ne, .vditor-tooltipped__nw"))
+          for (const d of ["n", "ne", "nw"]) t.classList.replace("vditor-tooltipped__" + d, "vditor-tooltipped__s" + d.slice(1));
+        // the word count's tooltip says what the number is (the editor's own label is just "text")
+        const counter = vdEl.querySelector(".vditor-counter");
+        if (counter) counter.dataset.label = L({ zh: "字數", en: "Characters" });
         show();
         if (MDE.restored) { MDE.restored = false; toast(L({ zh: "已還原上次的草稿", en: "Restored your last draft" })); }
         if (incoming && incoming.length) MarkdownEditor.openFile(incoming[0]);
@@ -340,10 +365,10 @@ function htmlToMarkdown(html, base, main) {
 async function fetchPage(src) {
   if (LOCAL) {
     try { return await API.post("/api/page", { src }); }
-    catch (e) { throw new Error(L({ zh: "讀不到這個網頁", en: "Could not get that page" }) + "（" + e.message + "）"); }
+    catch (e) { throw new Error(L({ zh: "無法讀取該網頁", en: "Could not get that page" }) + "（" + e.message + "）"); }
   }
   let r;
-  try { r = await fetch(src); } catch (e) { throw new Error(L({ zh: "這個網站不讓網頁版直接讀取（本機版可以）", en: "That site does not allow the web version to read it (the local version can)" })); }
+  try { r = await fetch(src); } catch (e) { throw new Error(L({ zh: "靜態網頁版無法讀取該網站", en: "The static web version cannot read that site" })); }
   if (!r.ok) throw new Error(r.status + " " + r.statusText);
   const cs = ((r.headers.get("content-type") || "").match(/charset=([\w-]+)/i) || [])[1];
   return { url: r.url || src, html: decodeBytes(await r.arrayBuffer(), cs) };
@@ -366,7 +391,7 @@ MDT("html2md").mount = (body, incoming) => {
     } catch (e) { toast(e.message, 6000); }
   };
   const stage = dropStage({ accept: ".html,.htm,.xhtml", multiple: true, iconName: "htmlmd", onFiles: fs => addFiles(fs),
-    title: L({ zh: "把 .html 檔拖進來", en: "Drop .html files here" }), hint: L({ zh: "或點一下選檔案、Ctrl+V 貼上網頁內容", en: "or click to choose, or paste page content with Ctrl+V" }) });
+    title: L({ zh: "把 .html 檔拖進來", en: "Drop .html files here" }), hint: L({ zh: "或點一下、貼上網頁內容", en: "or click to choose, or paste page content with Ctrl+V" }) });
   stage.style.minHeight = "190px";
   body.append(el("div", { class: "md-urlrow" }, urlIn, btn("arrowRight", L({ zh: "轉換", en: "Convert" }), go, "primary")), stage, out);
 

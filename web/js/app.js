@@ -186,9 +186,8 @@ function home() {
     const c = el("button", { class: "hcard" + (locked ? " locked" : ""), title: locked ? t("locked") : null, style: { animationDelay: Math.min(n * 30, 500) + "ms" }, onclick: () => {
       if (performance.now() - (SortList.lastDrop || 0) < 300) return; // the click that ends a drag does not open the tool
       openTool(tab, tool);
-    } }, el("span", { class: "hicon" }, icon(tool.icon, 24)),
-      el("span", { class: "htitle" }, L(tool.title), locked ? icon("lock", 14) : null),
-      el("span", { class: "hdesc" }, L(tool.brief || tool.desc)), star); // the home page only says what a tool is
+    } }, el("span", { class: "hicon" }, icon(tool.icon, 30)),
+      el("span", { class: "htitle" }, L(tool.title), locked ? icon("lock", 14) : null), star); // the home page only names a tool
     c._locked = locked;
     c._text = toolText(tool);
     c._tool = tool;
@@ -277,9 +276,8 @@ function home() {
 
   // an outside website for editing one image: a card like the others, drawn in blue, at the end of the image section
   const extCard = el("a", { class: "hcard extcard", href: "https://www.photopea.com/", target: "_blank", rel: "noopener", style: { animationDelay: "500ms" } },
-    el("span", { class: "hicon" }, icon("photopea", 44)),
-    el("span", { class: "htitle" }, "Photopea", icon("external", 14)),
-    el("span", { class: "hdesc" }, L({ zh: "修單張圖片（外部網站）", en: "Edit a single image (an outside website)" })));
+    el("span", { class: "hicon" }, icon("photopea", 60)),
+    el("span", { class: "htitle" }, "Photopea", icon("external", 14)));
   extCard._text = "photopea photoshop 修圖 編輯 圖片 edit image 外部";
   const imageSec = section("image", 3);
   [...imageSec.querySelectorAll(".hgrid")].pop().append(extCard);
@@ -306,27 +304,30 @@ function home() {
 
 /** Thanks to the projects this toolbox is built on. */
 function credits() {
-  const a = (name, href, note) => el("li", {}, el("a", { href, target: "_blank", rel: "noopener" }, name), el("span", {}, " · " + note));
+  const a = (name, href, note) => el("li", {}, el("a", { href, target: "_blank", rel: "noopener" }, name), note ? el("span", {}, " · " + note) : null);
   return el("footer", { class: "credits" },
     el("h4", {}, L({ zh: "致謝", en: "Credits" })),
     el("ul", {},
-      a("pdf-lib", "https://github.com/Hopding/pdf-lib", L({ zh: "寫 PDF（MIT）", en: "writing PDFs (MIT)" })),
-      a("PDF.js", "https://github.com/mozilla/pdf.js", L({ zh: "畫 PDF 頁面（Apache 2.0）", en: "drawing PDF pages (Apache 2.0)" })),
-      a("FFmpeg", "https://ffmpeg.org/", L({ zh: "影片、聲音、GIF（本機版）", en: "video, audio, GIF (local version)" })),
-      a("Ghostscript", "https://www.ghostscript.com/", L({ zh: "壓縮 PDF、密碼（本機版）", en: "PDF compression, passwords (local version)" })),
-      a("MuPDF", "https://mupdf.com/", L({ zh: "塗黑時刪掉文字（本機版，有裝才用）", en: "removing text when redacting (local version, if installed)" })),
-      a("ImageMagick", "https://imagemagick.org/", L({ zh: "圖片轉檔（本機版，有裝才用）", en: "image conversion (local version, if installed)" })),
-      a("Vditor", "https://github.com/Vanessa219/vditor", L({ zh: "Markdown 編輯器（MIT，含 Lute、KaTeX、highlight.js）", en: "Markdown editor (MIT, with Lute, KaTeX, highlight.js)" })),
-      a("Turndown", "https://github.com/mixmark-io/turndown", L({ zh: "網頁轉 Markdown（MIT）", en: "web page to Markdown (MIT)" })),
-      a("Readability", "https://github.com/mozilla/readability", L({ zh: "抓出網頁主要內容（Apache 2.0）", en: "finding a page's main content (Apache 2.0)" })),
-      a("faster-whisper", "https://github.com/SYSTRAN/faster-whisper", L({ zh: "語音轉文字（本機版，要另外安裝，MIT）", en: "speech to text (local version, installed separately, MIT)" })),
-      a("Noto Serif TC", "https://fonts.google.com/noto/specimen/Noto+Serif+TC", L({ zh: "字型（OFL）", en: "font (OFL)" })),
-      a("LXGW WenKai TC", "https://github.com/lxgw/LxgwWenkaiTC", L({ zh: "字型（OFL）", en: "font (OFL)" })),
-      a("Trystero", "https://github.com/dmotz/trystero", L({ zh: "裝置互傳：讓兩台裝置找到彼此（MIT）", en: "send to device: lets two devices find each other (MIT)" })),
-      a("qrcode-generator", "https://github.com/kazuhikoarase/qrcode-generator", L({ zh: "產生 QR code（MIT）", en: "making QR codes (MIT)" })),
-      a("jsQR", "https://github.com/cozmo/jsQR", L({ zh: "讀取 QR code（瀏覽器沒有內建時用，Apache 2.0）", en: "reading QR codes (when the browser has none built in, Apache 2.0)" })),
-      a("JetBrains Mono", "https://www.jetbrains.com/lp/mono/", L({ zh: "字型（OFL）", en: "font (OFL)" })),
-      a("Photopea", "https://www.photopea.com/", L({ zh: "修單張圖片的外部網站（只是連結；卡片用它的標誌）", en: "an outside website for editing an image (a link only; the card uses its mark)" }))),
+      a("pdf-lib", "https://github.com/Hopding/pdf-lib", "MIT"),
+      a("PDF.js", "https://github.com/mozilla/pdf.js", "Apache 2.0"),
+      a("FFmpeg", "https://ffmpeg.org/"),
+      a("Ghostscript", "https://www.ghostscript.com/"),
+      a("MuPDF", "https://mupdf.com/"),
+      a("ImageMagick", "https://imagemagick.org/"),
+      a("Vditor", "https://github.com/Vanessa219/vditor", "MIT"),
+      a("Lute", "https://github.com/88250/lute", "Mulan PSL v2"),
+      a("KaTeX", "https://github.com/KaTeX/KaTeX", "MIT"),
+      a("highlight.js", "https://github.com/highlightjs/highlight.js", "BSD-3-Clause"),
+      a("Turndown", "https://github.com/mixmark-io/turndown", "MIT"),
+      a("Readability", "https://github.com/mozilla/readability", "Apache 2.0"),
+      a("faster-whisper", "https://github.com/SYSTRAN/faster-whisper", "MIT"),
+      a("Noto Serif TC", "https://fonts.google.com/noto/specimen/Noto+Serif+TC", "OFL"),
+      a("LXGW WenKai TC", "https://github.com/lxgw/LxgwWenkaiTC", "OFL"),
+      a("Trystero", "https://github.com/dmotz/trystero", "MIT"),
+      a("qrcode-generator", "https://github.com/kazuhikoarase/qrcode-generator", "MIT"),
+      a("jsQR", "https://github.com/cozmo/jsQR", "Apache 2.0"),
+      a("JetBrains Mono", "https://www.jetbrains.com/lp/mono/", "OFL"),
+      a("Photopea", "https://www.photopea.com/")),
     el("p", {}, "Yet Another Toolbox · MIT · ", el("a", { href: "https://github.com/BigBlueW/yet-another-toolbox", target: "_blank", rel: "noopener" }, "GitHub")));
 }
 

@@ -6,7 +6,7 @@ const SETTINGS_STATE = { changed: false };
 
 function renderComponents() {
   if (typeof CAPS !== "undefined" && CAPS && CAPS.remote)   // opened from another device: installing runs programs on the host
-    return el("p", { class: "setnote" }, L({ zh: "這台裝置是透過網路連進來的；安裝或移除元件只能在執行 yatb 的那台電腦上做。", en: "This device is connected over the network; components can be installed or removed only on the computer running yatb." }));
+    return el("p", { class: "setnote" }, L({ zh: "請在執行 yatb 的電腦上設定；這台裝置無法安裝或移除元件", en: "Set this up on the device running yatb; this device cannot install or remove components." }));
   const rows = new Map();   // component id -> {box, parts...}
   const list = el("div", { class: "setlist" });
   const toolsBox = el("div", { class: "settools" });
@@ -42,7 +42,7 @@ function renderComponents() {
     r.status.className = "setstatus " + (c.installed && !busy ? "ok" : "");
     r.act.replaceChildren();
     if (busy) r.act.append(btn("x", L({ zh: "取消", en: "Cancel" }), () => post("/api/cancel", { job: c.job }), "ghost small"));
-    else if (c.installed && !c.custom) r.act.append(btn("trash", L({ zh: "移除", en: "Remove" }), () => { if (confirm(L({ zh: "移除這個元件和它的模型？", en: "Remove this component and its models?" }))) post("/api/ai/remove", { id: c.id }); }, "ghost small"));
+    else if (c.installed && !c.custom) r.act.append(btn("trash", L({ zh: "移除", en: "Remove" }), () => { if (confirm(L({ zh: "移除這個元件和模型？", en: "Remove this component and its models?" }))) post("/api/ai/remove", { id: c.id }); }, "ghost small"));
     else if (!c.installed) r.act.append(btn("download", L({ zh: "安裝", en: "Install" }), () => post("/api/ai/install", { id: c.id }), "primary small"));
     if (c.custom) r.act.append(btn("x", L({ zh: "不用自己的 Python", en: "Stop using it" }), () => post("/api/ai/python", { id: c.id, path: "" }), "ghost small"));
     r.path.parentElement.style.display = busy || (c.installed && !c.custom) ? "none" : "";
@@ -133,7 +133,7 @@ function renderFonts() {
         btn("upload", L({ zh: "上傳字型檔…", en: "Upload a font file…" }), async () => {
           const [f] = await pickFiles(".ttf,.otf,.ttc,.woff,.woff2", false);
           if (!f) return;
-          try { await FontPair.setFile(slot, f); } catch (e) { toast(L({ zh: "這個字型檔打不開", en: "Cannot read this font file" }), 4000); }
+          try { await FontPair.setFile(slot, f); } catch (e) { toast(L({ zh: "這個字型檔無法辨識", en: "Cannot read this font file" }), 4000); }
           paintAll();
         }, "ghost small"),
         s.name ? btn("x", L({ zh: "改回預設", en: "Reset" }), async () => { await FontPair.setName(slot, ""); paintAll(); }, "ghost small") : null].filter(Boolean));

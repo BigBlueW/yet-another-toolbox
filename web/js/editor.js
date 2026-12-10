@@ -5,7 +5,7 @@
 Object.assign(STRINGS.zh, {
   "ed.add": "加素材", "ed.play": "播放／暫停", "ed.split": "切開", "ed.delete": "刪除", "ed.addsub": "字幕", "ed.importsrt": "匯入字幕",
   "ed.exportsrt": "匯出字幕", "ed.autosub": "自動字幕", "ed.saveproj": "存專案", "ed.openproj": "開專案", "ed.export": "輸出", "ed.magnet": "自動靠攏",
-  "ed.bin": "素材", "ed.empty": "把影片、音樂、圖片拖進來或貼上", "ed.tab.props": "屬性", "ed.tab.subs": "字幕", "ed.tab.style": "字幕樣式", "ed.tab.keys": "快捷鍵",
+  "ed.bin": "素材", "ed.empty": "把影片、音樂、圖片拖進來或貼上", "ed.tab.props": "屬性", "ed.tab.subs": "字幕", "ed.tab.style": "字幕樣式",
   "ed.track.video": "影片", "ed.track.audio": "音訊", "ed.track.sticker": "貼圖", "ed.track.sub": "字幕",
   "ed.addaudio": "＋音訊軌", "ed.addsticker": "＋貼圖軌", "ed.nosel": "沒有選取。點時間軸上的片段來編輯它。",
   "ed.unlink": "分離音訊", "ed.relink": "連結影片和音訊", "ed.volume": "音量", "ed.start": "開始", "ed.len": "長度",
@@ -20,7 +20,7 @@ Object.assign(STRINGS.zh, {
 Object.assign(STRINGS.en, {
   "ed.add": "Add media", "ed.play": "Play / pause", "ed.split": "Split", "ed.delete": "Delete", "ed.addsub": "Subtitle", "ed.importsrt": "Import subtitles",
   "ed.exportsrt": "Export subtitles", "ed.autosub": "Auto subtitles", "ed.saveproj": "Save project", "ed.openproj": "Open project", "ed.export": "Export", "ed.magnet": "Close gaps",
-  "ed.bin": "Media", "ed.empty": "Drop or paste videos, music and images here", "ed.tab.props": "Properties", "ed.tab.subs": "Subtitles", "ed.tab.style": "Subtitle style", "ed.tab.keys": "Keys",
+  "ed.bin": "Media", "ed.empty": "Drop or paste videos, music and images here", "ed.tab.props": "Properties", "ed.tab.subs": "Subtitles", "ed.tab.style": "Subtitle style",
   "ed.track.video": "Video", "ed.track.audio": "Audio", "ed.track.sticker": "Sticker", "ed.track.sub": "Subtitles",
   "ed.addaudio": "+ Audio track", "ed.addsticker": "+ Sticker track", "ed.nosel": "Nothing selected. Click a clip on the timeline to edit it.",
   "ed.unlink": "Detach audio", "ed.relink": "Link video and audio", "ed.volume": "Volume", "ed.start": "Start", "ed.len": "Length",
@@ -82,9 +82,9 @@ function editorInit(root) {
         el("div", { class: "empty", id: "ed-empty", onclick: () => pickFiles(MEDIA_ACCEPT, true).then(tlAddFiles) },
           icon("film", 54), el("div", { "data-i18n": "ed.empty" }))),
       el("div", { class: "ed-side" },
-        el("div", { class: "seg" }, ["props", "subs", "style", "keys"].map(k => el("button", { "data-side": k, "data-i18n": "ed.tab." + k, onclick: () => edSide(k) }))),
+        el("div", { class: "ed-sidebar" }, el("div", { class: "seg" }, ["props", "subs", "style"].map(k => el("button", { "data-side": k, "data-i18n": "ed.tab." + k, onclick: () => edSide(k) }))), keysButton(shortcutsOf("editor"))),
         el("div", { class: "pane ed-info", id: "ed-pane-props" }), el("div", { class: "pane sublist", id: "ed-pane-subs" }),
-        el("div", { class: "pane", id: "ed-pane-style" }), el("div", { class: "pane kbd", id: "ed-pane-keys" }))),
+        el("div", { class: "pane", id: "ed-pane-style" }))),
     el("div", { class: "ed-timeline" },
       el("div", { class: "ed-tlbar" },
         icon("zoomIn", 14), el("input", { type: "range", id: "ed-zoom", min: 0, max: 1000, value: 300, oninput: e => tlZoomTo(sliderToPps(+e.target.value)) }),
@@ -184,14 +184,14 @@ function loadMedia(m) {
     if (m.kind === "image") {
       const img = new Image();
       img.onload = () => { m.w = img.naturalWidth; m.h = img.naturalHeight; m.duration = Infinity; m.el = img; resolve(); };
-      img.onerror = () => reject(new Error(L({ zh: "打不開這張圖片", en: "cannot open this image" })));
+      img.onerror = () => reject(new Error(L({ zh: "無法開啟圖片", en: "cannot open this image" })));
       img.src = m.url;
       return;
     }
     const v = el(m.kind === "audio" ? "audio" : "video", { preload: "auto", playsinline: true });
     v.muted = true;
     v.onloadedmetadata = () => { m.duration = v.duration; m.w = v.videoWidth || 0; m.h = v.videoHeight || 0; m.el = v; resolve(); };
-    v.onerror = () => reject(new Error(L({ zh: "瀏覽器打不開這個檔案（可以先用「影片壓縮」轉成 MP4）", en: "the browser cannot open this file (convert it to MP4 with \"Compress video\" first)" })));
+    v.onerror = () => reject(new Error(L({ zh: "瀏覽器無法開啟此檔案，請先轉成 MP4", en: "the browser cannot open this file; convert it to MP4 first" })));
     v.addEventListener("seeked", () => { TL.dirty = true; });
     v.addEventListener("loadeddata", () => { TL.dirty = true; });
     v.src = m.url;
@@ -1158,7 +1158,6 @@ function edRenderSide() {
   renderProps();
   renderSubs();
   renderStyle();
-  renderKeys();
 }
 
 function renderProps() {
@@ -1267,23 +1266,6 @@ function renderStyle() {
   p.append(el("p", { class: "aside" }, L({ zh: "以 1080p 計算；可在預覽上拖動字幕。", en: "Sizes for 1080p; drag the subtitle on the preview." })));
 }
 
-function renderKeys() {
-  const keys = LANG === "zh" ? [
-    ["Space", "播放／暫停"], ["S", "在播放位置切開（有選就切選的，沒選就切全部）"], ["Delete", "刪除選的片段"], ["N", "在播放位置新增字幕"],
-    ["[ ]", "把選的片段開頭／結尾移到播放位置"], ["← →", "前後一幀（Shift：1 秒）"], ["Ctrl+Z", "復原"], ["Ctrl+Shift+Z", "重做"],
-    ["Shift+點", "多選"], ["拖片段", "移動（會貼齊播放位置和其他片段）"], ["拖兩邊", "裁頭尾"], ["Ctrl+滾輪", "縮放時間軸"],
-    ["滾輪", "左右捲動"], ["Shift+滾輪", "上下捲動軌道"], ["Alt+滾輪", "在片段上：調整長度"], ["右鍵", "片段選單：速度、分離音訊、複製…"], ["雙擊字幕軌", "在那裡新增字幕"], ["拖素材", "從左邊拖到時間軸"],
-    ["預覽畫面", "拖貼圖移動，右下角縮放，上方圓點旋轉（Shift 每 15°）；上下拖字幕"]] : [
-    ["Space", "Play / pause"], ["S", "Split at the playhead (selected clips, or all)"], ["Delete", "Delete the selected clips"], ["N", "New subtitle at the playhead"],
-    ["[ ]", "Move the selected clip's start / end to the playhead"], ["← →", "One frame (Shift: 1 s)"], ["Ctrl+Z", "Undo"], ["Ctrl+Shift+Z", "Redo"],
-    ["Shift+click", "Select several"], ["Drag a clip", "Move (snaps to the playhead and other clips)"], ["Drag an edge", "Trim"], ["Ctrl+wheel", "Zoom the timeline"],
-    ["Wheel", "Scroll left / right"], ["Shift+wheel", "Scroll the tracks"], ["Alt+wheel", "Over a clip: change its length"], ["Right-click", "Clip menu: speed, detach audio, duplicate…"], ["Double-click subtitles", "New subtitle there"], ["Drag media", "From the left onto the timeline"],
-    ["Preview", "Drag a sticker; bottom-right corner resizes, top dot rotates (Shift: 15° steps); drag subtitles up / down"]];
-  const kp = $("#ed-pane-keys");
-  kp.innerHTML = "";
-  keys.forEach(([k, d]) => kp.append(el("div", {}, el("b", {}, k), d)));
-}
-
 function edKeys(e) {
   if (!$("#tab-editor").classList.contains("active")) return;
   // typing in a text field is not a shortcut (switches and sliders are fine)
@@ -1337,7 +1319,7 @@ async function edImportSubs(file) {
   if (!file || !file.name) file = (await pickFiles(".srt,.vtt", false))[0];
   if (!file) return;
   const subs = parseSubs(await file.text());
-  if (!subs.length) return toast(L({ zh: "讀不到字幕", en: "No subtitles found" }));
+  if (!subs.length) return toast(L({ zh: "無法讀取字幕", en: "No subtitles found" }));
   pushUndo();
   const tr = subTrack();
   TL.clips = TL.clips.filter(c => c.track !== tr.id);
@@ -1353,7 +1335,7 @@ async function edAutoSubs() {
   const clips = TL.clips.filter(c => ["video", "audio"].includes(kindOf(c)) && c.media);
   const c = clips.find(x => TL.sel.has(x.id)) || clips.find(x => kindOf(x) === "video") || clips[0];
   const m = c && TL.media.find(x => x.id === c.media);
-  if (!m || !m.file) return toast(L({ zh: "先把影片或音樂放上時間軸", en: "Put a video or music on the timeline first" }));
+  if (!m || !m.file) return toast(L({ zh: "請先將影片或音樂放上時間軸", en: "Put a video or music on the timeline first" }));
   const o = { ...Prefs.get("asr", { model: "large-v3-turbo", language: "auto", traditional: true, vad: true }), srt: true, txt: false, vtt: false };
   try {
     const outs = await serverTool("asr", [m.file], o, (p, label) => toast((LANG === "zh" ? "辨識中 " : "Transcribing ") + Math.round(p * 100) + "%  " + (label || ""), 4000));
@@ -1364,7 +1346,7 @@ async function edAutoSubs() {
       const a = Math.max(c.start, c.start + (x.start - c.in) / sp), b = Math.min(end, c.start + (x.end - c.in) / sp);
       if (b - a > 0.05) mapped.push({ start: a, end: b, text: x.text });
     }
-    if (!mapped.length) return toast(L({ zh: "沒有辨識到說話", en: "No speech found" }));
+    if (!mapped.length) return toast(L({ zh: "未辨識到語音", en: "No speech found" }));
     pushUndo();
     TL.clips = TL.clips.filter(x => !(x.track === tr.id && x.start < end && clipEnd(x) > c.start));
     for (const x of mapped) TL.clips.push({ id: uid(), track: tr.id, start: x.start, in: 0, out: x.end - x.start, text: x.text });
@@ -1397,7 +1379,7 @@ async function edOpenProject(file) {
   if (!file) return;
   let p;
   try { p = JSON.parse(await file.text()); } catch (e) { return toast(e.message); }
-  if (p.version !== 2 || !Array.isArray(p.clips)) return toast(L({ zh: "不是這個版本的專案檔", en: "Not a project file of this version" }));
+  if (p.version !== 2 || !Array.isArray(p.clips)) return toast(L({ zh: "專案檔版本不符", en: "Not a project file of this version" }));
   pushUndo();
   Object.assign(TL, { canvas: p.canvas, style: p.style, tracks: p.tracks, clips: p.clips, sel: new Set() });
   // media already loaded with the same name is used; the rest waits for its file

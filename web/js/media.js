@@ -39,7 +39,7 @@ const SVG_UNIT = { "": 1, px: 1, pt: 4 / 3, pc: 16, in: 96, cm: 96 / 2.54, mm: 9
  *  The size comes from width/height, else the viewBox, else 512; the longer side is kept to at most 8192. */
 async function svgBitmap(file, scale = 1) {
   const doc = new DOMParser().parseFromString(await file.text(), "image/svg+xml"), root = doc.documentElement;
-  if (root.nodeName.toLowerCase() !== "svg") throw new Error(file.name + L({ zh: "：不是有效的 SVG", en: ": not a valid SVG" }));
+  if (root.nodeName.toLowerCase() !== "svg") throw new Error(file.name + L({ zh: "：無效的 SVG", en: ": not a valid SVG" }));
   const len = v => { const m = /^\s*([\d.]+)\s*(px|pt|pc|in|cm|mm)?\s*$/i.exec(v || ""); return m ? +m[1] * SVG_UNIT[(m[2] || "").toLowerCase()] : 0; };
   let w = len(root.getAttribute("width")), h = len(root.getAttribute("height"));
   const vb = (root.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
@@ -51,7 +51,7 @@ async function svgBitmap(file, scale = 1) {
   const k = Math.min(scale, 8192 / Math.max(w, h)), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(doc)], { type: "image/svg+xml" }));
   try {
-    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(file.name + L({ zh: "：瀏覽器畫不出這個 SVG", en: ": the browser cannot draw this SVG" }))); i.src = url; });
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(file.name + L({ zh: "：瀏覽器無法顯示此 SVG", en: ": the browser cannot draw this SVG" }))); i.src = url; });
     const c = el("canvas");
     c.width = W; c.height = H;
     c.getContext("2d").drawImage(img, 0, 0, W, H);
@@ -66,7 +66,7 @@ function openImage(file) {
       if (isSvgFile(file)) return svgBitmap(file);
       try { return await createImageBitmap(file, { imageOrientation: "from-image" }); }
       catch (e) {
-        if (!LOCAL || !(CAPS.ffmpeg || CAPS.magick)) throw new Error(file.name + L({ zh: "：瀏覽器打不開這種圖片（本機版可以）", en: ": the browser cannot open this image (the local version can)" }));
+        if (!LOCAL || !(CAPS.ffmpeg || CAPS.magick)) throw new Error(file.name + L({ zh: "：瀏覽器無法開啟此格式", en: ": the browser cannot open this format" }));
         const [o] = await serverTool("img.convert", [file], { format: "png", maxWidth: 0, maxHeight: 0, quality: 100 }, () => {});
         return createImageBitmap(await (await fetch(API.fileUrl(o.id))).blob());
       }
@@ -184,7 +184,7 @@ M("imgresize").mount = simpleTool(M("imgresize"), {
     // JPG has no transparency: say so only when it matters
     if (!isShapeMode(o) || o.fill !== "pad" || o.pad !== "clear") return "";
     if (!files.some(f => imageOut(f, o.format).mime === "image/jpeg")) return "";
-    return el("div", { class: "hint" }, L({ zh: "JPG 沒有透明，會補白色", en: "JPG has no transparency; it gets white" }));
+    return el("div", { class: "hint" }, L({ zh: "JPG 不支援透明，會補白色", en: "JPG has no transparency; it gets white" }));
   },
   preview: async (files, o) => {
     const f = files[0], bmp = await openImage(f), p = resizePlan(bmp.width, bmp.height, o), out = imageOut(f, o.format);
@@ -327,13 +327,13 @@ function frameGrabber(tool) {
       video.onerror = async () => {
         video.onerror = null;
         // a kind of video the browser cannot play: the local server makes a small copy to look at and grabs frames from the original
-        if (!LOCAL || !CAPS.ffmpeg) return toast(L({ zh: "瀏覽器播不了這種影片（本機版可以）", en: "The browser cannot play this video (the local version can)" }), 5000);
-        toast(L({ zh: "這種影片要先轉一下才能播放…", en: "Preparing this video for playback…" }), 60000);
+        if (!LOCAL || !CAPS.ffmpeg) return toast(L({ zh: "瀏覽器無法播放此影片", en: "The browser cannot play this video" }), 5000);
+        toast(L({ zh: "此影片需先轉換才能播放…", en: "Preparing this video for playback…" }), 60000);
         try {
           const [o] = await serverTool("video.proxy", [f], {}, () => {});
           viaServer = true;
           video.src = API.fileUrl(o.id);
-          toast(L({ zh: "可以播放了", en: "Ready" }));
+          toast(L({ zh: "已可播放", en: "Ready" }));
         } catch (e) { toast(e.message, 5000); }
       };
       video.src = url;
@@ -371,7 +371,7 @@ M("editor").mount = body => { body.append(toolHead(M("editor")), needsNotice(M("
 async function removeBackground(file, o) {
   let bmp;
   try { bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); }
-  catch (e) { throw new Error(file.name + L({ zh: "：瀏覽器打不開這張圖片", en: ": the browser cannot open this image" })); }
+  catch (e) { throw new Error(file.name + L({ zh: "：瀏覽器無法開啟此圖片", en: ": the browser cannot open this image" })); }
   const W = bmp.width, H = bmp.height, c = el("canvas");
   c.width = W; c.height = H;
   const g = c.getContext("2d");

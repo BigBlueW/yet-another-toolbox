@@ -80,7 +80,7 @@ function svgImage(text) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(L({ zh: "打不開這張圖片", en: "Cannot open this image" })));
+    img.onerror = () => reject(new Error(L({ zh: "無法開啟圖片", en: "Cannot open this image" })));
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(text);
   });
 }
@@ -104,7 +104,7 @@ async function blobDrawable(blob) {
   }
   const url = URL.createObjectURL(blob);
   try {
-    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(L({ zh: "打不開這張圖片", en: "Cannot open this image" }))); i.src = url; });
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(L({ zh: "無法開啟圖片", en: "Cannot open this image" }))); i.src = url; });
     if (!img.naturalWidth) { img.width = 256; img.height = 256; } // an SVG without a size
     return img;
   } finally { setTimeout(() => URL.revokeObjectURL(url), 5000); }
