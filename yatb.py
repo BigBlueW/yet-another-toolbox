@@ -552,30 +552,53 @@ def ass_runs(text, latin, cjk):
 
 
 def write_ass(subs, style, w, h, path):
-    """Subtitles with one style, in a w x h frame (sizes and margins are pixels of the output video).
-    style.fontLatin / style.fontCjk: the font pair; each line is split into runs that use one or the other."""
+    """Subtitles in a w x h frame (sizes and margins are pixels of the output video).
+    style: the shared settings (fontLatin / fontCjk, the font pair: each line is split into runs that use one or the
+    other; marginV / marginH, the shared place; and the look of subtitles without one of their own).
+    Each sub may have st (its look: size, color, bold, outline, outlineColor, box, boxColor, align left|center|right),
+    pos {x, y} (its own place, fractions of the frame: the middle of its left edge, centre or right edge, by align)
+    and layer (higher is on top)."""
     cjk = ass_font(style.get("fontCjk"), "Noto Sans CJK TC")
     latin = ass_font(style.get("fontLatin"), cjk)
-    font = latin
-    size = num(style.get("size"), 8, 400, 54)
-    box = bool(style.get("box"))
-    outline = num(style.get("outline"), 0, 20, 3)
-    line = ",".join(str(x) for x in [
-        "Default", font, round(size), ass_colour(style.get("color", "#ffffff")), ass_colour(style.get("color", "#ffffff")),
-        ass_colour(style.get("boxColor", "#000000"), 0.4) if box else ass_colour(style.get("outlineColor", "#000000")),
-        ass_colour(style.get("boxColor", "#000000"), 0.4) if box else ass_colour("#000000", 0.5),
-        -1 if style.get("bold") else 0, 0, 0, 0, 100, 100, 0, 0, 3 if box else 1,
-        round(size * 0.18) if box else outline, 0, 2, 40, 40, round(num(style.get("marginV"), 0, h, 60)), 1])
+    margin_v = round(num(style.get("marginV"), 0, h, 60))
+    margin_h = round(num(style.get("marginH"), 0, w / 3, 40))
+    styles, events = {}, []
+
+    def style_name(st):
+        size = num(st.get("size"), 8, 600, 54)
+        box = bool(st.get("box"))
+        outline = num(st.get("outline"), 0, 20, 3)
+        align = {"left": 1, "right": 3}.get(st.get("align"), 2)
+        fields = [latin, round(size), ass_colour(st.get("color", "#ffffff")), ass_colour(st.get("color", "#ffffff")),
+                  ass_colour(st.get("boxColor", "#000000"), 0.4) if box else ass_colour(st.get("outlineColor", "#000000")),
+                  ass_colour(st.get("boxColor", "#000000"), 0.4) if box else ass_colour("#000000", 0.5),
+                  -1 if st.get("bold") else 0, 0, 0, 0, 100, 100, 0, 0, 3 if box else 1,
+                  round(size * 0.18) if box else outline, 0, align, margin_h, margin_h, margin_v, 1]
+        key = tuple(fields)
+        if key not in styles:
+            styles[key] = "S%d" % len(styles)
+        return styles[key]
+
+    for sub in subs:
+        st = {**style, **(sub.get("st") if isinstance(sub.get("st"), dict) else {})}
+        name = style_name(st)
+        text = str(sub["text"]).strip().replace("{", "｛").replace("}", "｝").replace("\r", "")
+        text = "\\N".join(ass_runs(part, latin, cjk) for part in text.split("\n"))
+        pos = sub.get("pos")
+        if isinstance(pos, dict):
+            an = {"left": 4, "right": 6}.get(st.get("align"), 5)
+            text = "{\\an%d\\pos(%.1f,%.1f)}" % (an, num(pos.get("x"), -1, 2, 0.5) * w, num(pos.get("y"), -1, 2, 0.5) * h) + text
+        layer = int(num(sub.get("layer"), 0, 99, 0))
+        events.append(f"Dialogue: {layer},{ass_time(sub['start'])},{ass_time(sub['end'])},{name},,0,0,0,,{text}\n")
     with open(path, "w", encoding="utf-8") as f:
         f.write(f"[Script Info]\nScriptType: v4.00+\nPlayResX: {w}\nPlayResY: {h}\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n")
         f.write("[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
                 "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
                 "Alignment, MarginL, MarginR, MarginV, Encoding\n")
-        f.write("Style: " + line + "\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
-        for sub in subs:
-            text = str(sub["text"]).strip().replace("{", "｛").replace("}", "｝").replace("\r", "")
-            text = "\\N".join(ass_runs(part, latin, cjk) for part in text.split("\n"))
-            f.write(f"Dialogue: 0,{ass_time(sub['start'])},{ass_time(sub['end'])},Default,,0,0,0,,{text}\n")
+        for key, name in styles.items():
+            f.write("Style: " + ",".join(str(x) for x in (name,) + key) + "\n")
+        f.write("\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+        f.writelines(events)
 
 
 def t_timeline_export(job, inp, o):

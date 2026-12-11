@@ -12,9 +12,10 @@ const XF_JOIN_WAIT = 45000;             // how long the receiving side looks for
 const XF_MAX_FILE = 2 * 1024 ** 3;      // the receiver keeps a file in memory
 const XF_ASK_HOST = true;               // the code's owner must allow the device that typed it
 const XF_PAGES = "https://bigbluew.github.io/yet-another-toolbox/";
+const XF_MAX_TEXT = 200000;             // characters in one text message (longer: send it as a file)
 
 const XF_TOOL = ({ id: "transfer", icon: "send", accept: "", title: { zh: "裝置互傳", en: "Send to device" },
-  brief: { zh: "用 6 位數代碼，把檔案傳到另一台裝置", en: "Send files to another device with a 6-digit code" },
+  brief: { zh: "用 6 位數代碼，把檔案或文字傳到另一台裝置", en: "Send files or text to another device with a 6-digit code" },
   desc: { zh: "跨裝置連線傳輸。", en: "Send files between devices." } });
 // sits with the other "any file" tools, before the Documents group (markdown.js loads first)
 { const i = GENERAL_TOOLS.findIndex((t, k) => k > 0 && t.group); GENERAL_TOOLS.splice(i < 0 ? GENERAL_TOOLS.length : i, 0, XF_TOOL); }
@@ -72,7 +73,9 @@ function xfQr(text) {
 /**
  * S: null (nothing yet) or
  * {role: "host"|"join", code, phase: waiting|joining|pending|live|ended|failed|expired, error, peer: {R, id}, peerUA,
- *  out: [{id, file, batch, idx, state, p}], inb: [{id, state, files: [{idx, name, size, type, state, p, blob}]}], rooms: {name: R}}
+ *  out: [{id, file, batch, idx, state, p}], inb: [{id, state, files: [{idx, name, size, type, state, p, blob, open}]}],
+ *  outText: [{id, text, state: queued|sent}], inText: [{id, text}], rooms: {name: R}}
+ * A file may carry open: "markdown" (sent from the Markdown editor): the receiver opens it there when it arrives.
  */
 let XF = null;
 let XF_BOOT = null;      // a code from the address (QR code), waiting for the tool to open
@@ -98,10 +101,11 @@ function xfClose(s, tellPeer) {
   setTimeout(() => rooms.forEach(R => R.room.leave().catch(() => {})), tellPeer ? 400 : 0);
 }
 
-function xfStart(role, code, files) {
+function xfStart(role, code, files, text) {
   if (XF) xfClose(XF, true);
-  const s = XF = { role, code, phase: role === "host" ? "waiting" : "joining", error: null, peer: null, peerUA: "", out: [], inb: [], rooms: {}, ac: new AbortController(), chain: Promise.resolve(), expires: Date.now() + XF_TTL };
+  const s = XF = { role, code, phase: role === "host" ? "waiting" : "joining", error: null, peer: null, peerUA: "", out: [], inb: [], outText: [], inText: [], rooms: {}, ac: new AbortController(), chain: Promise.resolve(), expires: Date.now() + XF_TTL };
   if (files) xfAdd(files);
+  if (text) xfAddText(text);
   if (role === "host") s.timer = setTimeout(() => { if (s.phase === "waiting" || s.phase === "pending") xfPhaseSet(s, "expired"); }, XF_TTL);
   else s.joinTimer = setTimeout(() => { if (s.phase === "joining") xfPhaseSet(s, "failed", xfT("找不到這個代碼，或代碼已過期", "Code not found, or it has expired")); }, XF_JOIN_WAIT);
   xfChanged();
@@ -162,6 +166,7 @@ function xfGot(s, f, blob) {
   if (blob.size !== f.size) { f.state = "failed"; }
   else { f.state = "done"; f.p = 1; f.blob = blob; }
   xfChanged();
+  if (f.state === "done" && f.open === "markdown") blob.text().then(text => MarkdownEditor.openText(f.name, text));
 }
 
 function xfHandle(s, R, m, peerId) {
@@ -200,7 +205,8 @@ function xfHandle(s, R, m, peerId) {
   if (!mine || s.phase !== "live") return;
   switch (m.t) {
     case "offer": {
-      const files = (Array.isArray(m.files) ? m.files : []).slice(0, 500).map((f, idx) => ({ idx, name: xfSafeName(f.name), size: Math.max(0, +f.size || 0), type: String(f.type || "").slice(0, 100), state: "offered", p: 0 }));
+      const files = (Array.isArray(m.files) ? m.files : []).slice(0, 500).map((f, idx) => ({ idx, name: xfSafeName(f.name), size: Math.max(0, +f.size || 0), type: String(f.type || "").slice(0, 100), state: "offered", p: 0,
+        open: f.open === "markdown" && /\.(md|markdown)$/i.test(f.name || "") ? "markdown" : null }));
       if (files.some(f => f.size > XF_MAX_FILE)) return send({ t: "reject", b: m.b });
       s.inb.push({ id: String(m.b), state: "offered", files });
       return xfChanged();
@@ -209,6 +215,17 @@ function xfHandle(s, R, m, peerId) {
       const items = s.out.filter(i => i.batch === m.b);
       if (m.t === "reject") { items.forEach(i => { i.state = "rejected"; }); return xfChanged(); }
       s.chain = s.chain.then(() => xfSendBatch(s, m.b));
+      return;
+    }
+    case "text": {    // text goes as a message: no question asked, it is shown with a copy button
+      if (typeof m.text !== "string" || !m.text || m.text.length > XF_MAX_TEXT || s.inText.some(x => x.id === m.id)) return;
+      s.inText.push({ id: String(m.id).slice(0, 40), text: m.text });
+      send({ t: "gotText", id: m.id });
+      return xfChanged();
+    }
+    case "gotText": {
+      const x = s.outText.find(i => i.id === m.id);
+      if (x) { x.state = "sent"; xfChanged(); }
       return;
     }
     case "empty": {   // a file with nothing in it travels as a message
@@ -240,14 +257,29 @@ function xfAdd(files) {
   xfChanged();
 }
 
-/** Offers every file that has not been offered yet. */
+/** Puts text in the "to send" list (the first time, this also creates the code). */
+function xfAddText(text) {
+  text = String(text || "");
+  if (!text.trim()) return;
+  if (text.length > XF_MAX_TEXT) return toast(xfT("文字過長，請存成檔案再傳", "The text is too long; send it as a file"), 5000);
+  if (!XF || ["ended", "failed", "expired"].includes(XF.phase)) { if (XF) XF = null; return xfStart("host", xfNewCode(), null, text); }
+  XF.outText.push({ id: uid() + Date.now().toString(36), text, state: "queued" });
+  xfFlush(XF);
+  xfChanged();
+}
+
+/** Offers every file that has not been offered yet, and sends the waiting text. */
 function xfFlush(s) {
   if (s !== XF || s.phase !== "live") return;
+  for (const x of s.outText.filter(i => i.state === "queued")) {
+    x.state = "sending";
+    s.peer.R.ctl.send({ t: "text", id: x.id, text: x.text }, { target: s.peer.id }).catch(() => { x.state = "queued"; xfChanged(); });
+  }
   const items = s.out.filter(i => i.batch === null);
   if (!items.length) return;
   const b = uid() + Date.now().toString(36);
   items.forEach((i, k) => { i.batch = b; i.idx = k; i.state = "offered"; });
-  s.peer.R.ctl.send({ t: "offer", b, files: items.map(i => ({ name: i.file.name, size: i.file.size, type: i.file.type })) }, { target: s.peer.id }).catch(() => {});
+  s.peer.R.ctl.send({ t: "offer", b, files: items.map(i => ({ name: i.file.name, size: i.file.size, type: i.file.type, ...(i.file.xfOpen ? { open: i.file.xfOpen } : {}) })) }, { target: s.peer.id }).catch(() => {});
   xfChanged();
 }
 
@@ -277,9 +309,9 @@ function xfAnswer(s, batch, yes) {
 }
 
 function xfStatus(s) {
-  const busy = s.out.some(i => i.state === "sending") || s.inb.some(b => b.files.some(f => f.state === "receiving" || (b.state === "accepted" && f.state === "offered")));
+  const busy = s.out.some(i => i.state === "sending") || s.outText.some(i => i.state === "sending") || s.inb.some(b => b.files.some(f => f.state === "receiving" || (b.state === "accepted" && f.state === "offered")));
   const bad = s.out.some(i => i.state === "failed") || s.inb.some(b => b.files.some(f => f.state === "failed"));
-  const done = (s.out.length || s.inb.length) && s.out.every(i => i.state === "done" || i.state === "rejected") && s.inb.every(b => b.state === "rejected" || b.files.every(f => f.state === "done"));
+  const done = (s.out.length || s.inb.length || s.outText.length || s.inText.length) && s.outText.every(i => i.state === "sent") && s.out.every(i => i.state === "done" || i.state === "rejected") && s.inb.every(b => b.state === "rejected" || b.files.every(f => f.state === "done"));
   const who = s.peerUA ? xfDevice(s.peerUA) : "";
   switch (s.phase) {
     case "waiting": return ["wait", xfT("等待另一台裝置輸入代碼", "Waiting for the other device to enter the code")];
@@ -323,11 +355,30 @@ G("transfer").mount = (body, incoming) => {
       sub.classList.toggle("bad", st === "failed" || st === "rejected");
       act.replaceChildren();
       if (side === "out" && st === "queued") act.append(btn("x", null, () => { XF.out = XF.out.filter(x => x !== f); itemNodes.delete(f); xfChanged(); }, "icon"));
+      if (side === "in" && st === "done" && /\.(md|markdown)$/i.test(f.name)) act.append(btn("markdown", xfT("編輯", "Edit"), async () => MarkdownEditor.openText(f.name, await f.blob.text()), "ghost small"));
       if (side === "in" && st === "done") act.append(btn("download", t("download"), () => saveBlob(f.blob, f.name), "primary small"));
     };
     f.refresh();
     itemNodes.set(f, n);
     return n;
+  };
+
+  // ---- text: what goes out (with its state) and what came in (with copy)
+  const textOut = x => el("div", { class: "xf-text" }, el("div", { class: "xf-ttext" }, x.text),
+    el("div", { class: "res-size" }, { queued: xfT("等待連線", "Waiting for a connection"), sending: xfT("傳送中…", "Sending…"), sent: xfT("已傳送", "Sent") }[x.state]));
+  const textIn = x => {
+    const one = x.text.trim(), link = /^https?:\/\/\S+$/i.test(one);
+    return el("div", { class: "xf-text" }, el("div", { class: "xf-ttext" }, x.text),
+      el("div", { class: "xf-tacts" },
+        link ? el("a", { class: "btn ghost small", href: one, target: "_blank", rel: "noopener noreferrer" }, icon("external"), el("span", {}, xfT("開啟", "Open"))) : null,
+        btn("copy", xfT("複製", "Copy"), () => navigator.clipboard.writeText(x.text).then(() => toast(xfT("已複製", "Copied")), () => toast(xfT("無法複製", "Cannot copy"))), "primary small")));
+  };
+  /** A box to type or paste text into; send() gets what is in it. */
+  const textBox = (send, rows) => {
+    const ta = el("textarea", { class: "xf-ta", rows: rows || 3, "aria-label": xfT("文字", "Text"),
+      onkeydown: e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } } });
+    const go = () => { if (!ta.value.trim()) return ta.focus(); send(ta.value); ta.value = ""; };
+    return el("div", { class: "xf-textbox" }, ta, el("div", { class: "xf-tacts" }, btn("send", xfT("傳送", "Send"), go, "primary small")));
   };
 
   const batchCard = b => {
@@ -357,7 +408,7 @@ G("transfer").mount = (body, incoming) => {
       oninput: () => { input.value = input.value.replace(/\D/g, "").slice(0, 6); if (input.value.length === 6) go(); },
       onkeydown: e => { if (e.key === "Enter") go(); } });
     const go = () => { if (/^\d{6}$/.test(input.value)) xfStart("join", input.value); else toast(xfT("代碼是 6 位數字", "The code is 6 digits")); };
-    const box = el("div", { class: "xf-box xf-enter" }, el("div", { class: "xf-title" }, icon("download", 20), xfT("收檔案", "Receive files")), input, btn(null, xfT("連線", "Connect"), go, "primary big"));
+    const box = el("div", { class: "xf-box xf-enter" }, el("div", { class: "xf-title" }, icon("download", 20), xfT("接收", "Receive")), input, btn(null, xfT("連線", "Connect"), go, "primary big"));
     return el("div", { class: "xf-start" }, stage, box);
   };
 
@@ -392,16 +443,19 @@ G("transfer").mount = (body, incoming) => {
     if (s.role === "host" && s.phase === "waiting") parts.push(codePanel(s));
     if (s.role === "host" && s.phase === "pending") parts.push(allowCard(s));
     const live = s.phase === "live", over = ["ended", "failed", "expired"].includes(s.phase);
-    const outPanel = el("section", { class: "xf-panel" }, el("div", { class: "xf-ptitle" }, el("span", {}, xfT("要傳的檔案", "To send")), el("span", { class: "grow" }),
+    const outPanel = el("section", { class: "xf-panel" }, el("div", { class: "xf-ptitle" }, el("span", {}, xfT("要傳的內容", "To send")), el("span", { class: "grow" }),
+      over ? null : btn("text", xfT("文字", "Text"), () => { showText = !showText; xfChanged(); }, "ghost small"),
       over ? null : btn("filePlus", t("add"), async () => { const fs = await pickFiles("", true); if (fs.length) xfAdd(fs); }, "ghost small")),
-      s.out.length ? s.out.map(i => row(i, "out")) : el("div", { class: "xf-empty" }, "—"));
-    const inPanel = el("section", { class: "xf-panel" }, el("div", { class: "xf-ptitle" }, el("span", {}, xfT("收到的檔案", "Received"))),
-      s.inb.length ? s.inb.map(batchCard) : el("div", { class: "xf-empty" }, "—"));
+      showText && !over ? textBox(xfAddText, 3) : null,
+      s.outText.map(textOut), s.out.map(i => row(i, "out")),
+      s.out.length || s.outText.length ? null : el("div", { class: "xf-empty" }, "—"));
+    const inPanel = el("section", { class: "xf-panel" }, el("div", { class: "xf-ptitle" }, el("span", {}, xfT("收到的內容", "Received"))),
+      s.inText.map(textIn), s.inb.map(batchCard), s.inb.length || s.inText.length ? null : el("div", { class: "xf-empty" }, "—"));
     parts.push(el("div", { class: "xf-panels" }, outPanel, inPanel));
     return parts;
   };
 
-  let pending = false;
+  let pending = false, showText = false;
   const ui = XF_UI = {
     draw() {
       if (pending) return;
@@ -424,10 +478,20 @@ G("transfer").mount = (body, incoming) => {
     },
   };
   setPageDrop("", fs => xfAdd(fs));
+  // Ctrl+V outside a text box: plain text and links are sent as text (not fetched as files)
+  const onPaste = e => {
+    const tg = e.target, typing = tg && (tg.isContentEditable || tg.tagName === "TEXTAREA" || tg.tagName === "INPUT");
+    if (typing || !e.clipboardData || e.clipboardData.files.length) return;
+    const text = e.clipboardData.getData("text/plain");
+    if (!text || !text.trim()) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    xfAddText(text);
+  };
+  window.addEventListener("paste", onPaste, true);
   root.replaceChildren(...(XF ? [].concat(sessionView(XF)) : [startView()]));
   if (incoming && incoming.length) xfAdd(incoming);
   ui.boot();
-  return () => { if (XF_UI === ui) XF_UI = null; clearInterval(tick); };
+  return () => { if (XF_UI === ui) XF_UI = null; clearInterval(tick); window.removeEventListener("paste", onPaste, true); };
 };
 
 // a code in the address (from the QR code); the tool picks it up when it opens, or right now if it is open

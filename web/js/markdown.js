@@ -221,6 +221,12 @@ MDT("markdown").mount = (body, incoming) => {
       btn("filePlus", L({ zh: "新增", en: "New" }), newDoc, "ghost"),
       btn("upload", L({ zh: "開啟", en: "Open" }), pick, "ghost"),
       btn("printer", L({ zh: "匯出 PDF", en: "Export PDF" }), () => mdExportPdf(MDE.vd ? vdText() : MDE.text, MDE.name).catch(e => toast(e.message, 5000)), "ghost"),
+      // to another device (Send to device): it opens in this editor there
+      btn("send", L({ zh: "傳到其他裝置", en: "Send to a device" }), () => {
+        const f = new File([MDE.vd ? vdText() : MDE.text], withMd(MDE.name), { type: "text/markdown" });
+        f.xfOpen = "markdown";
+        App.open("general", "transfer", [f]);
+      }, "ghost"),
       hasFsApi() ? btn("download", L({ zh: "另存新檔", en: "Save as" }), () => save(true), "ghost") : null,
       btn("download", hasFsApi() ? L({ zh: "儲存", en: "Save" }) : L({ zh: "下載 .md", en: "Download .md" }), () => save(false), "primary")),
     host);

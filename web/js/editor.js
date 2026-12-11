@@ -11,7 +11,9 @@ Object.assign(STRINGS.zh, {
   "ed.unlink": "分離音訊", "ed.relink": "連結影片和音訊", "ed.volume": "音量", "ed.start": "開始", "ed.len": "長度",
   "ed.source": "原檔", "ed.x": "水平位置", "ed.y": "垂直位置", "ed.scale": "大小", "ed.rot": "旋轉", "ed.opacity": "不透明度",
   "ed.nosubs": "還沒有字幕。按 N 在播放位置新增，或匯入 .srt。", "ed.size": "大小", "ed.color": "顏色", "ed.bold": "粗體",
-  "ed.outline": "外框粗細", "ed.outlineColor": "外框顏色", "ed.box": "底色框", "ed.boxColor": "底色", "ed.pos": "離底部", "ed.font": "字型", "ed.crop": "裁切", "ed.cropnone": "整個畫面", "ed.cropfit": "跟畫面一樣", "ed.cropfree": "自由", "ed.cropreset": "還原",
+  "ed.outline": "外框粗細", "ed.outlineColor": "外框顏色", "ed.box": "底色框", "ed.boxColor": "底色", "ed.pos": "離底部", "ed.font": "字型", "ed.addsubtrack": "＋字幕軌", "ed.align": "對齊", "ed.al.left": "靠左", "ed.al.center": "置中", "ed.al.right": "靠右",
+  "ed.stylenosel": "請先選取字幕。", "ed.styleall": "套用到全部字幕", "ed.sharedpos": "共用位置", "ed.ownpos": "自訂位置", "ed.toshared": "回到共用位置",
+  "ed.crop": "裁切", "ed.cropnone": "整個畫面", "ed.cropfit": "跟畫面一樣", "ed.cropfree": "自由", "ed.cropreset": "還原",
   "ed.total": "總長", "ed.canvas": "畫面", "ed.missing": "缺檔案，請再加入同名的檔案",
   "ed.export.title": "輸出", "ed.quality": "畫質",
   "ed.q.high": "高", "ed.q.normal": "一般", "ed.q.small": "檔案小", "ed.go": "開始輸出", "ed.close": "關閉", "ed.peaks": "分析聲音…",
@@ -26,7 +28,9 @@ Object.assign(STRINGS.en, {
   "ed.unlink": "Detach audio", "ed.relink": "Link video and audio", "ed.volume": "Volume", "ed.start": "Start", "ed.len": "Length",
   "ed.source": "Source", "ed.x": "Horizontal", "ed.y": "Vertical", "ed.scale": "Size", "ed.rot": "Rotation", "ed.opacity": "Opacity",
   "ed.nosubs": "No subtitles yet. Press N to add one at the playhead, or import an .srt file.", "ed.size": "Size", "ed.color": "Colour", "ed.bold": "Bold",
-  "ed.outline": "Outline", "ed.outlineColor": "Outline colour", "ed.box": "Background box", "ed.boxColor": "Box colour", "ed.pos": "From the bottom", "ed.font": "Font", "ed.crop": "Crop", "ed.cropnone": "Whole picture", "ed.cropfit": "Same as the frame", "ed.cropfree": "Free", "ed.cropreset": "Reset",
+  "ed.outline": "Outline", "ed.outlineColor": "Outline colour", "ed.box": "Background box", "ed.boxColor": "Box colour", "ed.pos": "From the bottom", "ed.font": "Font", "ed.addsubtrack": "+ Subtitle track", "ed.align": "Align", "ed.al.left": "Left", "ed.al.center": "Centre", "ed.al.right": "Right",
+  "ed.stylenosel": "Select a subtitle first.", "ed.styleall": "Apply to all subtitles", "ed.sharedpos": "Shared position", "ed.ownpos": "Own position", "ed.toshared": "Back to the shared position",
+  "ed.crop": "Crop", "ed.cropnone": "Whole picture", "ed.cropfit": "Same as the frame", "ed.cropfree": "Free", "ed.cropreset": "Reset",
   "ed.total": "Length", "ed.canvas": "Frame", "ed.missing": "Missing: add the file with this name again",
   "ed.export.title": "Export", "ed.quality": "Quality",
   "ed.q.high": "High", "ed.q.normal": "Normal", "ed.q.small": "Small file", "ed.go": "Export", "ed.close": "Close", "ed.peaks": "Analysing the sound…",
@@ -37,7 +41,7 @@ const TL = {
   media: [],
   tracks: [{ id: "T1", kind: "sub" }, { id: "S1", kind: "sticker" }, { id: "V1", kind: "video" }, { id: "A1", kind: "audio" }, { id: "A2", kind: "audio" }],
   clips: [],
-  style: { size: 54, color: "#ffffff", bold: true, outline: 3, outlineColor: "#000000", box: false, boxColor: "#000000", marginV: 60 },
+  style: { size: 54, color: "#ffffff", bold: true, outline: 3, outlineColor: "#000000", box: false, boxColor: "#000000", align: "center", marginV: 60 },
   canvas: { w: 1920, h: 1080, fps: 30, auto: true },
   sel: new Set(),
   t: 0, playing: false, clock: null,
@@ -90,6 +94,7 @@ function editorInit(root) {
         icon("zoomIn", 14), el("input", { type: "range", id: "ed-zoom", min: 0, max: 1000, value: 300, oninput: e => tlZoomTo(sliderToPps(+e.target.value)) }),
         el("button", { class: "btn small ghost", "data-i18n": "ed.addaudio", onclick: () => tlAddTrack("audio") }),
         el("button", { class: "btn small ghost", "data-i18n": "ed.addsticker", onclick: () => tlAddTrack("sticker") }),
+        el("button", { class: "btn small ghost", "data-i18n": "ed.addsubtrack", onclick: () => tlAddTrack("sub") }),
         el("button", { class: "btn small ghost", onclick: edPickSticker }, icon("sticker", 14), L({ zh: "貼圖庫", en: "Stickers" })),
         el("span", { class: "grow" }), el("span", { id: "ed-status" })),
       el("div", { class: "tl-body", id: "tl-body" },
@@ -229,11 +234,12 @@ function freeTrack(kind, a, b) {
 }
 
 function tlAddTrack(kind, quiet) {
-  const p = { audio: "A", sticker: "S" }[kind];
+  const p = { audio: "A", sticker: "S", sub: "T" }[kind];
   let n = 1;
   while (TL.tracks.some(x => x.id === p + n)) n++;
   const tr = { id: p + n, kind };
   if (kind === "audio") TL.tracks.push(tr);
+  else if (kind === "sub") TL.tracks.splice(TL.tracks.findLastIndex(x => x.kind === "sub") + 1, 0, tr);
   else TL.tracks.splice(TL.tracks.findIndex(x => x.kind === "video"), 0, tr);
   if (!quiet) edChanged();
   return tr;
@@ -476,6 +482,32 @@ function tlDelete() {
 }
 
 function subTrack() { return TL.tracks.find(x => x.kind === "sub"); }
+const subTracks = () => TL.tracks.filter(x => x.kind === "sub");
+// each subtitle has its own look (st); older projects and imported subtitles use the shared one (TL.style)
+const SUB_KEYS = ["size", "color", "bold", "outline", "outlineColor", "box", "boxColor", "align"];
+function subStyle(c) { return { align: "center", ...TL.style, ...(c.st || {}) }; }
+function ownStyle(c) { const st = subStyle(c), o = {}; SUB_KEYS.forEach(k => { o[k] = st[k]; }); return o; }
+const ALIGN_OFF = { left: 0, center: 0.5, right: 1 };
+let STYLE_CLIP = null;   // a copied subtitle look
+
+/** Moves a clip to the track above (dir -1) or below (+1) of the same kind, when it is free there. */
+function tlMoveTrack(c, dir) {
+  const same = TL.tracks.filter(x => x.kind === kindOf(c)), to = same[same.indexOf(trackOf(c)) + dir];
+  if (!to) return;
+  if (TL.clips.some(x => x !== c && x.track === to.id && x.start < clipEnd(c) - 1e-6 && clipEnd(x) > c.start + 1e-6)) return toast(t("ed.noroom"));
+  pushUndo(); c.track = to.id; edChanged();
+}
+
+/** Selected subtitles get the look of `look` (one key, or all of them). */
+function setSubLook(subs, look) { subs.forEach(c => { c.st = { ...ownStyle(c), ...look }; }); }
+
+function subsApplyAll(from) {
+  pushUndo();
+  const look = ownStyle(from);
+  TL.clips.filter(c => kindOf(c) === "sub").forEach(c => { c.st = { ...look }; });
+  Object.assign(TL.style, look);   // subtitles imported later look the same
+  edChanged();
+}
 
 /** Plays a media clip (and its linked partner) faster or slower; the clip gets shorter or longer. */
 function tlSpeed(c, sp) {
@@ -526,15 +558,39 @@ function clipMenu(e, c) {
     items.push({ icon: (c.volume ?? 1) === 0 ? "volume" : "mute", label: (c.volume ?? 1) === 0 ? L({ zh: "取消靜音", en: "Unmute" }) : L({ zh: "靜音", en: "Mute" }),
       fn: () => { pushUndo(); c.volume = (c.volume ?? 1) === 0 ? 1 : 0; edChanged(); } });
   }
+  if (kind === "video") {
+    items.push({ icon: "crop", label: t("ed.crop") + "…", fn: () => edCropDialog(c) });
+    if (c.crop) items.push({ icon: "undo", label: L({ zh: "取消裁切", en: "Remove the crop" }), fn: () => { pushUndo(); delete c.crop; edChanged(); } });
+  }
   if (kind === "sticker") {
     items.push({ icon: "crop", label: L({ zh: "放到正中間", en: "Centre" }), fn: () => { pushUndo(); c.x = 0.5; c.y = 0.5; edChanged(); } });
-    items.push({ icon: "rotateCcw", label: L({ zh: "取消旋轉", en: "Reset rotation" }), fn: () => { pushUndo(); c.rot = 0; edChanged(); } });
+    if (c.rot) items.push({ icon: "rotateCcw", label: L({ zh: "取消旋轉", en: "Reset rotation" }), fn: () => { pushUndo(); c.rot = 0; edChanged(); } });
+    if (m && m.w) items.push({ icon: "resize", label: L({ zh: "填滿畫面", en: "Fill the frame" }), fn: () => {
+      pushUndo(); c.x = 0.5; c.y = 0.5; c.rot = 0;
+      c.scale = Math.max(1, (m.w / m.h) / (TL.canvas.w / TL.canvas.h)); edChanged();
+    } });
   }
-  if (kind === "sub") items.push({ icon: "subtitle", label: L({ zh: "編輯文字", en: "Edit text" }), fn: () => {
-    edSide("subs"); renderSubs();
-    const ta = document.querySelector(`#ed-pane-subs .sub[data-id="${c.id}"] textarea`);
-    if (ta) { ta.focus(); ta.scrollIntoView({ block: "nearest" }); }
-  } });
+  if (kind === "sub") {
+    items.push({ icon: "subtitle", label: L({ zh: "編輯文字", en: "Edit text" }), fn: () => {
+      edSide("subs"); renderSubs();
+      const ta = document.querySelector(`#ed-pane-subs .sub[data-id="${c.id}"] textarea`);
+      if (ta) { ta.focus(); ta.scrollIntoView({ block: "nearest" }); }
+    } });
+    items.push({ icon: "text", label: t("ed.tab.style"), fn: () => edSide("style") });
+    if (c.pos) items.push({ icon: "undo", label: t("ed.toshared"), fn: () => { pushUndo(); delete c.pos; edChanged(); } });
+    items.push({ icon: "crop", label: L({ zh: "放到正中間", en: "Centre" }), fn: () => { pushUndo(); c.pos = { x: 0.5 + (ALIGN_OFF[subStyle(c).align] - 0.5) * ((PV.subs.find(b => b.id === c.id) || {}).wf || 0), y: 0.5 }; edChanged(); } });
+    items.push("-");
+    items.push({ icon: "copy", label: L({ zh: "複製樣式", en: "Copy the style" }), fn: () => { STYLE_CLIP = ownStyle(c); } });
+    if (STYLE_CLIP) items.push({ icon: "wand", label: L({ zh: "貼上樣式", en: "Paste the style" }), fn: () => {
+      pushUndo(); setSubLook([...TL.sel].map(byId).filter(x => x && kindOf(x) === "sub"), STYLE_CLIP); edChanged();
+    } });
+    items.push({ icon: "layers", label: t("ed.styleall"), fn: () => subsApplyAll(c) });
+  }
+  if (kind === "sticker" || kind === "sub") {
+    const same = TL.tracks.filter(x => x.kind === kind), i = same.indexOf(trackOf(c));
+    if (i > 0) items.push({ icon: "chevLeft", label: L({ zh: "移到上一條軌", en: "Move to the track above" }), fn: () => tlMoveTrack(c, -1) });
+    if (i < same.length - 1) items.push({ icon: "chevRight", label: L({ zh: "移到下一條軌", en: "Move to the track below" }), fn: () => tlMoveTrack(c, 1) });
+  }
   items.push("-");
   if (TL.t > c.start + 0.03 && TL.t < clipEnd(c) - 0.03) items.push({ icon: "scissors", label: L({ zh: "在播放位置切開", en: "Split at the playhead" }), key: "S", fn: () => { TL.sel = new Set([c.id]); tlSplit(); } });
   items.push({ icon: "copy", label: L({ zh: "複製一份", en: "Duplicate" }), fn: () => tlDuplicate(c) });
@@ -542,8 +598,9 @@ function clipMenu(e, c) {
   contextMenu(e.clientX, e.clientY, items);
 }
 
-function tlAddSub(t0) {
-  const tr = subTrack(), subs = TL.clips.filter(c => c.track === tr.id);
+function tlAddSub(t0, tr) {
+  if (!tr || tr.kind !== "sub") { const c0 = [...TL.sel].map(byId).find(c => c && kindOf(c) === "sub"); tr = c0 ? trackOf(c0) : subTrack(); }
+  const subs = TL.clips.filter(c => c.track === tr.id);
   const inside = subs.find(s => t0 >= s.start && t0 < clipEnd(s));
   if (inside) t0 = clipEnd(inside);
   const next = subs.filter(s => s.start > t0 + 1e-3).sort((a, b) => a.start - b.start)[0];
@@ -551,6 +608,8 @@ function tlAddSub(t0) {
   if (end - t0 < 0.2) return toast(t("ed.noroom"));
   pushUndo();
   const s = { id: uid(), track: tr.id, start: t0, in: 0, out: end - t0, text: "" };
+  const prev = TL.clips.filter(c => kindOf(c) === "sub" && c.start <= t0).sort((a, b) => b.start - a.start)[0];
+  if (prev && prev.st) s.st = { ...prev.st };
   TL.clips.push(s);
   TL.sel = new Set([s.id]);
   edSide("subs");
@@ -738,29 +797,53 @@ function drawPreview(vc) {
       PV.stickers.push({ id: s.id, cx: s.x * c.width, cy: s.y * c.height, w, h, rot: s.rot || 0 });
     }
   }
-  // the subtitle, laid out like the exported one (bottom centre; sizes are pixels of a 1080p frame)
-  PV.subBox = null;
-  const sub = TL.clips.find(s => s.track === subTrack().id && TL.t >= s.start && TL.t < clipEnd(s) && s.text && s.text.trim());
-  if (sub) {
-    const st = TL.style, f = TL.canvas.h / 1080 * k;
-    const size = st.size * f, lines = sub.text.trim().split("\n");
-    g.font = `${st.bold ? "bold " : ""}${size}px ${fontStack()}`;
-    g.textAlign = "center"; g.textBaseline = "alphabetic";
-    const lh = size * 1.22, bottom = c.height - st.marginV * f, top = bottom - lh * lines.length;
-    const widths = lines.map(l => g.measureText(l).width), maxW = Math.max(...widths);
-    if (st.box) {
-      const pad = size * 0.18;
-      g.fillStyle = hexA(st.boxColor, 0.6);
-      lines.forEach((l, i) => g.fillRect(c.width / 2 - widths[i] / 2 - pad, top + i * lh - pad * 0.2, widths[i] + 2 * pad, lh + pad * 0.4));
+  // subtitles, laid out like the exported ones (sizes are pixels of a 1080p frame); lower tracks first
+  PV.subs = [];
+  for (const tr of subTracks().reverse()) {
+    for (const sub of TL.clips.filter(x => x.track === tr.id && TL.t >= x.start && TL.t < clipEnd(x) && x.text && x.text.trim())) {
+      const L0 = subLayout(g, sub, c, k), { st, f, size, lines, lh, widths, W, H, left, top, al, asc } = L0;
+      const lineX = i => al === "left" ? left : al === "right" ? left + W - widths[i] : left + (W - widths[i]) / 2;
+      if (st.box) {
+        const pad = size * 0.18;
+        g.fillStyle = hexA(st.boxColor, 0.6);
+        lines.forEach((l, i) => g.fillRect(lineX(i) - pad, top + i * lh - pad, widths[i] + 2 * pad, lh + 2 * pad));
+      }
+      g.textAlign = "left"; g.textBaseline = "alphabetic";
+      lines.forEach((l, i) => {
+        const y = top + i * lh + asc;
+        if (!st.box && st.outline > 0) { g.lineJoin = "round"; g.lineWidth = st.outline * 2 * f; g.strokeStyle = st.outlineColor; g.strokeText(l, lineX(i), y); }
+        g.fillStyle = st.color;
+        g.fillText(l, lineX(i), y);
+      });
+      PV.subs.push({ id: sub.id, x: left, y: top, w: W, h: H, ax: L0.ax, cy: top + H / 2, wf: W / c.width });
     }
-    lines.forEach((l, i) => {
-      const y = top + (i + 1) * lh - size * 0.25;
-      if (!st.box && st.outline > 0) { g.lineJoin = "round"; g.lineWidth = st.outline * 2 * f; g.strokeStyle = st.outlineColor; g.strokeText(l, c.width / 2, y); }
-      g.fillStyle = st.color;
-      g.fillText(l, c.width / 2, y);
-    });
-    PV.subBox = { x: c.width / 2 - maxW / 2, y: top, w: maxW, h: lh * lines.length };
   }
+}
+
+/** Where a subtitle goes on canvas c (k: canvas pixels per frame pixel). With its own position (pos: fractions of the
+ * frame) the point is the middle of its left edge, centre or right edge, by its alignment; otherwise it sits at the
+ * shared distance from the bottom. Sets g.font. */
+function subLayout(g, sub, c, k) {
+  const st = subStyle(sub), f = TL.canvas.h / 1080 * k, al = st.align in ALIGN_OFF ? st.align : "center";
+  // an ASS font size is the height of a line (ascent + descent), so the letters are smaller than CSS pixels of that size
+  const size = st.size * f, lines = sub.text.trim().split("\n"), fm = subMetrics(g, st.bold);
+  g.font = `${st.bold ? "bold " : ""}${size * fm.em}px ${fontStack()}`;
+  const lh = size, widths = lines.map(l => g.measureText(l).width), W = Math.max(...widths), H = lh * lines.length;
+  let ax, top;
+  if (sub.pos) { ax = sub.pos.x * c.width; top = sub.pos.y * c.height - H / 2; }
+  else { const m = 40 * f; ax = al === "left" ? m : al === "right" ? c.width - m : c.width / 2; top = c.height - TL.style.marginV * f - H; }
+  return { st, f, size, lines, lh, widths, W, H, ax, top, left: ax - W * ALIGN_OFF[al], al, asc: size * fm.asc };
+}
+
+/** For the font pair: CSS pixels per ASS size unit (em) and the ascent per size unit (asc). */
+function subMetrics(g, bold) {
+  const key = fontStack() + (bold ? "b" : "");
+  if (subMetrics.key !== key) {
+    g.font = `${bold ? "bold " : ""}100px ${fontStack()}`;
+    const m = g.measureText("永Ag"), a = m.fontBoundingBoxAscent || 88, d = m.fontBoundingBoxDescent || 24;
+    subMetrics.key = key; subMetrics.v = { em: 100 / (a + d), asc: a / (a + d) };
+  }
+  return subMetrics.v;
 }
 
 function hexA(hex, a) {
@@ -768,38 +851,52 @@ function hexA(hex, a) {
   return `rgba(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)}, ${a})`;
 }
 
-/** Handles for the selected sticker, on top of the preview. */
+/** Handles for the selected sticker or subtitle, on top of the preview: resize, rotate (stickers), delete. */
 function positionUi() {
   const ui = $("#ed-pvui"), c = $("#ed-pv");
-  const id = [...TL.sel][0], s = PV.stickers.find(x => x.id === id);
-  if (!s) { ui.innerHTML = ""; ui._for = null; return; }
+  const id = [...TL.sel][0], s = PV.stickers.find(x => x.id === id), b = !s && PV.subs.find(x => x.id === id);
+  if (!s && !b) { ui.innerHTML = ""; ui._for = null; return; }
   const cr = c.getBoundingClientRect(), vr = $("#ed-view").getBoundingClientRect(), dpr = c.width / cr.width;
-  if (ui._for !== id) {
+  const key = id + (s ? ":s" : ":t");
+  if (ui._for !== key) {
     ui.innerHTML = "";
-    ui.append(el("div", { class: "st-box" }, el("span", { class: "st-h st-scale", "data-h": "scale" }), el("span", { class: "st-h st-rot", "data-h": "rot" })));
-    ui._for = id;
+    ui.append(el("div", { class: "st-box" + (b ? " sub" : "") },
+      el("span", { class: "st-h st-scale", "data-h": "scale" }), s ? el("span", { class: "st-h st-rot", "data-h": "rot" }) : null,
+      el("button", { class: "st-x", "data-h": "del", title: t("ed.delete") }, icon("x", 12))));
+    ui._for = key;
   }
+  const r = s ? { x: s.cx - s.w / 2, y: s.cy - s.h / 2, w: s.w, h: s.h, rot: s.rot } : { x: b.x, y: b.y, w: b.w, h: b.h, rot: 0 };
   Object.assign(ui.firstChild.style, {
-    left: (cr.left - vr.left + (s.cx - s.w / 2) / dpr) + "px", top: (cr.top - vr.top + (s.cy - s.h / 2) / dpr) + "px",
-    width: s.w / dpr + "px", height: s.h / dpr + "px", transform: `rotate(${s.rot}deg)`,
+    left: (cr.left - vr.left + r.x / dpr) + "px", top: (cr.top - vr.top + r.y / dpr) + "px",
+    width: r.w / dpr + "px", height: r.h / dpr + "px", transform: `rotate(${r.rot}deg)`,
   });
 }
 
+/** What is under canvas point (px, py) of the preview: a subtitle (on top) or a sticker. */
+function pvHit(px, py) {
+  for (const b of [...PV.subs].reverse()) if (px >= b.x - 12 && px <= b.x + b.w + 12 && py >= b.y - 8 && py <= b.y + b.h + 8) return b.id;
+  for (const s of [...PV.stickers].reverse()) {
+    const a = -s.rot * Math.PI / 180, dx = px - s.cx, dy = py - s.cy;
+    const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+    if (Math.abs(lx) <= s.w / 2 && Math.abs(ly) <= s.h / 2) return s.id;
+  }
+  return null;
+}
+
 function tlPreviewEvents() {
+  const at = e => { const c = $("#ed-pv"), cr = c.getBoundingClientRect(), dpr = c.width / cr.width; return [c, cr, dpr, (e.clientX - cr.left) * dpr, (e.clientY - cr.top) * dpr]; };
+  const pick = id => {
+    TL.sel = new Set([id]);
+    if (kindOf(byId(id)) === "sub") { if (TL.side === "props") edSide("style"); } else edSide("props");
+    edRenderSide();
+    TL.dirty = true;
+  };
   $("#ed-view").addEventListener("pointerdown", e => {
-    if (e.target.closest("#ed-empty")) return;
-    const c = $("#ed-pv"), cr = c.getBoundingClientRect(), dpr = c.width / cr.width;
-    const px = (e.clientX - cr.left) * dpr, py = (e.clientY - cr.top) * dpr;
-    const handle = e.target.dataset && e.target.dataset.h;
-    let hit = null;
-    if (!handle) {
-      for (const s of [...PV.stickers].reverse()) {
-        const a = -s.rot * Math.PI / 180, dx = px - s.cx, dy = py - s.cy;
-        const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
-        if (Math.abs(lx) <= s.w / 2 && Math.abs(ly) <= s.h / 2) { hit = s; break; }
-      }
-    }
-    const selId = handle ? [...TL.sel][0] : hit && hit.id;
+    if (e.target.closest("#ed-empty") || e.button !== 0) return;
+    const [c, cr, dpr, px, py] = at(e);
+    const hEl = e.target.closest("[data-h]"), handle = hEl && hEl.dataset.h;
+    if (handle === "del") { e.preventDefault(); tlDelete(); return; }
+    const selId = handle ? [...TL.sel][0] : pvHit(px, py);
     const drag = (onMove) => {
       let pushed = false;
       const move = ev => { if (!pushed) { pushUndo(); pushed = true; } onMove((ev.clientX - cr.left) * dpr, (ev.clientY - cr.top) * dpr, ev); TL.dirty = true; };
@@ -807,35 +904,53 @@ function tlPreviewEvents() {
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
     };
-    if (selId) {
-      e.preventDefault();
-      const clip = byId(selId);
-      TL.sel = new Set([selId]);
-      edSide("props");
-      edRenderSide();
-      TL.dirty = true;
-      const s0 = { x: clip.x, y: clip.y, scale: clip.scale, rot: clip.rot || 0 };
-      const cx = clip.x * c.width, cy = clip.y * c.height;
-      const a0 = Math.atan2(py - cy, px - cx), d0 = Math.max(1, Math.hypot(px - cx, py - cy));
-      drag((qx, qy, ev) => {
-        if (handle === "rot") {
-          let r = s0.rot + (Math.atan2(qy - cy, qx - cx) - a0) * 180 / Math.PI;
-          if (ev.shiftKey) r = Math.round(r / 15) * 15;
-          clip.rot = Math.round(((r + 540) % 360 - 180) * 10) / 10;
-        } else if (handle === "scale") clip.scale = Math.max(0.02, Math.min(4, s0.scale * Math.hypot(qx - cx, qy - cy) / d0));
-        else { clip.x = s0.x + (qx - px) / c.width; clip.y = s0.y + (qy - py) / c.height; }
+    if (!selId) {
+      if ([...TL.sel].some(id => ["sticker", "sub"].includes(kindOf(byId(id) || {})))) { TL.sel = new Set(); edRenderSide(); TL.dirty = true; }
+      return;
+    }
+    e.preventDefault();
+    const clip = byId(selId);
+    pick(selId);
+    if (kindOf(clip) === "sub") {
+      // a subtitle that is dragged gets a place of its own; the corner changes its size
+      const b = PV.subs.find(x => x.id === selId);
+      if (!b) return;
+      const size0 = subStyle(clip).size, d0 = Math.max(1, Math.hypot(px - (b.x + b.w / 2), py - b.cy));
+      const p0 = clip.pos ? { ...clip.pos } : { x: b.ax / c.width, y: b.cy / c.height };
+      drag((qx, qy) => {
+        if (handle === "scale") clip.st = { ...ownStyle(clip), size: Math.round(Math.max(16, Math.min(300, size0 * Math.hypot(qx - (b.x + b.w / 2), qy - b.cy) / d0))) };
+        else clip.pos = { x: p0.x + (qx - px) / c.width, y: p0.y + (qy - py) / c.height };
       });
       return;
     }
-    // drag the subtitle up and down to set its distance from the bottom
-    const sb = PV.subBox;
-    if (sb && px >= sb.x - 20 && px <= sb.x + sb.w + 20 && py >= sb.y - 10 && py <= sb.y + sb.h + 10) {
-      e.preventDefault();
-      const m0 = TL.style.marginV, f = TL.canvas.h / 1080 * PV.k;
-      drag((qx, qy) => { TL.style.marginV = Math.round(Math.max(0, Math.min(1000, m0 - (qy - py) / f))); });
-      return;
-    }
-    if ([...TL.sel].some(id => kindOf(byId(id) || {}) === "sticker")) { TL.sel = new Set(); edRenderSide(); TL.dirty = true; }
+    const s0 = { x: clip.x, y: clip.y, scale: clip.scale, rot: clip.rot || 0 };
+    const cx = clip.x * c.width, cy = clip.y * c.height;
+    const a0 = Math.atan2(py - cy, px - cx), d0 = Math.max(1, Math.hypot(px - cx, py - cy));
+    drag((qx, qy, ev) => {
+      if (handle === "rot") {
+        let r = s0.rot + (Math.atan2(qy - cy, qx - cx) - a0) * 180 / Math.PI;
+        if (ev.shiftKey) r = Math.round(r / 15) * 15;
+        clip.rot = Math.round(((r + 540) % 360 - 180) * 10) / 10;
+      } else if (handle === "scale") clip.scale = Math.max(0.02, Math.min(4, s0.scale * Math.hypot(qx - cx, qy - cy) / d0));
+      else { clip.x = s0.x + (qx - px) / c.width; clip.y = s0.y + (qy - py) / c.height; }
+    });
+  });
+  // right-click: the clip's menu, or (on nothing) new subtitle here, add media, stickers
+  $("#ed-view").addEventListener("contextmenu", e => {
+    if (e.target.closest("#ed-empty")) return;
+    e.preventDefault();
+    const [c, , , px, py] = at(e);
+    const id = pvHit(px, py);
+    if (id) { if (!TL.sel.has(id)) pick(id); return clipMenu(e, byId(id)); }
+    contextMenu(e.clientX, e.clientY, [
+      { icon: "subtitle", label: L({ zh: "在這裡新增字幕", en: "New subtitle here" }), fn: () => {
+        tlAddSub(TL.t);
+        const sub = byId([...TL.sel][0]);
+        if (sub && kindOf(sub) === "sub") { sub.pos = { x: px / c.width, y: py / c.height }; sub.st = { ...ownStyle(sub), align: "center" }; TL.dirty = true; }
+      } },
+      { icon: "plus", label: t("ed.add"), fn: () => pickFiles(MEDIA_ACCEPT, true).then(tlAddFiles) },
+      { icon: "sticker", label: L({ zh: "貼圖庫", en: "Stickers" }), fn: edPickSticker },
+    ]);
   });
 }
 
@@ -1010,7 +1125,7 @@ function tlCanvasEvents(c) {
     const cl = h.c;
     if (e.shiftKey || e.ctrlKey || e.metaKey) { if (TL.sel.has(cl.id)) TL.sel.delete(cl.id); else TL.sel.add(cl.id); }
     else if (!TL.sel.has(cl.id)) TL.sel = new Set([cl.id]);
-    edSide(kindOf(cl) === "sub" ? "subs" : "props");
+    edSide(kindOf(cl) === "sub" ? (TL.side === "style" ? "style" : "subs") : "props");
     edRenderSide();
     // what moves together: the selection and the linked partners (trimming: just this clip and its partner)
     const group = new Set(h.edge === "move" ? TL.sel : [cl.id]);
@@ -1043,7 +1158,7 @@ function tlCanvasEvents(c) {
       for (const [id, v] of drag.orig) byId(id).start = Math.max(0, v.start + dt);
       // a clip (without a partner) can move to another track of the same kind
       const tr = rowAt(y);
-      if (tr && tr.kind === kindOf(cl) && drag.group.size === 1 && (tr.kind === "audio" || tr.kind === "sticker")) cl.track = tr.id;
+      if (tr && tr.kind === kindOf(cl) && drag.group.size === 1 && (tr.kind === "audio" || tr.kind === "sticker" || tr.kind === "sub")) cl.track = tr.id;
     } else {
       for (const id of drag.group) {
         const x2 = byId(id), v = drag.orig.get(id), media = isMedia(x2), m = mediaOf(x2);
@@ -1090,16 +1205,16 @@ function tlCanvasEvents(c) {
       return clipMenu(e, h.c);
     }
     const tr = rowAt(y), at = Math.max(0, xt(x)), items = [];
-    if (tr && tr.kind === "sub") items.push({ icon: "subtitle", label: L({ zh: "在這裡新增字幕", en: "New subtitle here" }), fn: () => tlAddSub(at) });
+    if (tr && tr.kind === "sub") items.push({ icon: "subtitle", label: L({ zh: "在這裡新增字幕", en: "New subtitle here" }), fn: () => tlAddSub(at, tr) });
     items.push({ icon: "scissors", label: L({ zh: "在這裡切開全部", en: "Split everything here" }), fn: () => { seekTo(at); TL.sel = new Set(); tlSplit(); } });
-    if (tr && tr.kind !== "video" && tr.kind !== "sub" && TL.tracks.filter(x2 => x2.kind === tr.kind).length > 1 && !TL.clips.some(cl => cl.track === tr.id))
+    if (tr && tr.kind !== "video" && TL.tracks.filter(x2 => x2.kind === tr.kind).length > 1 && !TL.clips.some(cl => cl.track === tr.id))
       items.push({ icon: "x", label: L({ zh: "移除這條軌", en: "Remove this track" }), fn: () => { TL.tracks = TL.tracks.filter(x2 => x2 !== tr); edChanged(); } });
-    items.push({ icon: "music", label: t("ed.addaudio"), fn: () => tlAddTrack("audio") }, { icon: "image", label: t("ed.addsticker"), fn: () => tlAddTrack("sticker") });
+    items.push({ icon: "music", label: t("ed.addaudio"), fn: () => tlAddTrack("audio") }, { icon: "image", label: t("ed.addsticker"), fn: () => tlAddTrack("sticker") }, { icon: "subtitle", label: t("ed.addsubtrack"), fn: () => tlAddTrack("sub") });
     contextMenu(e.clientX, e.clientY, items);
   });
   c.addEventListener("dblclick", e => {
     const [x, y] = pos(e), tr = rowAt(y);
-    if (tr && tr.kind === "sub" && !hitClip(x, y)) tlAddSub(Math.max(0, xt(x)));
+    if (tr && tr.kind === "sub" && !hitClip(x, y)) tlAddSub(Math.max(0, xt(x)), tr);
   });
   // wheel: left / right; Shift: up / down through the tracks; Ctrl: zoom; Alt over a clip: make it longer / shorter
   let wheelUndo = 0;
@@ -1245,7 +1360,7 @@ function renderSubs() {
     btn("plus", t("ed.addsub"), () => tlAddSub(TL.t), "small primary"),
     btn("filePlus", t("ed.importsrt"), () => edImportSubs(), "small ghost"),
     btn("download", t("ed.exportsrt"), edExportSrt, "small ghost")));
-  const subs = TL.clips.filter(c => c.track === subTrack().id).sort((a, b) => a.start - b.start);
+  const subs = TL.clips.filter(c => kindOf(c) === "sub").sort((a, b) => a.start - b.start), many = subTracks().length > 1;
   if (!subs.length) up.append(el("p", { class: "note" }, t("ed.nosubs")));
   subs.forEach((s, i) => {
     const timeIn = edge => {
@@ -1266,6 +1381,7 @@ function renderSubs() {
     ta.onchange = () => { if (ta._before) { TL.undo.push(ta._before); TL.redo = []; ta._before = snapshot(); } };
     up.append(el("div", { class: "sub" + (TL.sel.has(s.id) ? " sel" : ""), "data-id": s.id },
       el("div", { class: "row2" }, String(i + 1), timeIn("start"), "→", timeIn("end"), el("span", { class: "grow" }),
+        many ? el("span", { class: "subtrk" }, trackLabel(trackOf(s))) : null,
         btn("play", null, () => { seekTo(s.start); if (!TL.playing) edToggle(); }, "icon"),
         btn("x", null, () => { pushUndo(); TL.clips = TL.clips.filter(c => c !== s); TL.sel.delete(s.id); edChanged(); }, "icon")),
       ta));
@@ -1275,11 +1391,6 @@ function renderSubs() {
 function renderStyle() {
   const p = $("#ed-pane-style");
   p.innerHTML = "";
-  const st = TL.style;
-  const opts = { bold: st.bold, color: st.color, outlineColor: st.outlineColor, box: st.box, boxColor: st.boxColor };
-  // colours show on the preview while the picker is open, and count as one undo step when it closes
-  let before = null;
-  const live = key => v => { if (!before) before = snapshot(); st[key] = v; TL.dirty = true; };
   // the font pair (the same one as on the settings page) is changed in a dialog, so the edit stays on screen
   const pair = [FontPair.state.latin.name, FontPair.state.cjk.name].filter(Boolean).join(" + ") || L({ zh: "預設", en: "Default" });
   p.append(el("div", { class: "opt" }, el("label", {}, t("ed.font")),
@@ -1288,22 +1399,49 @@ function renderStyle() {
       d.classList.add("fontmodal");
       d.addEventListener("close", () => { renderStyle(); TL.dirty = true; });
     }, "ghost small")));
-  p.append(optionsPanel([
-    { key: "bold", type: "check", label: t("ed.bold") },
-    { key: "color", type: "color", label: t("ed.color"), live: live("color") },
-    { key: "box", type: "check", label: t("ed.box") },
-    { key: "boxColor", type: "color", label: t("ed.boxColor"), show: o => o.box, live: live("boxColor") },
-    { key: "outlineColor", type: "color", label: t("ed.outlineColor"), show: o => !o.box, live: live("outlineColor") },
-  ], opts, key => {
-    if (before) { TL.undo.push(before); TL.redo = []; before = null; } else pushUndo();
-    st[key] = opts[key];
-    TL.dirty = true;
-    if (key === "box") renderStyle();
-  }));
-  p.append(slider(t("ed.size"), st.size, 16, 160, 1, "px", v => { st.size = v; }));
-  if (!st.box) p.append(slider(t("ed.outline"), st.outline, 0, 10, 0.5, "px", v => { st.outline = v; }));
-  p.append(slider(t("ed.pos"), st.marginV, 0, 900, 1, "px", v => { st.marginV = v; }));
-  p.append(el("p", { class: "aside" }, L({ zh: "以 1080p 計算；可在預覽上拖動字幕。", en: "Sizes for 1080p; drag the subtitle on the preview." })));
+  // the selected subtitles' own look
+  const subs = [...TL.sel].map(byId).filter(c => c && kindOf(c) === "sub");
+  if (!subs.length) p.append(el("p", { class: "note" }, t("ed.stylenosel")));
+  else {
+    if (subs.length > 1) p.append(el("p", { class: "count" }, t("selected", { n: subs.length })));
+    const st = subStyle(subs[0]);
+    const opts = { bold: st.bold, color: st.color, outlineColor: st.outlineColor, box: st.box, boxColor: st.boxColor };
+    // colours show on the preview while the picker is open, and count as one undo step when it closes
+    let before = null;
+    const live = key => v => { if (!before) before = snapshot(); setSubLook(subs, { [key]: v }); TL.dirty = true; };
+    p.append(optionsPanel([
+      { key: "bold", type: "check", label: t("ed.bold") },
+      { key: "color", type: "color", label: t("ed.color"), live: live("color") },
+      { key: "box", type: "check", label: t("ed.box") },
+      { key: "boxColor", type: "color", label: t("ed.boxColor"), show: o => o.box, live: live("boxColor") },
+      { key: "outlineColor", type: "color", label: t("ed.outlineColor"), show: o => !o.box, live: live("outlineColor") },
+    ], opts, key => {
+      if (before) { TL.undo.push(before); TL.redo = []; before = null; } else pushUndo();
+      setSubLook(subs, { [key]: opts[key] });
+      TL.dirty = true;
+      if (key === "box") renderStyle();
+    }));
+    p.append(slider(t("ed.size"), st.size, 16, 300, 1, "px", v => setSubLook(subs, { size: v })));
+    if (!st.box) p.append(slider(t("ed.outline"), st.outline, 0, 10, 0.5, "px", v => setSubLook(subs, { outline: v })));
+    // alignment: a subtitle with its own place keeps where it is on screen
+    p.append(el("div", { class: "opt" }, el("label", {}, t("ed.align")),
+      el("div", { class: "seg small" }, ["left", "center", "right"].map(a => el("button", { class: (st.align || "center") === a ? "on" : "", onclick: () => {
+        pushUndo();
+        for (const c of subs) {
+          const old = subStyle(c).align || "center", b = PV.subs.find(x => x.id === c.id);
+          if (c.pos && b) c.pos = { ...c.pos, x: c.pos.x + b.wf * (ALIGN_OFF[a] - ALIGN_OFF[old]) };
+          c.st = { ...ownStyle(c), align: a };
+        }
+        edChanged();
+      } }, t("ed.al." + a))))));
+    if (subs.some(c => c.pos)) p.append(el("div", { class: "opt" }, el("label", {}, t("ed.ownpos")),
+      btn("undo", t("ed.toshared"), () => { pushUndo(); subs.forEach(c => delete c.pos); edChanged(); }, "ghost small")));
+    p.append(el("div", { class: "ed-pane-actions" }, btn("layers", t("ed.styleall"), () => { subsApplyAll(subs[0]); toast(t("ed.styleall")); }, "ghost small")));
+  }
+  // the shared place: subtitles that were not dragged somewhere of their own
+  p.append(el("h4", { class: "pane-h" }, t("ed.sharedpos")));
+  p.append(slider(t("ed.pos"), TL.style.marginV, 0, 900, 1, "px", v => { TL.style.marginV = v; }));
+  p.append(el("p", { class: "aside" }, L({ zh: "以 1080p 計算；在預覽上拖動字幕可另外擺放。", en: "Sizes for 1080p; drag a subtitle on the preview to give it a place of its own." })));
 }
 
 function edKeys(e) {
@@ -1396,9 +1534,12 @@ async function edAutoSubs() {
   } catch (e) { toast(e.message, 6000); }
 }
 
-function subsList() {
-  return TL.clips.filter(c => c.track === subTrack().id && c.text && c.text.trim()).sort((a, b) => a.start - b.start)
-    .map(c => ({ start: c.start, end: clipEnd(c), text: c.text }));
+/** The subtitles in time order; look: with each one's style, own place and layer (upper tracks higher). */
+function subsList(look) {
+  const order = subTracks();
+  return TL.clips.filter(c => kindOf(c) === "sub" && c.text && c.text.trim()).sort((a, b) => a.start - b.start)
+    .map(c => ({ start: c.start, end: clipEnd(c), text: c.text,
+      ...(look ? { st: ownStyle(c), pos: c.pos || null, layer: order.length - 1 - order.indexOf(trackOf(c)) } : {}) }));
 }
 
 function edExportSrt() {
@@ -1491,8 +1632,8 @@ function edExportDialog() {
         // lower sticker tracks first, so upper ones end up on top
         stickers: TL.tracks.filter(tr => tr.kind === "sticker").reverse().flatMap(tr => TL.clips.filter(c => c.track === tr.id))
           .map(c => ({ media: idx.get(c.media), start: c.start, end: clipEnd(c), x: c.x, y: c.y, scale: c.scale, rot: c.rot || 0, opacity: c.opacity ?? 1 })),
-        subs: subsList(), fontFiles,
-        style: { ...TL.style, fontLatin: fonts.latin, fontCjk: fonts.cjk, size: TL.style.size * f, outline: TL.style.outline * f, marginV: TL.style.marginV * f },
+        subs: subsList(true).map(x => ({ ...x, st: { ...x.st, size: x.st.size * f, outline: x.st.outline * f } })), fontFiles,
+        style: { ...TL.style, fontLatin: fonts.latin, fontCjk: fonts.cjk, size: TL.style.size * f, outline: TL.style.outline * f, marginV: TL.style.marginV * f, marginH: 40 * f },
       };
       prog.set(0, t("running"));
       const outs = await API.job("timeline.export", used.map(m => m.srv.id), job, p => prog.set(p, t("running")));

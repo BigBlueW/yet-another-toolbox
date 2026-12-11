@@ -1506,7 +1506,7 @@ const SHORTCUTS = {
     ["@right", { zh: "片段選單：速度、分離音訊、複製…", en: "Clip menu: speed, detach audio, duplicate…" }],
     ["@dbl", { zh: "在字幕軌上：新增字幕", en: "On the subtitle track: new subtitle" }],
     ["@drag", { zh: "把素材從左邊拖到時間軸", en: "Media from the left onto the timeline" }],
-    [{ zh: "預覽畫面", en: "Preview" }, { zh: "拖貼圖移動、右下角縮放、上方圓點旋轉（Shift 每 15°）；上下拖字幕", en: "Drag a sticker; bottom-right corner resizes, top dot rotates (Shift: 15° steps); drag subtitles up / down" }]],
+    [{ zh: "預覽畫面", en: "Preview" }, { zh: "拖貼圖或字幕移動、右下角縮放、上方圓點旋轉貼圖（Shift 每 15°）、右上角 × 刪除；右鍵有更多選項", en: "Drag a sticker or subtitle; bottom-right corner resizes, top dot rotates a sticker (Shift: 15° steps), × deletes; right-click for more" }]],
   draw: [
     ["Ctrl+Z", { zh: "復原", en: "Undo" }], ["Ctrl+Shift+Z / Ctrl+Y", { zh: "重做", en: "Redo" }],
     ["Delete", { zh: "刪除選取的物件", en: "Delete the selected item" }], ["Enter", { zh: "編輯選取的文字", en: "Edit the selected text" }],
