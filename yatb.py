@@ -582,7 +582,8 @@ def t_timeline_export(job, inp, o):
     """Renders the editor's timeline.
 
     inp: the media files; clips refer to them by index (clip.media).
-    o.canvas {w, h, fps}; o.total (seconds); o.video [{media, in, out, start}] (one track, no overlaps);
+    o.canvas {w, h, fps}; o.total (seconds); o.video [{media, in, out, start, crop}] (one track, no overlaps;
+    crop {x, y, w, h}: the part of the picture kept, as fractions of it);
     o.audio [{media, in, out, start, volume}]; o.stickers [{media, start, end, x, y, scale, rot, opacity}]
     (x, y: centre as a fraction of the frame, scale: width as a fraction of the frame width);
     o.subs [{start, end, text}] with o.style; o.format mp4 | mp3; o.crf.
@@ -624,8 +625,15 @@ def t_timeline_export(job, inp, o):
                 continue
             if start - cursor > 0.01:
                 segs.append(f"color=c=black:s={cw}x{ch}:r={fps}:d={start - cursor:.6f},format=yuv420p,setsar=1")
+            # crop: the part of the picture kept, as fractions of its width and height
+            cr, crop = c.get("crop"), ""
+            if isinstance(cr, dict):
+                x, y = num(cr.get("x"), 0, 0.99, 0), num(cr.get("y"), 0, 0.99, 0)
+                w, h = num(cr.get("w"), 0.01, 1 - x, 1 - x), num(cr.get("h"), 0.01, 1 - y, 1 - y)
+                if w < 0.999 or h < 0.999:
+                    crop = f"crop=iw*{w:.6f}:ih*{h:.6f}:iw*{x:.6f}:ih*{y:.6f},"
             segs.append(f"[{media_input(int(c['media']))}:v]trim=start={a:.6f}:end={b:.6f},"
-                        f"setpts=(PTS-STARTPTS)/{sp:.6f},{fit}")
+                        f"setpts=(PTS-STARTPTS)/{sp:.6f},{crop}{fit}")
             cursor = start + (b - a) / sp
         if total - cursor > 0.01:
             segs.append(f"color=c=black:s={cw}x{ch}:r={fps}:d={total - cursor:.6f},format=yuv420p,setsar=1")

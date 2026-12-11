@@ -974,6 +974,7 @@ nav#tabs button, .brand { white-space: nowrap; }
 .ps-cropwrap .crop-img { display: block; }
 .ps-dlgbar { display: flex; align-items: center; gap: 10px; }
 dialog.modal.ps-cropdlg { max-width: min(740px, calc(100vw - 24px)); }
+dialog.modal.fontmodal { max-width: min(620px, calc(100vw - 24px)); width: 620px; }
 /* page numbers and watermarks: whole pages, as large as in Edit PDF */
 .pvgrid.big { flex-direction: column; flex-wrap: nowrap; }
 .pvgrid.big .pv img { max-width: 100%; max-height: none; width: 100%; }

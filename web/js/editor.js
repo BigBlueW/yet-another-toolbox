@@ -11,7 +11,7 @@ Object.assign(STRINGS.zh, {
   "ed.unlink": "分離音訊", "ed.relink": "連結影片和音訊", "ed.volume": "音量", "ed.start": "開始", "ed.len": "長度",
   "ed.source": "原檔", "ed.x": "水平位置", "ed.y": "垂直位置", "ed.scale": "大小", "ed.rot": "旋轉", "ed.opacity": "不透明度",
   "ed.nosubs": "還沒有字幕。按 N 在播放位置新增，或匯入 .srt。", "ed.size": "大小", "ed.color": "顏色", "ed.bold": "粗體",
-  "ed.outline": "外框粗細", "ed.outlineColor": "外框顏色", "ed.box": "底色框", "ed.boxColor": "底色", "ed.pos": "離底部", "ed.font": "字型",
+  "ed.outline": "外框粗細", "ed.outlineColor": "外框顏色", "ed.box": "底色框", "ed.boxColor": "底色", "ed.pos": "離底部", "ed.font": "字型", "ed.crop": "裁切", "ed.cropnone": "整個畫面", "ed.cropfit": "跟畫面一樣", "ed.cropfree": "自由", "ed.cropreset": "還原",
   "ed.total": "總長", "ed.canvas": "畫面", "ed.missing": "缺檔案，請再加入同名的檔案",
   "ed.export.title": "輸出", "ed.quality": "畫質",
   "ed.q.high": "高", "ed.q.normal": "一般", "ed.q.small": "檔案小", "ed.go": "開始輸出", "ed.close": "關閉", "ed.peaks": "分析聲音…",
@@ -26,7 +26,7 @@ Object.assign(STRINGS.en, {
   "ed.unlink": "Detach audio", "ed.relink": "Link video and audio", "ed.volume": "Volume", "ed.start": "Start", "ed.len": "Length",
   "ed.source": "Source", "ed.x": "Horizontal", "ed.y": "Vertical", "ed.scale": "Size", "ed.rot": "Rotation", "ed.opacity": "Opacity",
   "ed.nosubs": "No subtitles yet. Press N to add one at the playhead, or import an .srt file.", "ed.size": "Size", "ed.color": "Colour", "ed.bold": "Bold",
-  "ed.outline": "Outline", "ed.outlineColor": "Outline colour", "ed.box": "Background box", "ed.boxColor": "Box colour", "ed.pos": "From the bottom", "ed.font": "Font",
+  "ed.outline": "Outline", "ed.outlineColor": "Outline colour", "ed.box": "Background box", "ed.boxColor": "Box colour", "ed.pos": "From the bottom", "ed.font": "Font", "ed.crop": "Crop", "ed.cropnone": "Whole picture", "ed.cropfit": "Same as the frame", "ed.cropfree": "Free", "ed.cropreset": "Reset",
   "ed.total": "Length", "ed.canvas": "Frame", "ed.missing": "Missing: add the file with this name again",
   "ed.export.title": "Export", "ed.quality": "Quality",
   "ed.q.high": "High", "ed.q.normal": "Normal", "ed.q.small": "Small file", "ed.go": "Export", "ed.close": "Close", "ed.peaks": "Analysing the sound…",
@@ -128,7 +128,7 @@ function edToolbar() {
 
 function editorActivate() {
   TL.dirty = true;
-  if ($("#ed-pane-style")) renderStyle();   // the font pair may have been changed on the settings page
+  if ($("#ed-pane-style")) renderStyle();   // the font pair may have been changed on the settings page meanwhile
   document.title = t("tab.editor") + " · Yet Another Toolbox";
   setPageDrop(MEDIA_ACCEPT + ",.avi,.webm,.srt,.vtt,.json", fs => {
     const subs = fs.filter(f => /\.(srt|vtt)$/i.test(f.name)), proj = fs.find(f => /\.json$/i.test(f.name));
@@ -711,9 +711,10 @@ function drawPreview(vc) {
   g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height);
   const m = vc && mediaOf(vc);
   if (m && m.el && m.w) {
-    const s = Math.min(c.width / m.w, c.height / m.h), w = m.w * s, h = m.h * s;
+    const r = vc.crop || { x: 0, y: 0, w: 1, h: 1 }, sw = m.w * r.w, sh = m.h * r.h;
+    const s = Math.min(c.width / sw, c.height / sh), w = sw * s, h = sh * s;
     if (m.el.readyState >= 2 && !m.el.seeking) {
-      g.drawImage(m.el, (c.width - w) / 2, (c.height - h) / 2, w, h);
+      g.drawImage(m.el, m.w * r.x, m.h * r.y, sw, sh, (c.width - w) / 2, (c.height - h) / 2, w, h);
       // keep this frame: while the next seek runs, the preview shows it instead of black
       const f = m.last || (m.last = document.createElement("canvas"));
       if (f.width !== c.width || f.height !== c.height) { f.width = c.width; f.height = c.height; }
@@ -1160,6 +1161,39 @@ function edRenderSide() {
   renderStyle();
 }
 
+/** Crop a video clip: the part kept fills the frame as much as it can (same shape as the frame: no black bars). */
+function edCropDialog(c) {
+  const m = mediaOf(c);
+  if (!m || !m.w) return;
+  // the picture at the playhead (or whatever frame the video element shows)
+  const B = document.createElement("canvas");
+  B.width = m.w; B.height = m.h;
+  const bg = B.getContext("2d");
+  bg.fillStyle = "#000"; bg.fillRect(0, 0, B.width, B.height);
+  try { if (m.el && m.el.readyState >= 2) bg.drawImage(m.el, 0, 0, B.width, B.height); } catch (e) { /* black */ }
+  const frameQ = TL.canvas.w / TL.canvas.h, big = Math.max(B.width, B.height);
+  const maxW = Math.min(660, innerWidth - 90), maxH = Math.max(200, innerHeight - 280);
+  const size = Math.min(maxW * big / B.width, maxH * big / B.height);
+  const cur = c.crop ? { x: c.crop.x * m.w, y: c.crop.y * m.h, w: c.crop.w * m.w, h: c.crop.h * m.h } : null;
+  let q = cur && Math.abs(cur.w / cur.h - frameQ) > 0.01 ? null : frameQ;
+  const box = cropBox(B, { ratio: q, rect: cur, size });
+  const seg = el("div", { class: "seg small" });
+  const drawSeg = () => seg.replaceChildren(...[[frameQ, t("ed.cropfit")], [null, t("ed.cropfree")]].map(([v, lab]) =>
+    el("button", { class: q === v ? "on" : "", onclick: () => { q = v; box.setRatio(v); drawSeg(); } }, lab)));
+  drawSeg();
+  const done = rect => {
+    pushUndo();
+    const whole = !rect || (rect.w >= m.w - 1 && rect.h >= m.h - 1);
+    if (whole) delete c.crop;
+    else c.crop = { x: rect.x / m.w, y: rect.y / m.h, w: rect.w / m.w, h: rect.h / m.h };
+    d.close(); edChanged();
+  };
+  const d = modal(el("h3", {}, t("ed.crop")), el("div", { class: "ps-dlgbar" }, seg), el("div", { class: "ps-cropwrap" }, box),
+    el("div", { class: "ps-dlgbar" }, btn("undo", t("ed.cropreset"), () => done(null), "ghost"), el("span", { class: "grow" }),
+      btn("check", L({ zh: "完成", en: "Done" }), () => done(box.rect()), "primary")));
+  d.classList.add("ps-cropdlg");
+}
+
 function renderProps() {
   const p = $("#ed-pane-props");
   p.innerHTML = "";
@@ -1185,6 +1219,8 @@ function renderProps() {
       slider(t("ed.rot"), c.rot || 0, -180, 180, 1, "°", v => { c.rot = v; }),
       slider(t("ed.opacity"), Math.round((c.opacity ?? 1) * 100), 0, 100, 1, "%", v => { c.opacity = v / 100; }));
   }
+  if (kind === "video" && m) p.append(el("div", { class: "opt" }, el("label", {}, t("ed.crop")),
+    btn("crop", c.crop ? `${Math.round(c.crop.w * m.w)} × ${Math.round(c.crop.h * m.h)}` : t("ed.cropnone"), () => edCropDialog(c), "ghost small")));
   const acts = el("div", { class: "ed-pane-actions" });
   if (isMedia(c) && c.link) acts.append(btn("scissors", t("ed.unlink"), () => { pushUndo(); const q = partner(c); delete c.link; if (q) delete q.link; edChanged(); }, "ghost"));
   if (kind === "video" && !c.link && m && m.hasAudio) {
@@ -1244,10 +1280,14 @@ function renderStyle() {
   // colours show on the preview while the picker is open, and count as one undo step when it closes
   let before = null;
   const live = key => v => { if (!before) before = snapshot(); st[key] = v; TL.dirty = true; };
-  // the font pair is set on the settings page
+  // the font pair (the same one as on the settings page) is changed in a dialog, so the edit stays on screen
   const pair = [FontPair.state.latin.name, FontPair.state.cjk.name].filter(Boolean).join(" + ") || L({ zh: "預設", en: "Default" });
   p.append(el("div", { class: "opt" }, el("label", {}, t("ed.font")),
-    btn("gear", pair, () => App.open("settings"), "ghost small")));
+    btn("gear", pair, () => {
+      const d = modal(el("h3", {}, t("ed.font")), renderFonts());
+      d.classList.add("fontmodal");
+      d.addEventListener("close", () => { renderStyle(); TL.dirty = true; });
+    }, "ghost small")));
   p.append(optionsPanel([
     { key: "bold", type: "check", label: t("ed.bold") },
     { key: "color", type: "color", label: t("ed.color"), live: live("color") },
@@ -1446,7 +1486,7 @@ function edExportDialog() {
       const f = h / 1080;
       const job = {
         canvas: { w, h, fps: TL.canvas.fps }, total: total(), format: "mp4", crf: +opts.crf,
-        video: TL.clips.filter(c => kindOf(c) === "video").map(c => ({ media: idx.get(c.media), in: c.in, out: c.out, start: c.start, speed: spd(c) })),
+        video: TL.clips.filter(c => kindOf(c) === "video").map(c => ({ media: idx.get(c.media), in: c.in, out: c.out, start: c.start, speed: spd(c), crop: c.crop || null })),
         audio: TL.clips.filter(c => kindOf(c) === "audio").map(c => ({ media: idx.get(c.media), in: c.in, out: c.out, start: c.start, volume: c.volume ?? 1, speed: spd(c) })),
         // lower sticker tracks first, so upper ones end up on top
         stickers: TL.tracks.filter(tr => tr.kind === "sticker").reverse().flatMap(tr => TL.clips.filter(c => c.track === tr.id))
