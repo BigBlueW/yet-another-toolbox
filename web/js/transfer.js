@@ -15,8 +15,7 @@ const XF_PAGES = "https://bigbluew.github.io/yet-another-toolbox/";
 const XF_MAX_TEXT = 200000;             // characters in one text message (longer: send it as a file)
 
 const XF_TOOL = ({ id: "transfer", icon: "send", accept: "", title: { zh: "裝置互傳", en: "Send to device" },
-  brief: { zh: "用 6 位數代碼，把檔案或文字傳到另一台裝置", en: "Send files or text to another device with a 6-digit code" },
-  desc: { zh: "跨裝置連線傳輸。", en: "Send files between devices." } });
+  brief: { zh: "用 6 位數代碼，把檔案或文字傳到另一台裝置", en: "Send files or text to another device with a 6-digit code" } });
 // sits with the other "any file" tools, before the Documents group (markdown.js loads first)
 { const i = GENERAL_TOOLS.findIndex((t, k) => k > 0 && t.group); GENERAL_TOOLS.splice(i < 0 ? GENERAL_TOOLS.length : i, 0, XF_TOOL); }
 

@@ -515,9 +515,8 @@ function redactor(tool) {
     const findInput = el("input", { type: "text", placeholder: L({ zh: "要塗黑的字", en: "Text to black out" }), onkeydown: e => { if (e.key === "Enter") search(findInput.value); } });
     let howNote = null;
     const howText = () => (exact() ? L({ zh: "框內的文字、圖片和線條會從檔案中刪除，其他內容不變。", en: "Text, pictures and lines under the boxes are removed from the file; the rest stays." }) :
-      L({ zh: "有塗黑的頁面會轉成圖片，該頁文字將無法選取。", en: "Pages with boxes become pictures, so their text can no longer be selected." }) + (LOCAL && CAPS.mutool ? "" : " " +
-      L(LOCAL ? { zh: "已安裝 MuPDF（mutool）時，只會刪除框內內容。", en: "With MuPDF (mutool) installed, only what is under the boxes is removed." } :
-        { zh: "本機版安裝 MuPDF 後，只會刪除框內內容。", en: "The local version with MuPDF removes only what is under the boxes." })));
+      L({ zh: "有塗黑的頁面會轉成圖片，該頁文字將無法選取。", en: "Pages with boxes become pictures, so their text can no longer be selected." }) + (LOCAL && !CAPS.mutool ? " " +
+      L({ zh: "已安裝 MuPDF（mutool）時，只會刪除框內內容。", en: "With MuPDF (mutool) installed, only what is under the boxes is removed." }) : ""));
     const draw2 = () => { if (howNote) howNote.textContent = howText(); };
     const draw = () => {
       work.innerHTML = "";

@@ -4,26 +4,19 @@
 const VIDEO = "video/*,.mkv,.mov,.avi,.webm,.flv,.m4v,.ts";
 
 const IMAGE_TOOLS = [
-  { id: "imgresize", icon: "resize", accept: IMG, title: { zh: "批次改尺寸", en: "Batch resize" }, brief: { zh: "一次縮放或裁切很多張圖片", en: "Resize or crop many images at once" },
-    desc: { zh: "限制大小、按百分比縮放，或改成 A4、16:9、1:1 等形狀（裁切或補邊）。", en: "Limit the size, scale by percent, or change to A4, 16:9, 1:1 and more (crop or pad)." } },
-  { id: "bgremove", icon: "wand", accept: "image/*", title: { zh: "去背", en: "Remove background" }, brief: { zh: "去除圖片的純色背景", en: "Remove a plain background" },
-    desc: { zh: "去除純色背景，存成透明 PNG。", en: "Remove a plain background and save a transparent PNG." } },
-  { id: "collage", icon: "collage", accept: IMG, title: { zh: "拼圖", en: "Collage" }, brief: { zh: "多張圖片拼成一張", en: "Several images in one" },
-    desc: { zh: "直的、橫的或排成格子，拖動卡片改順序。", en: "In a column, a row or a grid; drag the cards to reorder." } },
-  { id: "annotate", icon: "annotate", accept: IMG, title: { zh: "標註圖片", en: "Annotate image" }, brief: { zh: "在圖片上畫箭頭、框、文字、馬賽克", en: "Arrows, boxes, text and mosaic on an image" },
-    desc: { zh: "在圖片上加箭頭、框、文字、馬賽克、圖片和貼圖。", en: "Add arrows, boxes, text, mosaic, images and stickers." } },
-  { id: "gifimages", needs: ["ffmpeg"], icon: "gif", accept: IMG, title: { zh: "多張圖片轉 GIF", en: "Images to GIF" }, brief: { zh: "圖片做成 GIF", en: "Images into a GIF" },
-    desc: { zh: "多張圖片做成 GIF 或 MP4。", en: "Images into a GIF or MP4." } },
+  { id: "imgresize", icon: "resize", accept: IMG, title: { zh: "批次改尺寸", en: "Batch resize" }, brief: { zh: "一次縮放或裁切很多張圖片", en: "Resize or crop many images at once" } },
+  { id: "bgremove", icon: "wand", accept: "image/*", title: { zh: "去背", en: "Remove background" }, brief: { zh: "去除圖片的純色背景", en: "Remove a plain background" }, desc: { zh: "只適用純色背景。", en: "Works on plain backgrounds only." } },
+  { id: "collage", icon: "collage", accept: IMG, title: { zh: "拼圖", en: "Collage" }, brief: { zh: "多張圖片拼成一張", en: "Several images in one" } },
+  { id: "annotate", icon: "annotate", accept: IMG, title: { zh: "標註圖片", en: "Annotate image" }, brief: { zh: "在圖片上畫箭頭、框、文字、馬賽克", en: "Arrows, boxes, text and mosaic on an image" } },
+  { id: "gifimages", needs: ["ffmpeg"], icon: "gif", accept: IMG, title: { zh: "多張圖片轉 GIF", en: "Images to GIF" }, brief: { zh: "圖片做成 GIF", en: "Images into a GIF" } },
 ];
 
 const VIDEO_TOOLS = [
-  { id: "vcompress", needs: ["ffmpeg"], icon: "compress", accept: VIDEO, title: { zh: "影片壓縮", en: "Compress video" }, brief: { zh: "讓影片變小", en: "Make a video smaller" }, desc: { zh: "壓到指定大小或畫質。", en: "Shrink to a target size or quality." } },
-  { id: "vframe", icon: "camera", accept: VIDEO, title: { zh: "影片截圖", en: "Grab a frame" }, brief: { zh: "把影片的一幀存成圖片", en: "Save a video frame as an image" },
-    desc: { zh: "把影片的一幀存成原尺寸圖片。", en: "Save a video frame as a full-size image." } },
-  { id: "gifvideo", needs: ["ffmpeg"], icon: "gif", accept: VIDEO, title: { zh: "影片轉 GIF", en: "Video to GIF" }, brief: { zh: "影片片段做成 GIF", en: "A video clip as a GIF" }, desc: { zh: "播放影片，拖動時間軸上的兩個把手選出片段。", en: "Play the video and drag the two handles on the timeline to pick the part." } },
-  { id: "vspeed", needs: ["ffmpeg"], icon: "gauge", accept: VIDEO, title: { zh: "加速・慢動作", en: "Speed" }, brief: { zh: "影片加速或慢動作", en: "Speed up or slow down a video" }, desc: { zh: "加速或慢動作，音高不變。", en: "Speed up or slow down; the pitch stays." } },
-  { id: "editor", needs: ["ffmpeg"], icon: "film", accept: VIDEO + ",audio/*,image/*", group: { zh: "剪輯", en: "Editing" }, title: { zh: "影片剪輯", en: "Video editor" }, brief: { zh: "多軌剪輯影片", en: "Multi-track video editing" },
-    desc: { zh: "多軌剪輯：字幕、貼圖、變速，輸出 MP4。", en: "Multi-track editing: subtitles, stickers, speed; export MP4." } },
+  { id: "vcompress", needs: ["ffmpeg"], icon: "compress", accept: VIDEO, title: { zh: "影片壓縮", en: "Compress video" }, brief: { zh: "讓影片變小", en: "Make a video smaller" } },
+  { id: "vframe", icon: "camera", accept: VIDEO, title: { zh: "影片截圖", en: "Grab a frame" }, brief: { zh: "把影片的一幀存成圖片", en: "Save a video frame as an image" } },
+  { id: "gifvideo", needs: ["ffmpeg"], icon: "gif", accept: VIDEO, title: { zh: "影片轉 GIF", en: "Video to GIF" }, brief: { zh: "影片片段做成 GIF", en: "A video clip as a GIF" } },
+  { id: "vspeed", needs: ["ffmpeg"], icon: "gauge", accept: VIDEO, title: { zh: "加速・慢動作", en: "Speed" }, brief: { zh: "影片加速或慢動作", en: "Speed up or slow down a video" }, desc: { zh: "音高不變。", en: "The pitch stays the same." } },
+  { id: "editor", needs: ["ffmpeg"], icon: "film", accept: VIDEO + ",audio/*,image/*", group: { zh: "剪輯", en: "Editing" }, title: { zh: "影片剪輯", en: "Video editor" }, brief: { zh: "多軌剪輯影片", en: "Multi-track video editing" } },
 ];
 // the first video tools get a group heading too, so the editor's heading does not look like the only one
 VIDEO_TOOLS[0].group = { zh: "影片", en: "Video" };

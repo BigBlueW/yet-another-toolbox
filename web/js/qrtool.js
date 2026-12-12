@@ -2,8 +2,7 @@
 // Everything happens in the page, so it works the same in the web version.
 
 const QR_TOOL = { id: "qr", icon: "qr", accept: "-", title: { zh: "QR code", en: "QR code" },
-  brief: { zh: "產生 QR code，或讀取圖片、鏡頭裡的 QR code", en: "Make a QR code, or read one from an image or the camera" },
-  desc: { zh: "輸入文字或網址產生 QR code，或讀取圖片、鏡頭裡的。", en: "Make a QR code from text or a link, or read one from an image or the camera." } };
+  brief: { zh: "產生 QR code，或讀取圖片、鏡頭裡的 QR code", en: "Make a QR code, or read one from an image or the camera" } };
 // sits after "send to device", before the Documents group
 { const i = GENERAL_TOOLS.findIndex((t, k) => k > 0 && t.group); GENERAL_TOOLS.splice(i < 0 ? GENERAL_TOOLS.length : i, 0, QR_TOOL); }
 

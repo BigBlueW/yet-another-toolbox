@@ -1,14 +1,10 @@
 // Tools for any kind of file: format conversion and removing hidden information (metadata).
 
 const GENERAL_TOOLS = [
-  { id: "convert", icon: "convert", accept: "", takes: f => fileKind(f) !== "other", title: { zh: "格式轉換", en: "Convert" }, brief: { zh: "圖片、影片、聲音、PDF 互轉", en: "Images, video, audio and PDF, to any format" },
-    desc: { zh: "將圖片、影片、聲音或 PDF 轉成其他格式。", en: "Turns images, video, audio or PDF into another format." } },
-  { id: "rename", icon: "rename", accept: "", title: { zh: "批量改名", en: "Batch rename" }, brief: { zh: "用日期、編號一次改很多檔名", en: "Rename many files by date and number" },
-    desc: { zh: "拖動積木組成新檔名，改好的檔案打包下載。", en: "Drag blocks into the box to build the new names; the renamed files are downloaded." } },
-  { id: "meta", icon: "shield", accept: "", takes: f => fileKind(f) !== "other", title: { zh: "查看・移除隱藏資訊", en: "Hidden info" }, brief: { zh: "看檔案藏了哪些資訊，再一鍵刪掉", en: "See what a file carries, then strip it" },
-    desc: { zh: "列出並移除檔案裡看不到的資訊，畫質不變。", en: "Lists and removes what a file carries out of sight; the quality stays." } },
-  { id: "clipboard", icon: "copy", accept: "-", title: { zh: "剪貼簿檢視", en: "Clipboard inspector" }, brief: { zh: "看剪貼簿裡到底有什麼", en: "See what is really on the clipboard" },
-    desc: { zh: "點一下、按 Ctrl+V 或拖入內容，列出所有格式與內容。", en: "Tap, press Ctrl+V or drop something here to list every format and its content." } },
+  { id: "convert", icon: "convert", accept: "", takes: f => fileKind(f) !== "other", title: { zh: "格式轉換", en: "Convert" }, brief: { zh: "圖片、影片、聲音、PDF 互轉", en: "Images, video, audio and PDF, to any format" } },
+  { id: "rename", icon: "rename", accept: "", title: { zh: "批量改名", en: "Batch rename" }, brief: { zh: "用日期、編號一次改很多檔名", en: "Rename many files by date and number" } },
+  { id: "meta", icon: "shield", accept: "", takes: f => fileKind(f) !== "other", title: { zh: "查看・移除隱藏資訊", en: "Hidden info" }, brief: { zh: "看檔案藏了哪些資訊，再一鍵刪掉", en: "See what a file carries, then strip it" } },
+  { id: "clipboard", icon: "copy", accept: "-", title: { zh: "剪貼簿檢視", en: "Clipboard inspector" }, brief: { zh: "看剪貼簿裡到底有什麼", en: "See what is really on the clipboard" } },
 ];
 
 const G = id => GENERAL_TOOLS.find(x => x.id === id);
@@ -157,8 +153,7 @@ G("convert").mount = simpleTool(G("convert"), {
   below() { // what each kind of file can be read from and become; greyed: needs the local version
     const kinds = [["image", { zh: "圖片", en: "Images" }], ["gif", "GIF"], ["video", { zh: "影片", en: "Video" }], ["audio", { zh: "聲音", en: "Audio" }], ["pdf", "PDF"]];
     const order = [...FORMAT_GROUP.image, ...FORMAT_GROUP.video, ...FORMAT_GROUP.audio];
-    let greyed = false;
-    const tag = (text, ok) => { if (!ok) greyed = true; return el("span", { class: ok ? "" : "off" }, text); };
+    const tag = (text, ok) => el("span", { class: ok ? "" : "off" }, text);
     const rows = kinds.map(([k, label]) => {
       const c = CONVERT[k], inp = CONVERT_FROM[k];
       const ins = [...inp.browser.map(x => tag(x, true)), ...inp.local.map(x => tag(x, inp.localOk()))];
@@ -167,8 +162,7 @@ G("convert").mount = simpleTool(G("convert"), {
       return el("tr", {}, el("th", {}, L(label)), el("td", { class: "conv-in" }, ...ins), el("td", {}, ...outs));
     });
     const head = el("tr", {}, el("th"), el("th", { class: "conv-h" }, L({ zh: "支援輸入", en: "Reads" })), el("th", { class: "conv-h" }, L({ zh: "可轉換為", en: "Becomes" })));
-    return el("div", { class: "conv-list" }, el("table", {}, head, ...rows),
-      greyed ? el("p", {}, L(LOCAL ? { zh: "灰色選項需預先安裝 ffmpeg。", en: "Greyed ones need ffmpeg." } : { zh: "灰色選項靜態網頁版無法使用。", en: "Greyed ones are not available on the static web version." })) : null);
+    return el("div", { class: "conv-list" }, el("table", {}, head, ...rows));
   },
   aside(files) {
     const targets = convertTargets(files);

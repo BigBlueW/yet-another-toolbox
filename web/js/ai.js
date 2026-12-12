@@ -14,8 +14,7 @@ const ASR_LANGS = [["auto", { zh: "自動偵測", en: "Detect" }], ["zh", "中�
   ["es", "Español"], ["fr", "Français"], ["de", "Deutsch"], ["ru", "Русский"], ["pt", "Português"], ["it", "Italiano"]];
 
 VIDEO_TOOLS.splice(VIDEO_TOOLS.findIndex(x => x.id === "editor"), 0,
-  { id: "asr", needs: ["asr"], icon: "mic", accept: VIDEO + "," + AUDIO, title: { zh: "語音轉文字", en: "Speech to text" }, brief: { zh: "聲音或影片轉成逐字稿和字幕", en: "Audio or video to a transcript and subtitles" },
-    desc: { zh: "聽寫聲音或影片，存成文字稿（.txt）和字幕（.srt、.vtt）。", en: "Transcribe audio or video into text (.txt) and subtitles (.srt, .vtt)." } });
+  { id: "asr", needs: ["asr"], icon: "mic", accept: VIDEO + "," + AUDIO, title: { zh: "語音轉文字", en: "Speech to text" }, brief: { zh: "聲音或影片轉成逐字稿和字幕", en: "Audio or video to a transcript and subtitles" } });
 
 const AI = id => VIDEO_TOOLS.find(x => x.id === id);
 

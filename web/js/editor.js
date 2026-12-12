@@ -7,7 +7,7 @@ Object.assign(STRINGS.zh, {
   "ed.exportsrt": "匯出字幕", "ed.autosub": "自動字幕", "ed.saveproj": "存專案", "ed.openproj": "開專案", "ed.export": "輸出", "ed.magnet": "自動靠攏",
   "ed.bin": "素材", "ed.empty": "把影片、音樂、圖片拖進來或貼上", "ed.tab.props": "屬性", "ed.tab.subs": "字幕", "ed.tab.style": "字幕樣式",
   "ed.track.video": "影片", "ed.track.audio": "音訊", "ed.track.sticker": "貼圖", "ed.track.sub": "字幕",
-  "ed.addaudio": "＋音訊軌", "ed.addsticker": "＋貼圖軌", "ed.nosel": "沒有選取。點時間軸上的片段來編輯它。",
+  "ed.addaudio": "＋音訊軌", "ed.addsticker": "＋貼圖軌", "ed.nosel": "沒有選取。",
   "ed.unlink": "分離音訊", "ed.relink": "連結影片和音訊", "ed.volume": "音量", "ed.start": "開始", "ed.len": "長度",
   "ed.source": "原檔", "ed.x": "水平位置", "ed.y": "垂直位置", "ed.scale": "大小", "ed.rot": "旋轉", "ed.opacity": "不透明度",
   "ed.nosubs": "還沒有字幕。按 N 在播放位置新增，或匯入 .srt。", "ed.size": "大小", "ed.color": "顏色", "ed.bold": "粗體",
@@ -24,7 +24,7 @@ Object.assign(STRINGS.en, {
   "ed.exportsrt": "Export subtitles", "ed.autosub": "Auto subtitles", "ed.saveproj": "Save project", "ed.openproj": "Open project", "ed.export": "Export", "ed.magnet": "Close gaps",
   "ed.bin": "Media", "ed.empty": "Drop or paste videos, music and images here", "ed.tab.props": "Properties", "ed.tab.subs": "Subtitles", "ed.tab.style": "Subtitle style",
   "ed.track.video": "Video", "ed.track.audio": "Audio", "ed.track.sticker": "Sticker", "ed.track.sub": "Subtitles",
-  "ed.addaudio": "+ Audio track", "ed.addsticker": "+ Sticker track", "ed.nosel": "Nothing selected. Click a clip on the timeline to edit it.",
+  "ed.addaudio": "+ Audio track", "ed.addsticker": "+ Sticker track", "ed.nosel": "Nothing selected.",
   "ed.unlink": "Detach audio", "ed.relink": "Link video and audio", "ed.volume": "Volume", "ed.start": "Start", "ed.len": "Length",
   "ed.source": "Source", "ed.x": "Horizontal", "ed.y": "Vertical", "ed.scale": "Size", "ed.rot": "Rotation", "ed.opacity": "Opacity",
   "ed.nosubs": "No subtitles yet. Press N to add one at the playhead, or import an .srt file.", "ed.size": "Size", "ed.color": "Colour", "ed.bold": "Bold",
@@ -1441,7 +1441,7 @@ function renderStyle() {
   // the shared place: subtitles that were not dragged somewhere of their own
   p.append(el("h4", { class: "pane-h" }, t("ed.sharedpos")));
   p.append(slider(t("ed.pos"), TL.style.marginV, 0, 900, 1, "px", v => { TL.style.marginV = v; }));
-  p.append(el("p", { class: "aside" }, L({ zh: "以 1080p 計算；在預覽上拖動字幕可另外擺放。", en: "Sizes for 1080p; drag a subtitle on the preview to give it a place of its own." })));
+  p.append(el("p", { class: "aside" }, L({ zh: "以 1080p 計算。", en: "Sizes for 1080p." })));
 }
 
 function edKeys(e) {

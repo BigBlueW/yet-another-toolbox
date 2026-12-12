@@ -3,13 +3,9 @@
 
 const MD_TOOLS = [
   { id: "markdown", icon: "markdown", accept: ".md,.markdown,.mdown,.txt", group: { zh: "文件", en: "Documents" },
-    title: { zh: "Markdown 編輯器", en: "Markdown editor" }, brief: { zh: "看和改在同一個畫面的 Markdown 文件", en: "Read and edit Markdown in one view" },
-    desc: { zh: "即時預覽的 Markdown 編輯器。",
-      en: "Read and edit Markdown in one view." } },
+    title: { zh: "Markdown 編輯器", en: "Markdown editor" }, brief: { zh: "看和改在同一個畫面的 Markdown 文件", en: "Read and edit Markdown in one view" } },
   { id: "html2md", icon: "htmlmd", accept: ".html,.htm,.xhtml", title: { zh: "網頁轉 Markdown", en: "Web page to Markdown" },
-    brief: { zh: "網頁、HTML 檔轉成 Markdown", en: "Web pages and HTML files to Markdown" },
-    desc: { zh: "把網頁或 HTML 轉成 Markdown。",
-      en: "Turn web pages and HTML into Markdown." } },
+    brief: { zh: "網頁、HTML 檔轉成 Markdown", en: "Web pages and HTML files to Markdown" } },
 ];
 GENERAL_TOOLS.push(...MD_TOOLS);
 // the section now has two groups: give the first one a heading too

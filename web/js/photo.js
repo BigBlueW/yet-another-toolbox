@@ -2,10 +2,8 @@
 // a print (ID photos on 4x6 and so on).
 
 IMAGE_TOOLS.splice(IMAGE_TOOLS.findIndex(x => x.id === "collage") + 1, 0,
-  { id: "imgsplit", icon: "tiles", accept: IMG, title: { zh: "切圖", en: "Split image" }, brief: { zh: "一張圖切成幾格（輪播、九宮格）", en: "One picture cut into tiles (carousel, grid)" },
-    desc: { zh: "選格數和每格的形狀，拖框選要用的範圍。", en: "Pick the tiles and their shape, then drag the frame over the part to use." } },
-  { id: "photosheet", icon: "idphoto", accept: IMG, title: { zh: "相片排版", en: "Photo sheet" }, brief: { zh: "證件照、相片排在 4×6 等相紙上列印", en: "ID photos and pictures laid out on a 4×6 or other print" },
-    desc: { zh: "選擇相紙和照片尺寸自動排滿；點照片可裁切，也可拖動位置。", en: "Pick the paper and the photo size; it fills the sheet. Click a photo to crop it, or drag photos where you want them." } });
+  { id: "imgsplit", icon: "tiles", accept: IMG, title: { zh: "切圖", en: "Split image" }, brief: { zh: "一張圖切成幾格（輪播、九宮格）", en: "One picture cut into tiles (carousel, grid)" } },
+  { id: "photosheet", icon: "idphoto", accept: IMG, title: { zh: "相片排版", en: "Photo sheet" }, brief: { zh: "證件照、相片排在 4×6 等相紙上列印", en: "ID photos and pictures laid out on a 4×6 or other print" } });
 
 // ---------------------------------------------------------------- split image
 
