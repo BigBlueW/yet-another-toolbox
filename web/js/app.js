@@ -398,6 +398,10 @@ window.addEventListener("hashchange", () => {
 });
 
 setLang(LANG);
+// The web copy can be installed and keeps working offline (sw.js). Not under yatb.py: its page carries a per-run token.
+if (!LOCAL && "serviceWorker" in navigator && location.protocol === "https:") {
+  addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { /* private mode or blocked: stay online-only */ }));
+}
 (async () => {
   if (LOCAL) {
     try { CAPS = await API.get("/api/caps"); } catch (e) { /* server gone */ }

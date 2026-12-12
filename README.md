@@ -46,6 +46,8 @@ sudo apt install ghostscript ffmpeg imagemagick mupdf-tools
 
 在瀏覽器裡跑的工具網頁版都能用。需要 ffmpeg 或 Ghostscript 的工具（影片工具、影片剪輯、語音轉文字、PDF 壓縮和密碼）要用本機版。
 
+網頁版可以從瀏覽器「安裝」成 App，開過一次之後沒有網路也能用（裝置互傳和網頁轉 Markdown 例外，它們本來就要連網）。
+
 ### 隱私
 
 檔案不會上傳到網路。頁面只跟 `yatb.py` 開的伺服器溝通，伺服器結束時會刪掉工作檔。
@@ -102,6 +104,9 @@ trust.
 
 Everything that runs in the browser works on the web version. Tools that need ffmpeg or Ghostscript (the video tools,
 the video editor, speech to text, PDF compression and passwords) need the local version.
+
+The web version can be installed as an app from the browser, and after one visit it keeps working offline
+(except sending files between devices and web page to Markdown, which need a connection anyway).
 
 ## Privacy
 

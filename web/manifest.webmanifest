@@ -1,0 +1,13 @@
+{
+  "name": "Yet Another Toolbox",
+  "short_name": "Toolbox",
+  "description": "PDF, image and video tools that run in your browser and keep your files on your own computer.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5efe2",
+  "theme_color": "#f5efe2",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
