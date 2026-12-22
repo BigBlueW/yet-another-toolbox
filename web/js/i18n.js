@@ -2,7 +2,7 @@
 const STRINGS = {
   zh: {
     "tab.home": "首頁", "tab.general": "通用", "tab.pdf": "PDF", "tab.image": "圖片", "tab.video": "影片", "tab.editor": "影片剪輯",
-    "home.title": "Yet Another Toolbox", "home.search": "找工具…",
+    "home.search": "找工具…",
     "home.dropped": "{n} 個檔案，選一個工具：", "home.cancel": "取消", "home.nomatch": "工具不存在",
     "drop.title": "把檔案拖進來", "drop.sub": "或點一下、貼上", "drop.release": "放開，加入檔案",
     "add": "加檔案", "clear": "清空", "change": "換檔案", "run": "開始", "save": "儲存成 PDF", "download": "下載",
@@ -18,7 +18,7 @@ const STRINGS = {
   },
   en: {
     "tab.home": "Home", "tab.general": "Any file", "tab.pdf": "PDF", "tab.image": "Images", "tab.video": "Video", "tab.editor": "Video editor",
-    "home.title": "Yet Another Toolbox", "home.search": "Find a tool…",
+    "home.search": "Find a tool…",
     "home.dropped": "{n} file(s). Pick a tool:", "home.cancel": "Cancel", "home.nomatch": "No tool matches",
     "drop.title": "Drop files here", "drop.sub": "or click, or paste", "drop.release": "Release to add",
     "add": "Add files", "clear": "Clear", "change": "Other files", "run": "Run", "save": "Save as PDF", "download": "Download",

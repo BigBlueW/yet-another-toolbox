@@ -138,9 +138,8 @@ const App = {
   drawToc() {
     const toc = $("#toc");
     toc.innerHTML = "";
-    let g = 0;
     for (const tool of SECTIONS[this.tab]) {
-      if (tool.group) toc.append(el("h4", {}, el("i", {}, String(++g).padStart(2, "0")), L(tool.group)));
+      if (tool.group) toc.append(el("h4", {}, L(tool.group)));
       const locked = isLocked(tool);
       toc.append(el("button", { class: (tool.id === this.tool[this.tab] ? "active " : "") + (locked ? "locked" : ""), title: locked ? t("locked") : L(tool.title), onclick: () => this.open(this.tab, tool.id) },
         icon(tool.icon, 18), el("span", {}, L(tool.title)), locked ? icon("lock", 13) : null));
@@ -208,7 +207,7 @@ function home() {
   // my favourites: drag to reorder; the section is not shown while it is empty
   const favNodes = new Map();
   const favGrid = el("div", { class: "hgrid favgrid" });
-  const favSec = el("section", { class: "hsec favsec" }, el("h3", {}, el("i", {}, "★"), L({ zh: "我的最愛", en: "Favourites" })), favGrid);
+  const favSec = el("section", { class: "hsec favsec" }, el("h3", {}, L({ zh: "我的最愛", en: "Favourites" })), favGrid);
   const favList = new SortList(favGrid, {
     group: "favs",
     node: k => {
@@ -235,7 +234,7 @@ function home() {
     }
     let n = start * 6;
     return el("section", { class: "hsec" },
-      el("h3", {}, el("i", {}, String(start).padStart(2, "0")), L(SECTION_TITLE[tab])),
+      el("h3", {}, L(SECTION_TITLE[tab])),
       groups.map(g => el("div", { class: "hgroup" },
         groups.length > 1 && g.title && L(g.title) !== L(SECTION_TITLE[tab]) ? el("h4", { class: "hgroup-title" }, L(g.title)) : null,
         el("div", { class: "hgrid" }, g.tools.map(tool => card(tab, tool, n++))))),
@@ -285,7 +284,6 @@ function home() {
   root.innerHTML = "";
   root.append(el("div", { class: "home" },
     el("div", { class: "home-hero" },
-      el("h1", {}, t("home.title")),
       LOCAL ? null : el("p", { class: "home-banner" }, icon("lock", 15), el("span", {}, t("local.banner") + " ",
         el("a", { href: "https://github.com/BigBlueW/yet-another-toolbox", target: "_blank", rel: "noopener" }, "GitHub ↗"))),
       dropped),
