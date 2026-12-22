@@ -252,9 +252,6 @@ function home() {
       c.classList.toggle("match", !!pending && okFile);
       if (okText && !c._fav) shown++;
     }
-    const extOk = !q || q.split(/\s+/).every(w => extCard._text.includes(w));
-    extCard.classList.toggle("hide", !extOk);
-    extCard.classList.toggle("dim", !!pending); // files dropped on the home page do not go to an outside website
     $$(".hsec, .hgroup", root).forEach(s => s.classList.toggle("hide", !$$(".hcard:not(.hide)", s).length));
     empty.style.display = shown ? "none" : "";
   };
@@ -273,14 +270,6 @@ function home() {
     filter();
   };
 
-  // an outside website for editing one image: a card like the others, drawn in blue, at the end of the image section
-  const extCard = el("a", { class: "hcard extcard", href: "https://www.photopea.com/", target: "_blank", rel: "noopener", style: { animationDelay: "500ms" } },
-    el("span", { class: "hicon" }, icon("photopea", 60)),
-    el("span", { class: "htitle" }, "Photopea", icon("external", 14)));
-  extCard._text = "photopea photoshop 修圖 編輯 圖片 edit image 外部";
-  const imageSec = section("image", 3);
-  [...imageSec.querySelectorAll(".hgrid")].pop().append(extCard);
-
   root.innerHTML = "";
   root.append(el("div", { class: "home" },
     el("div", { class: "home-hero" },
@@ -290,7 +279,7 @@ function home() {
     favSec,
     section("general", 1),
     section("pdf", 2),
-    imageSec,
+    section("image", 3),
     section("video", 4),
     empty,
     credits()));
@@ -324,8 +313,7 @@ function credits() {
       a("Trystero", "https://github.com/dmotz/trystero", "MIT"),
       a("qrcode-generator", "https://github.com/kazuhikoarase/qrcode-generator", "MIT"),
       a("jsQR", "https://github.com/cozmo/jsQR", "Apache 2.0"),
-      a("JetBrains Mono", "https://www.jetbrains.com/lp/mono/", "OFL"),
-      a("Photopea", "https://www.photopea.com/")),
+      a("JetBrains Mono", "https://www.jetbrains.com/lp/mono/", "OFL")),
     el("p", {}, "Yet Another Toolbox · MIT · ", el("a", { href: "https://github.com/BigBlueW/yet-another-toolbox", target: "_blank", rel: "noopener" }, "GitHub")));
 }
 
