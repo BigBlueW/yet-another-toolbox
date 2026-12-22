@@ -27,13 +27,13 @@ Object.assign(STRINGS.en, {
   "ed.addaudio": "+ Audio track", "ed.addsticker": "+ Sticker track", "ed.nosel": "Nothing selected.",
   "ed.unlink": "Detach audio", "ed.relink": "Link video and audio", "ed.volume": "Volume", "ed.start": "Start", "ed.len": "Length",
   "ed.source": "Source", "ed.x": "Horizontal", "ed.y": "Vertical", "ed.scale": "Size", "ed.rot": "Rotation", "ed.opacity": "Opacity",
-  "ed.nosubs": "No subtitles yet. Press N to add one at the playhead, or import an .srt file.", "ed.size": "Size", "ed.color": "Colour", "ed.bold": "Bold",
-  "ed.outline": "Outline", "ed.outlineColor": "Outline colour", "ed.box": "Background box", "ed.boxColor": "Box colour", "ed.pos": "From the bottom", "ed.font": "Font", "ed.addsubtrack": "+ Subtitle track", "ed.align": "Align", "ed.al.left": "Left", "ed.al.center": "Centre", "ed.al.right": "Right",
+  "ed.nosubs": "No subtitles yet. Press N to add one at the playhead, or import an .srt file.", "ed.size": "Size", "ed.color": "Color", "ed.bold": "Bold",
+  "ed.outline": "Outline", "ed.outlineColor": "Outline color", "ed.box": "Background box", "ed.boxColor": "Box color", "ed.pos": "From the bottom", "ed.font": "Font", "ed.addsubtrack": "+ Subtitle track", "ed.align": "Align", "ed.al.left": "Left", "ed.al.center": "Center", "ed.al.right": "Right",
   "ed.stylenosel": "Select a subtitle first.", "ed.styleall": "Apply to all subtitles", "ed.sharedpos": "Shared position", "ed.ownpos": "Own position", "ed.toshared": "Back to the shared position",
   "ed.crop": "Crop", "ed.cropnone": "Whole picture", "ed.cropfit": "Same as the frame", "ed.cropfree": "Free", "ed.cropreset": "Reset",
   "ed.total": "Length", "ed.canvas": "Frame", "ed.missing": "Missing: add the file with this name again",
   "ed.export.title": "Export", "ed.quality": "Quality",
-  "ed.q.high": "High", "ed.q.normal": "Normal", "ed.q.small": "Small file", "ed.go": "Export", "ed.close": "Close", "ed.peaks": "Analysing the sound…",
+  "ed.q.high": "High", "ed.q.normal": "Normal", "ed.q.small": "Small file", "ed.go": "Export", "ed.close": "Close", "ed.peaks": "Analyzing the sound…",
   "ed.noroom": "No room here", "ed.projmissing": "Please add these files again: ", "ed.volnote": "Above 100% only applies to the export.",
 });
 
@@ -179,7 +179,7 @@ async function tlAddFiles(files) {
     $("#ed-empty").style.display = "none";
     if (!missing) placeNew(m);
     edChanged();
-    analyse(m);
+    analyze(m);
   }
 }
 
@@ -271,7 +271,7 @@ async function previewCopy(m) {
 }
 
 /** Background work per media: send to the server (for export), sound levels for the waveform, thumbnails. */
-async function analyse(m) {
+async function analyze(m) {
   try {
     await upload(m);
     if (m.kind !== "image") {
@@ -563,7 +563,7 @@ function clipMenu(e, c) {
     if (c.crop) items.push({ icon: "undo", label: L({ zh: "取消裁切", en: "Remove the crop" }), fn: () => { pushUndo(); delete c.crop; edChanged(); } });
   }
   if (kind === "sticker") {
-    items.push({ icon: "crop", label: L({ zh: "放到正中間", en: "Centre" }), fn: () => { pushUndo(); c.x = 0.5; c.y = 0.5; edChanged(); } });
+    items.push({ icon: "crop", label: L({ zh: "放到正中間", en: "Center" }), fn: () => { pushUndo(); c.x = 0.5; c.y = 0.5; edChanged(); } });
     if (c.rot) items.push({ icon: "rotateCcw", label: L({ zh: "取消旋轉", en: "Reset rotation" }), fn: () => { pushUndo(); c.rot = 0; edChanged(); } });
     if (m && m.w) items.push({ icon: "resize", label: L({ zh: "填滿畫面", en: "Fill the frame" }), fn: () => {
       pushUndo(); c.x = 0.5; c.y = 0.5; c.rot = 0;
@@ -578,7 +578,7 @@ function clipMenu(e, c) {
     } });
     items.push({ icon: "text", label: t("ed.tab.style"), fn: () => edSide("style") });
     if (c.pos) items.push({ icon: "undo", label: t("ed.toshared"), fn: () => { pushUndo(); delete c.pos; edChanged(); } });
-    items.push({ icon: "crop", label: L({ zh: "放到正中間", en: "Centre" }), fn: () => { pushUndo(); c.pos = { x: 0.5 + (ALIGN_OFF[subStyle(c).align] - 0.5) * ((PV.subs.find(b => b.id === c.id) || {}).wf || 0), y: 0.5 }; edChanged(); } });
+    items.push({ icon: "crop", label: L({ zh: "放到正中間", en: "Center" }), fn: () => { pushUndo(); c.pos = { x: 0.5 + (ALIGN_OFF[subStyle(c).align] - 0.5) * ((PV.subs.find(b => b.id === c.id) || {}).wf || 0), y: 0.5 }; edChanged(); } });
     items.push("-");
     items.push({ icon: "copy", label: L({ zh: "複製樣式", en: "Copy the style" }), fn: () => { STYLE_CLIP = ownStyle(c); } });
     if (STYLE_CLIP) items.push({ icon: "wand", label: L({ zh: "貼上樣式", en: "Paste the style" }), fn: () => {
@@ -821,7 +821,7 @@ function drawPreview(vc) {
 }
 
 /** Where a subtitle goes on canvas c (k: canvas pixels per frame pixel). With its own position (pos: fractions of the
- * frame) the point is the middle of its left edge, centre or right edge, by its alignment; otherwise it sits at the
+ * frame) the point is the middle of its left edge, center or right edge, by its alignment; otherwise it sits at the
  * shared distance from the bottom. Sets g.font. */
 function subLayout(g, sub, c, k) {
   const st = subStyle(sub), f = TL.canvas.h / 1080 * k, al = st.align in ALIGN_OFF ? st.align : "center";
@@ -1256,7 +1256,7 @@ function edSide(k) {
 
 function edRenderAll() { edRenderBin(); edRenderSide(); TL.dirty = true; }
 
-/** A labelled slider with a number box; one undo step per drag. */
+/** A labeled slider with a number box; one undo step per drag. */
 function slider(label, value, min, max, step, unit, onInput) {
   const num = el("input", { type: "number", value: Math.round(value * 100) / 100, min, max, step, class: "tiny" });
   const r = el("input", { type: "range", value, min, max, step });
@@ -1406,7 +1406,7 @@ function renderStyle() {
     if (subs.length > 1) p.append(el("p", { class: "count" }, t("selected", { n: subs.length })));
     const st = subStyle(subs[0]);
     const opts = { bold: st.bold, color: st.color, outlineColor: st.outlineColor, box: st.box, boxColor: st.boxColor };
-    // colours show on the preview while the picker is open, and count as one undo step when it closes
+    // colors show on the preview while the picker is open, and count as one undo step when it closes
     let before = null;
     const live = key => v => { if (!before) before = snapshot(); setSubLook(subs, { [key]: v }); TL.dirty = true; };
     p.append(optionsPanel([

@@ -188,7 +188,7 @@ function mdContextMenu(vd, pre, e) {
       !head && { icon: "minus", label: L({ zh: "刪除這一列", en: "Delete row" }), fn: op(() => MDT_OPS.delRow(table, ri)) },
       nCols > 1 && { icon: "minus", label: L({ zh: "刪除這一欄", en: "Delete column" }), fn: op(() => MDT_OPS.delCol(table, ci)) },
       { row: el("div", { class: "md-ctxrow" },
-        ...[["alignL", "left", { zh: "靠左", en: "Align left" }], ["alignC", "center", { zh: "置中", en: "Align centre" }], ["alignR", "right", { zh: "靠右", en: "Align right" }]].map(([ic, a, lab]) =>
+        ...[["alignL", "left", { zh: "靠左", en: "Align left" }], ["alignC", "center", { zh: "置中", en: "Align center" }], ["alignR", "right", { zh: "靠右", en: "Align right" }]].map(([ic, a, lab]) =>
           el("button", { title: L(lab), onclick: () => { closeMenu(); op(() => MDT_OPS.align(table, ci, a))(); } }, icon(ic, 16)))) },
       { icon: "trash", label: L({ zh: "刪除表格", en: "Delete table" }), fn: run(() => mdDeleteTable(pre, table)) },
       "-");
@@ -267,7 +267,7 @@ function mdSetupExtras(vd, vdEl, host) {
 
 // ---------------------------------------------------------------- PDF export
 
-/** Renders the Markdown (maths and code colours included) into a hidden frame and opens the browser's print window; "Save as PDF" there keeps the text selectable. */
+/** Renders the Markdown (math and code colors included) into a hidden frame and opens the browser's print window; "Save as PDF" there keeps the text selectable. */
 async function mdExportPdf(md, name) {
   await loadVditor();
   const holder = el("div", { class: "vditor-reset", style: { position: "fixed", left: "-99999px", top: "0", width: "780px" } });

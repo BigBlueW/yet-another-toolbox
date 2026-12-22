@@ -12,7 +12,7 @@ function shownToPdf(page, cx, cy) {
   return { x: x + box.x, y: y + box.y, r };
 }
 
-/** Where to draw something w x h (as shown) so that its top-left corner is at shown point (x, y); `turn`: degrees it is turned clockwise about its centre. */
+/** Where to draw something w x h (as shown) so that its top-left corner is at shown point (x, y); `turn`: degrees it is turned clockwise about its center. */
 function placeShown(page, x, y, w, h, turn) {
   const p = shownToPdf(page, x + w / 2, y + h / 2), a = (p.r - (turn || 0)) * Math.PI / 180;
   return { x: p.x - (w / 2 * Math.cos(a) - h / 2 * Math.sin(a)), y: p.y - (w / 2 * Math.sin(a) + h / 2 * Math.cos(a)), width: w, height: h, rotate: degrees(p.r - (turn || 0)) };
@@ -144,7 +144,7 @@ function signaturePad() {
       if (keep.checked) await Stickers.add(new File([result], L({ zh: "簽名", en: "signature" }) + ".png", { type: "image/png" }), { kind: "sign" });
       d.close();
     };
-    // three usual inks, or any colour from the picker
+    // three usual inks, or any color from the picker
     const pick = colorPicker(color, null, v => { color = v; $$("button", seg).forEach(b => b.classList.remove("on")); });
     const seg = el("div", { class: "seg" }, [["#1d2a4a", { zh: "深藍", en: "Navy" }], ["#111111", { zh: "黑", en: "Black" }], ["#1f4fb5", { zh: "藍", en: "Blue" }]].map(([v, lab], i) =>
       el("button", { class: i ? "" : "on", onclick: e => { color = v; pick.setValue(v); $$("button", seg).forEach(b => b.classList.toggle("on", b === e.currentTarget)); } }, L(lab))));
@@ -394,7 +394,7 @@ function redactor(tool) {
     };
     /**
      * Finds text on every page. PDF text often comes in pieces (one per character) and with look-alike characters
-     * (such as the Kangxi radical "⾏" for "行"), so pieces are joined, spaces ignored and characters normalised first.
+     * (such as the Kangxi radical "⾏" for "行"), so pieces are joined, spaces ignored and characters normalized first.
      */
     const search = q => {
       const norm = x => x.normalize("NFKC").toLowerCase();

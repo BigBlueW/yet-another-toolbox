@@ -362,7 +362,7 @@ function editCore(cfg) {
     add(it, sf);
     return { it, move: (x, y, ev) => { set(...square(x, y, ev)); place(it); }, tap: () => { set(Math.min(W, px + W * 0.2), Math.min(H, py + H * 0.14)); place(it); } };
   };
-  /** Text: at a point (its centre, or its left middle with `left`), or in the middle of the surface. */
+  /** Text: at a point (its center, or its left middle with `left`), or in the middle of the surface. */
   const addText = (sf, at, left) => {
     sf = sf || cfg.defaultSurface();
     if (!sf) return;
@@ -443,16 +443,16 @@ function editCore(cfg) {
     const x = st.sel && byId(st.sel), type = x ? x.type : st.tool;
     props.replaceChildren();
     if (!type) return;
-    const color = { key: "color", type: "color", label: { zh: "顏色", en: "Colour" } };
+    const color = { key: "color", type: "color", label: { zh: "顏色", en: "Color" } };
     const lw = { key: "lw", type: "number", label: { zh: "線的粗細", en: "Stroke width" }, min: 1, max: 500, unit: cfg.unit };
     const rot = { key: "rot", type: "number", label: { zh: "旋轉", en: "Rotation" }, min: -360, max: 360, unit: "°" };
     let schema = [];
     if (type === "text") schema = [{ key: "size", type: "number", label: { zh: "字的大小", en: "Font size" }, min: 4, max: cfg.maxSize || 2000, unit: cfg.unit }, color, { key: "bold", type: "check", label: { zh: "粗體", en: "Bold" } }];
     else if (type === "mosaic" || type === "blur") schema = [{ key: "strength", type: "spectrum", label: { zh: "強度", en: "Strength" }, min: 1, max: 100, marks: [10, 30, 60, 100], ends: [{ zh: "輕微", en: "Light" }, { zh: "強烈", en: "Strong" }] }];
     else if (type === "rect" || type === "ellipse") schema = [
-      { ...color, label: { zh: "線的顏色", en: "Line colour" } }, { ...lw, min: 0, zero: { zh: "無", en: "None" } },
+      { ...color, label: { zh: "線的顏色", en: "Line color" } }, { ...lw, min: 0, zero: { zh: "無", en: "None" } },
       { key: "fill", type: "check", label: { zh: "填色", en: "Fill" } },
-      { key: "fillColor", type: "color", label: { zh: "填色的顏色", en: "Fill colour" }, show: o => o.fill },
+      { key: "fillColor", type: "color", label: { zh: "填色的顏色", en: "Fill color" }, show: o => o.fill },
       { key: "fillA", type: "spectrum", alpha: o => o.fillColor, label: { zh: "填色不透明度", en: "Fill opacity" }, min: 5, max: 100, marks: [25, 50, 75, 100], ends: [{ zh: "透明", en: "Clear" }, { zh: "不透明", en: "Solid" }], show: o => o.fill }];
     else if (type === "arrow" || type === "pen") schema = [color, lw];
     else if (x && x.svg) schema = [color];
@@ -537,7 +537,7 @@ function editCore(cfg) {
   document.addEventListener("pointerdown", outside, true);
 
   // ---------------------------------------------------------------- saving
-  /** Draws an item (turned about its centre) on a canvas in the item's units. Call `ready()` first. */
+  /** Draws an item (turned about its center) on a canvas in the item's units. Call `ready()` first. */
   const drawItem = (g, it) => {
     g.save();
     g.translate(it.x + it.w / 2, it.y + it.h / 2);

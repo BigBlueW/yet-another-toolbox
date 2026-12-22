@@ -39,6 +39,7 @@ let LANG = localStorage.getItem("yatb.lang") || (navigator.language.startsWith("
 function t(key, vars) {
   let s = (STRINGS[LANG] && STRINGS[LANG][key]) || STRINGS.en[key] || key;
   if (vars) for (const k in vars) s = s.replace("{" + k + "}", vars[k]);
+  if (LANG === "en" && vars && vars.n === 1) s = s.replace(/^1 (page|file)s\b/, "1 $1");
   return s;
 }
 

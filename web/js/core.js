@@ -238,7 +238,7 @@ const API = {
       onProgress && onProgress(s.progress, s);
       if (s.state === "done") return s.outputs;
       if (s.state === "error") throw new Error(s.error);
-      if (s.state === "cancelled") throw new Error(L({ zh: "已取消", en: "Cancelled" }));
+      if (s.state === "cancelled") throw new Error(L({ zh: "已取消", en: "Canceled" }));
     }
   },
 };
@@ -744,14 +744,14 @@ function optionsPanel(schema, opts, onChange) {
       if (o.unit) box2.append(el("span", { class: "unit" }, o.unit));
       return box2;
     }
-    if (o.type === "spectrum") { // a slider over a colour band, with the usual values marked on it
+    if (o.type === "spectrum") { // a slider over a color band, with the usual values marked on it
       const lo = o.min, hi = o.max, pos = v => ((v - lo) / (hi - lo) * 100) + "%";
       const num = el("input", { type: "number", min: lo, max: hi, step: o.step || 1, value: opts[o.key] });
       const r = el("input", { type: "range", min: lo, max: hi, step: o.step || 1, value: opts[o.key] });
       const put = v => { v = Math.max(lo, Math.min(hi, v)); r.value = num.value = v; set(o, v); };
       r.oninput = () => put(+r.value);
       num.oninput = () => { const v = parseFloat(num.value); if (isFinite(v)) put(v); };
-      // opacity: the band goes from see-through (a checkerboard) to the colour itself, which may be another option
+      // opacity: the band goes from see-through (a checkerboard) to the color itself, which may be another option
       if (o.alpha) {
         const paint = () => { const c = typeof o.alpha === "function" ? o.alpha(opts) : "#24211c"; r.style.background = `linear-gradient(90deg, transparent, ${c}), repeating-conic-gradient(#d8d2c4 0 25%, #fffdf7 0 50%) 0 0 / 8px 8px`; };
         paint();
@@ -840,8 +840,8 @@ function cropBox(bmp, { ratio = null, rect = null, onChange, grid = null, size =
   c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
   const box = el("div", { class: "crop-frame" }, ...["nw", "ne", "sw", "se"].map(h => el("span", { class: "crop-h " + h, "data-h": h })));
   const wrap = el("div", { class: "crop-wrap", style: { width: c.width + "px", height: c.height + "px" } }, c, box);
-  const centred = q => { let w = W, h = W / q; if (h > H) { h = H; w = H * q; } return { x: (W - w) / 2, y: (H - h) / 2, w, h }; };
-  let r = rect ? { ...rect } : ratio ? centred(ratio) : { x: 0, y: 0, w: W, h: H };
+  const centered = q => { let w = W, h = W / q; if (h > H) { h = H; w = H * q; } return { x: (W - w) / 2, y: (H - h) / 2, w, h }; };
+  let r = rect ? { ...rect } : ratio ? centered(ratio) : { x: 0, y: 0, w: W, h: H };
   const draw = () => {
     Object.assign(box.style, { left: r.x * k + "px", top: r.y * k + "px", width: r.w * k + "px", height: r.h * k + "px" });
     if (grid) {
@@ -876,12 +876,12 @@ function cropBox(bmp, { ratio = null, rect = null, onChange, grid = null, size =
   });
   draw();
   wrap.rect = () => ({ ...r });
-  wrap.setRatio = q => { ratio = q; r = q ? centred(q) : { x: 0, y: 0, w: W, h: H }; draw(); };
+  wrap.setRatio = q => { ratio = q; r = q ? centered(q) : { x: 0, y: 0, w: W, h: H }; draw(); };
   wrap.setGrid = g => { grid = g; draw(); };
   return wrap;
 }
 
-// ---------------------------------------------------------------- colour picker
+// ---------------------------------------------------------------- color picker
 
 const hexOk = v => /^#?[0-9a-f]{6}$/i.test(v) || /^#?[0-9a-f]{3}$/i.test(v);
 function hexToRgb(h) {
@@ -902,8 +902,8 @@ function hsvToRgb(h, s, v) {
   return [f(5) * 255, f(3) * 255, f(1) * 255];
 }
 
-/** The colour of the page at a point: from a picture, a canvas or a video under it, else the background. Null if it cannot be read. */
-function colourAt(x, y) {
+/** The color of the page at a point: from a picture, a canvas or a video under it, else the background. Null if it cannot be read. */
+function colorAt(x, y) {
   const hexOf = (r, g, b) => rgbToHex(r, g, b);
   for (const n of document.elementsFromPoint(x, y)) {
     if (n.closest && n.closest(".pickveil")) continue;
@@ -940,17 +940,17 @@ function colourAt(x, y) {
   return null;
 }
 
-/** Where the browser has no eyedropper (phones): the next tap on the page gives its colour; Esc or a second tap on the note cancels. */
+/** Where the browser has no eyedropper (phones): the next tap on the page gives its color; Esc or a second tap on the note cancels. */
 function pickFromPage() {
   return new Promise(resolve => {
-    const veil = el("div", { class: "pickveil" }, el("div", { class: "pickveil-note" }, icon("pipette", 16), L({ zh: "點一下要吸的顏色", en: "Tap the colour to pick" })));
+    const veil = el("div", { class: "pickveil" }, el("div", { class: "pickveil-note" }, icon("pipette", 16), L({ zh: "點一下要吸的顏色", en: "Tap the color to pick" })));
     const done = v => { veil.remove(); document.removeEventListener("keydown", esc, true); resolve(v); };
     const esc = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(null); } };
     veil.addEventListener("pointerdown", e => {
       e.preventDefault();
       if (e.target.closest(".pickveil-note")) return done(null);
-      const v = colourAt(e.clientX, e.clientY);
-      if (!v) toast(L({ zh: "顏色無法辨識", en: "Could not read the colour there" }));
+      const v = colorAt(e.clientX, e.clientY);
+      if (!v) toast(L({ zh: "顏色無法辨識", en: "Could not read the color there" }));
       done(v);
     });
     document.addEventListener("keydown", esc, true);
@@ -959,8 +959,8 @@ function pickFromPage() {
 }
 
 /**
- * A colour swatch. Hovering it (or tapping, on touch) opens a panel: saturation/brightness square, hue bar,
- * R G B and hex boxes, and an eyedropper where the browser has one. live(hex) while dragging; change(hex) when a colour is set.
+ * A color swatch. Hovering it (or tapping, on touch) opens a panel: saturation/brightness square, hue bar,
+ * R G B and hex boxes, and an eyedropper where the browser has one. live(hex) while dragging; change(hex) when a color is set.
  */
 function colorPicker(value, live, change) {
   let hex = hexOk(value) ? (value[0] === "#" ? value : "#" + value).toLowerCase() : "#000000";
@@ -972,7 +972,7 @@ function colorPicker(value, live, change) {
     sw.firstChild.style.background = hex; sw.title = hex;
     live && live(hex);
     clearTimeout(setTimer);
-    // while dragging the colour is set a few times a second; at the end it is set at once
+    // while dragging the color is set a few times a second; at the end it is set at once
     if (final) change(hex); else setTimer = setTimeout(() => change(hex), 120);
   };
   const fromHsv = final => { hex = rgbToHex(...hsvToRgb(h, s, v)); sync(); emit(final); };
@@ -1065,7 +1065,7 @@ function colorPicker(value, live, change) {
   sw.addEventListener("pointerenter", () => gone.observe(document.body, { childList: true, subtree: true }), { once: true });
   const wrap = el("span", { class: "cpick" }, sw);
   // the eyedropper sits beside the swatch; where the browser has none (phones), a tap on the page picks from it
-  wrap.append(el("button", { type: "button", class: "btn icon ghost cp-drop", title: L({ zh: "從畫面吸色", en: "Pick a colour from the screen" }), onclick: async () => {
+  wrap.append(el("button", { type: "button", class: "btn icon ghost cp-drop", title: L({ zh: "從畫面吸色", en: "Pick a color from the screen" }), onclick: async () => {
     close();
     if (window.EyeDropper) { try { const r = await new EyeDropper().open(); fromHex(r.sRGBHex, true); } catch (e) { /* cancelled */ } return; }
     const got = await pickFromPage();
@@ -1264,7 +1264,7 @@ function showResults(box, outs, inputSize) {
   box.innerHTML = "";
   if (outs.length > 1) {
     // several files: one button for all of them (the browser may ask once whether to allow several downloads)
-    box.append(el("div", { class: "res-all" }, el("span", { class: "count" }, outs.length + L({ zh: " 個檔案", en: " files" })),
+    box.append(el("div", { class: "res-all" }, el("span", { class: "count" }, outs.length + L({ zh: " 個檔案", en: outs.length === 1 ? " file" : " files" })),
       btn("download", L({ zh: "全部下載", en: "Download all" }), async () => {
         for (const o of outs) {
           saveBlob(o.blob || await (await fetch(API.fileUrl(o.id))).blob(), o.name);
@@ -1479,7 +1479,7 @@ const SHORTCUTS = {
     ["R", { zh: "向左轉", en: "Rotate left" }], ["Shift+R", { zh: "向右轉", en: "Rotate right" }],
     ["Ctrl+Z", { zh: "復原", en: "Undo" }], ["Ctrl+Shift+Z / Ctrl+Y", { zh: "重做", en: "Redo" }], ["@right", { zh: "頁面選單", en: "Page menu" }]],
   split: [["Shift+@click", { zh: "連續多選", en: "Select a range" }], ["Ctrl+@click", { zh: "加選", en: "Add to the selection" }]],
-  crop: [["Shift+@drag", { zh: "以中心縮放", en: "Resize from the centre" }]],
+  crop: [["Shift+@drag", { zh: "以中心縮放", en: "Resize from the center" }]],
   pdfedit: "draw", annotate: "draw",
   redact: [["Delete", { zh: "刪除選取的框", en: "Delete the selected box" }], ["Ctrl+Z", { zh: "復原", en: "Undo" }]],
   photosheet: [["Alt+@drag", { zh: "移動時不吸附", en: "Move without snapping" }]],

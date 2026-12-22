@@ -149,7 +149,7 @@ input[type=text], input[type=number], input[type=password], select, textarea {
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(36, 80, 140, .12); }
 input[type=number] { max-width: 120px; }
 input[type=color] { width: 54px; height: 30px; border: 1.5px solid var(--rule); border-radius: 6px; background: var(--white); padding: 2px; }
-/* colour picker: a swatch, and a panel that opens on hover (tap on touch) */
+/* color picker: a swatch, and a panel that opens on hover (tap on touch) */
 .cswatch { width: 54px; height: 30px; border: 1.5px solid var(--rule); border-radius: 6px; background: var(--white); padding: 3px; display: inline-flex; }
 .cswatch > span { flex: 1; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
 .cpop { position: fixed; z-index: 400; width: 236px; background: var(--white); border: 1.5px solid var(--rule); border-radius: 8px; box-shadow: 4px 6px 0 var(--shade); padding: 10px; display: flex; flex-direction: column; gap: 9px; font-family: var(--mono); font-size: 12px; }
@@ -189,7 +189,7 @@ input.short { width: 120px; padding: 2px 6px; }
 .tag { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; color: var(--red); border: 1.5px solid var(--red); border-radius: 4px; padding: 0 6px; transform: rotate(-2deg); }
 .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; }
 .toolbar .tsep { width: 2px; height: 22px; background: var(--rule); margin: 0 4px; filter: url(#skv); }
-.sticky { position: sticky; top: -26px; z-index: 5; background: var(--paper); margin: -6px -10px 8px; padding: 6px 10px 0; box-shadow: 0 8px 10px -10px rgba(37, 34, 29, .25); }
+.stickbar { position: sticky; top: -26px; z-index: 5; background: var(--paper); margin: -6px -10px 8px; padding: 6px 10px 0; box-shadow: 0 8px 10px -10px rgba(37, 34, 29, .25); }
 .quick { font-size: 14px; color: var(--ink-2); }
 .qgroup { display: inline-flex; align-items: center; gap: 7px; padding: 4px 6px 4px 12px; background: rgba(255, 253, 247, .7); border: 1.5px solid var(--rule); border-radius: 8px; }
 .qgroup:has(> .btn:only-child) { padding: 4px 6px; }
@@ -321,7 +321,7 @@ body.dragging .phover { display: none; }
 .notice b { font-weight: 600; }
 .notice a { display: inline-block; margin-top: 6px; text-decoration: none; padding-bottom: 3px; background: var(--wave-red) repeat-x 0 100%; color: var(--ink); }
 .notice.locked-note { background: rgba(139, 130, 114, .1); border-left-color: var(--ink-3); color: var(--ink-2); }
-/* tools that cannot run here: crossed out in grey */
+/* tools that cannot run here: crossed out in gray */
 .toc button.locked span { color: var(--ink-3); text-decoration: line-through; text-decoration-color: rgba(139, 130, 114, .7); }
 .toc button.locked .ic { color: var(--ink-3); opacity: .8; }
 .toc button.locked .ic:last-child { margin-left: auto; }
@@ -368,7 +368,7 @@ body.dragging .phover { display: none; }
 .hcard.dim { opacity: .35; filter: grayscale(1); }
 .hcard.match { border-color: var(--red); box-shadow: 0 0 0 2px rgba(178, 58, 42, .25), 3px 4px 0 var(--shade); }
 .home-empty { font-family: var(--kai); font-size: 20px; color: var(--ink-3); }
-/* a card that leads to an outside website (Photopea): in its own colour, with its own mark */
+/* a card that leads to an outside website (Photopea): in its own color, with its own mark */
 a.hcard { text-decoration: none; color: inherit; }
 .hcard.extcard { --pp: #26a397; border-color: color-mix(in srgb, var(--pp) 65%, transparent); }
 .hcard.extcard .hicon { color: #fff; background: var(--pp); border-radius: 11px; overflow: hidden; }
@@ -472,7 +472,7 @@ dialog h3 { font-size: 24px; font-weight: 900; margin-bottom: 8px; }
   header.top { gap: 14px; padding: 12px 14px; flex-wrap: wrap; }
 }
 
-/* ---------------------------------------------------------------- favourites, sections */
+/* ---------------------------------------------------------------- favorites, sections */
 .hcard { position: relative; }
 .hstar { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--ink-3); opacity: 0; transition: opacity .2s, color .2s, transform .2s var(--ease); cursor: pointer; }
 .hcard:hover .hstar, .hstar:focus-visible { opacity: 1; }
@@ -770,7 +770,7 @@ dialog { min-width: min(400px, calc(100vw - 24px)); max-width: min(560px, calc(1
   .stage-title { font-size: 24px; }
   .xf-stage .stage-title { font-size: 22px; }
   #dropveil > div { font-size: 22px; padding: 32px 36px; }
-  .sticky { position: static; margin: 0 0 8px; padding: 0; box-shadow: none; }
+  .stickbar { position: static; margin: 0 0 8px; padding: 0; box-shadow: none; }
   .home { padding: 14px 16px 0; }
   .home::before { display: none; }
   .home-hero, .home > .credits, .home-empty { margin-left: 0; }
@@ -993,12 +993,12 @@ dialog.modal.fontmodal { max-width: min(620px, calc(100vw - 24px)); width: 620px
 .pvgrid.big .pv img { max-width: 100%; max-height: none; width: 100%; }
 /* the lock: highlighted when on, without the ring of picked tools */
 .addrow .eclock.on { box-shadow: none; }
-/* transparent parts of pictures show the usual grey and white squares */
+/* transparent parts of pictures show the usual gray and white squares */
 .livepv canvas, .livepv img, .res-thumb .thumbimg, .cbimg, .fthumb img, .anbase {
   background: repeating-conic-gradient(#d6d6d6 0 25%, #fff 0 50%) 0 0 / 16px 16px;
 }
 .ps-cell.overlap { outline: 2px solid var(--red); outline-offset: -1px; }
-/* tapping the page to pick a colour (browsers without an eyedropper) */
+/* tapping the page to pick a color (browsers without an eyedropper) */
 .pickveil { position: fixed; inset: 0; z-index: 10000; cursor: crosshair; touch-action: none; }
 .pickveil-note { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
   padding: 8px 14px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }

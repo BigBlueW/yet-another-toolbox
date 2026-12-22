@@ -66,12 +66,12 @@ M("imgsplit").mount = simpleTool(M("imgsplit"), {
 
 const SHEET_PAPERS = ["in4x6", "in3x5", "in5x7", "a4p", "ltp"];
 const SHEET_SIZES = ["id1", "id2", "us2", "in3x5", "in4x6", "in5x7"];
-/** A preset (or own size) in millimetres as [w, h]; null when it is not a physical size. */
+/** A preset (or own size) in millimeters as [w, h]; null when it is not a physical size. */
 const mmOf = id => { const r = ratioPreset(id); return r && r.mm ? [r.w, r.h] : null; };
 
 /**
  * Where the photos go on a sheet W x H (mm): fixed copies first, then photos set to "fill" take turns until the sheet is
- * full. Rows from the top left, the whole block centred. photos: [{w, h, copies}] (copies 0 = fill). Returns [{p, x, y, w, h}].
+ * full. Rows from the top left, the whole block centered. photos: [{w, h, copies}] (copies 0 = fill). Returns [{p, x, y, w, h}].
  */
 function sheetLayout(W, H, photos, margin, gap) {
   const pack = list => {
@@ -99,7 +99,7 @@ function sheetLayout(W, H, photos, margin, gap) {
     }
   }
   if (!best.length) return [];
-  // centre the block on the sheet
+  // center the block on the sheet
   const x1 = Math.max(...best.map(c => c.x + c.w)), y1 = Math.max(...best.map(c => c.y + c.h));
   const dx = (W - x1 - margin) / 2, dy = (H - y1 - margin) / 2;
   return best.map(c => ({ ...c, x: c.x + dx, y: c.y + dy }));
@@ -115,10 +115,10 @@ M("photosheet").mount = (body, incoming) => {
   const work = el("div", { class: "work" }), results = el("div", { class: "results" });
   const sheetBox = el("div", { class: "ps-sheetbox" }), listBox = el("div", { class: "ps-list" }), countLbl = el("span", { class: "count" });
 
-  const centred = (bmp, q) => { let w = bmp.width, h = w / q; if (h > bmp.height) { h = bmp.height; w = h * q; } return { x: (bmp.width - w) / 2, y: (bmp.height - h) / 2, w, h }; };
+  const centered = (bmp, q) => { let w = bmp.width, h = w / q; if (h > bmp.height) { h = bmp.height; w = h * q; } return { x: (bmp.width - w) / 2, y: (bmp.height - h) / 2, w, h }; };
   const sizeOf = ph => mmOf(ph.size) || mmOf("id2");
   /** The part of the photo used: picked in the crop dialog, or the largest part in the middle at the photo size's shape. */
-  const cropFor = ph => { const [w, h] = sizeOf(ph), q = w / h; return ph.crop && Math.abs(ph.cropQ - q) < 1e-3 ? ph.crop : centred(ph.bmp, q); };
+  const cropFor = ph => { const [w, h] = sizeOf(ph), q = w / h; return ph.crop && Math.abs(ph.cropQ - q) < 1e-3 ? ph.crop : centered(ph.bmp, q); };
 
   // ---------------------------------------------------------------- layout
   const relayout = () => {
@@ -167,7 +167,7 @@ M("photosheet").mount = (body, incoming) => {
           const m = st.moved[i];
           m.x = Math.max(0, Math.min(st.W - m.w, x0 + (ev.clientX - sx) / k));
           m.y = Math.max(0, Math.min(st.H - m.h, y0 + (ev.clientY - sy) / k));
-          if (!ev.altKey) snap(m, i, 8 / k); // a light pull towards the other photos and the margins (Alt: none)
+          if (!ev.altKey) snap(m, i, 8 / k); // a light pull toward the other photos and the margins (Alt: none)
           cell.style.left = m.x * k + "px"; cell.style.top = m.y * k + "px";
           markOverlaps(sheet);
         };
@@ -256,7 +256,7 @@ M("photosheet").mount = (body, incoming) => {
       const ph = st.photos[cell.p], r = cropFor(ph);
       g.drawImage(ph.bmp, r.x, r.y, r.w, r.h, cell.x * ppm, cell.y * ppm, cell.w * ppm, cell.h * ppm);
     }
-    if (opts.cut) { // thin grey lines around each photo, to cut along
+    if (opts.cut) { // thin gray lines around each photo, to cut along
       g.strokeStyle = "#b8b8b8"; g.lineWidth = Math.max(1, 0.12 * ppm);
       for (const cell of cells) g.strokeRect(cell.x * ppm, cell.y * ppm, cell.w * ppm, cell.h * ppm);
     }

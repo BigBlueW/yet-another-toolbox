@@ -150,7 +150,7 @@ const App = {
   },
 };
 
-// ---------------------------------------------------------------- favourites (kept in this browser)
+// ---------------------------------------------------------------- favorites (kept in this browser)
 
 const Favs = {
   get() {
@@ -180,7 +180,7 @@ function home() {
   const card = (tab, tool, n, inFavs) => {
     const locked = isLocked(tool), key = tab + "/" + tool.id;
     const fav = Favs.get().includes(key);
-    const star = el("span", { class: "hstar nodrag" + (fav ? " on" : ""), role: "button", title: L(fav ? { zh: "從我的最愛移除", en: "Remove from favourites" } : { zh: "加到我的最愛", en: "Add to favourites" }),
+    const star = el("span", { class: "hstar nodrag" + (fav ? " on" : ""), role: "button", title: L(fav ? { zh: "從我的最愛移除", en: "Remove from favorites" } : { zh: "加到我的最愛", en: "Add to favorites" }),
       onclick: e => { e.stopPropagation(); Favs.toggle(key); drawFavs(); syncStars(); } }, icon("star", 17));
     const c = el("button", { class: "hcard" + (locked ? " locked" : ""), title: locked ? t("locked") : null, style: { animationDelay: Math.min(n * 30, 500) + "ms" }, onclick: () => {
       if (performance.now() - (SortList.lastDrop || 0) < 300) return; // the click that ends a drag does not open the tool
@@ -200,14 +200,14 @@ function home() {
     for (const c of cards) {
       const on = f.includes(c._key), s = c.querySelector(".hstar");
       s.classList.toggle("on", on);
-      s.title = L(on ? { zh: "從我的最愛移除", en: "Remove from favourites" } : { zh: "加到我的最愛", en: "Add to favourites" });
+      s.title = L(on ? { zh: "從我的最愛移除", en: "Remove from favorites" } : { zh: "加到我的最愛", en: "Add to favorites" });
     }
   };
 
-  // my favourites: drag to reorder; the section is not shown while it is empty
+  // my favorites: drag to reorder; the section is not shown while it is empty
   const favNodes = new Map();
   const favGrid = el("div", { class: "hgrid favgrid" });
-  const favSec = el("section", { class: "hsec favsec" }, el("h3", {}, L({ zh: "我的最愛", en: "Favourites" })), favGrid);
+  const favSec = el("section", { class: "hsec favsec" }, el("h3", {}, L({ zh: "我的最愛", en: "Favorites" })), favGrid);
   const favList = new SortList(favGrid, {
     group: "favs",
     node: k => {

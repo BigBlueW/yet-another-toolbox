@@ -510,7 +510,7 @@ def t_video_proxy(job, inp, o):
     return [out]
 
 
-def ass_colour(hex_rgb, alpha=0.0):
+def ass_color(hex_rgb, alpha=0.0):
     """#rrggbb -> ASS &HAABBGGRR (alpha 0 = opaque)."""
     h = re.sub(r"[^0-9a-fA-F]", "", str(hex_rgb or ""))[:6].ljust(6, "0")
     return "&H%02X%s%s%s" % (int(max(0, min(1, alpha)) * 255), h[4:6], h[2:4], h[0:2])
@@ -556,7 +556,7 @@ def write_ass(subs, style, w, h, path):
     style: the shared settings (fontLatin / fontCjk, the font pair: each line is split into runs that use one or the
     other; marginV / marginH, the shared place; and the look of subtitles without one of their own).
     Each sub may have st (its look: size, color, bold, outline, outlineColor, box, boxColor, align left|center|right),
-    pos {x, y} (its own place, fractions of the frame: the middle of its left edge, centre or right edge, by align)
+    pos {x, y} (its own place, fractions of the frame: the middle of its left edge, center or right edge, by align)
     and layer (higher is on top)."""
     cjk = ass_font(style.get("fontCjk"), "Noto Sans CJK TC")
     latin = ass_font(style.get("fontLatin"), cjk)
@@ -569,9 +569,9 @@ def write_ass(subs, style, w, h, path):
         box = bool(st.get("box"))
         outline = num(st.get("outline"), 0, 20, 3)
         align = {"left": 1, "right": 3}.get(st.get("align"), 2)
-        fields = [latin, round(size), ass_colour(st.get("color", "#ffffff")), ass_colour(st.get("color", "#ffffff")),
-                  ass_colour(st.get("boxColor", "#000000"), 0.4) if box else ass_colour(st.get("outlineColor", "#000000")),
-                  ass_colour(st.get("boxColor", "#000000"), 0.4) if box else ass_colour("#000000", 0.5),
+        fields = [latin, round(size), ass_color(st.get("color", "#ffffff")), ass_color(st.get("color", "#ffffff")),
+                  ass_color(st.get("boxColor", "#000000"), 0.4) if box else ass_color(st.get("outlineColor", "#000000")),
+                  ass_color(st.get("boxColor", "#000000"), 0.4) if box else ass_color("#000000", 0.5),
                   -1 if st.get("bold") else 0, 0, 0, 0, 100, 100, 0, 0, 3 if box else 1,
                   round(size * 0.18) if box else outline, 0, align, margin_h, margin_h, margin_v, 1]
         key = tuple(fields)
@@ -608,7 +608,7 @@ def t_timeline_export(job, inp, o):
     o.canvas {w, h, fps}; o.total (seconds); o.video [{media, in, out, start, crop}] (one track, no overlaps;
     crop {x, y, w, h}: the part of the picture kept, as fractions of it);
     o.audio [{media, in, out, start, volume}]; o.stickers [{media, start, end, x, y, scale, rot, opacity}]
-    (x, y: centre as a fraction of the frame, scale: width as a fraction of the frame width);
+    (x, y: center as a fraction of the frame, scale: width as a fraction of the frame width);
     o.subs [{start, end, text}] with o.style; o.format mp4 | mp3; o.crf.
     """
     cw = int(num(o.get("canvas", {}).get("w"), 16, 7680, 1920)) // 2 * 2
@@ -1268,7 +1268,7 @@ def main():
     port = free_port(args.port, host)
     if port != args.port:
         print(f"Port {args.port} is in use (is the toolbox already running?), so this one uses {port}. "
-              "Favourites, fonts, signatures and stickers are kept per address, so they do not carry over.", flush=True)
+              "Favorites, fonts, signatures and stickers are kept per address, so they do not carry over.", flush=True)
     class Server(http.server.ThreadingHTTPServer):
         address_family = socket.AF_INET6 if ":" in host else socket.AF_INET
 

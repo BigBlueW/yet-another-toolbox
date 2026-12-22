@@ -1,6 +1,6 @@
 // Stickers: preset marks, speech bubbles and emoji drawn as small SVGs, plus the user's own pictures
 // (kept in IndexedDB). Used by the PDF editor, the image annotator and the video editor.
-// A picked sticker is a "spec": {svg, color, w, h} (colour can be changed), {emoji}, or {blob, name}.
+// A picked sticker is a "spec": {svg, color, w, h} (color can be changed), {emoji}, or {blob, name}.
 
 const STK_FONT = () => (typeof fontStack === "function" ? fontStack() : EDIT_FONT).replace(/"/g, "'");
 
@@ -170,7 +170,7 @@ const STK_SETS = () => [
 
 let STK_TAB = null; // the tab last used; the first time it is the user's own stickers if there are any
 
-/** A small preview of a preset (its own colour). */
+/** A small preview of a preset (its own color). */
 const stkThumb = p => el("img", { src: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(stickerSvg(p.svg, p.color)), alt: "", draggable: "false" });
 
 /** Opens the sticker window; resolves with a spec ({svg, color, w, h} | {emoji} | {blob, name}) or null. */

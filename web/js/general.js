@@ -58,7 +58,7 @@ function convertTargets(files) {
 const serverOk = () => LOCAL && CAPS.ffmpeg;
 
 const ICO_SIZES = [256, 128, 64, 48, 32, 24, 16];
-/** An icon file holding the image at the given sizes (square, the picture centred on a clear background). */
+/** An icon file holding the image at the given sizes (square, the picture centered on a clear background). */
 async function makeIco(bmp, sizes) {
   const pngs = [];
   for (const n of sizes) {
@@ -150,7 +150,7 @@ G("convert").mount = simpleTool(G("convert"), {
         choices: ["1", "2", "4", "8"].map(n => [n, n + "×" + (n === "1" ? L({ zh: "（原尺寸）", en: " (own size)" }) : "")]) }] : []),
     ];
   },
-  below() { // what each kind of file can be read from and become; greyed: needs the local version
+  below() { // what each kind of file can be read from and become; grayed: needs the local version
     const kinds = [["image", { zh: "圖片", en: "Images" }], ["gif", "GIF"], ["video", { zh: "影片", en: "Video" }], ["audio", { zh: "聲音", en: "Audio" }], ["pdf", "PDF"]];
     const order = [...FORMAT_GROUP.image, ...FORMAT_GROUP.video, ...FORMAT_GROUP.audio];
     const tag = (text, ok) => el("span", { class: ok ? "" : "off" }, text);
@@ -383,7 +383,7 @@ const EXIF_TAGS = { // tag: [kind, label]
   0x013b: ["author", { zh: "作者", en: "Artist" }], 0x8298: ["author", { zh: "版權", en: "Copyright" }],
   0x010e: ["title", { zh: "說明", en: "Description" }], 0x9c9b: ["title", { zh: "標題", en: "Title" }], 0x9c9c: ["other", { zh: "註解", en: "Comment" }],
   0x9c9d: ["author", { zh: "作者", en: "Author" }], 0x9c9e: ["title", { zh: "關鍵字", en: "Keywords" }], 0x9c9f: ["title", { zh: "主旨", en: "Subject" }],
-  0x9003: ["time", { zh: "拍攝時間", en: "Taken" }], 0x9004: ["time", { zh: "數位化時間", en: "Digitised" }],
+  0x9003: ["time", { zh: "拍攝時間", en: "Taken" }], 0x9004: ["time", { zh: "數位化時間", en: "Digitized" }],
   0xa431: ["device", { zh: "機身序號", en: "Serial number" }], 0xa434: ["device", { zh: "鏡頭", en: "Lens" }], 0xa433: ["device", { zh: "鏡頭廠牌", en: "Lens make" }],
   0xa430: ["author", { zh: "相機擁有者", en: "Camera owner" }], 0x9286: ["other", { zh: "使用者註解", en: "User comment" }],
   0x927c: ["device", { zh: "相機廠商資料", en: "Maker notes" }], 0xa420: ["other", { zh: "影像 ID", en: "Image ID" }],
@@ -954,7 +954,7 @@ G("rename").mount = (body, incoming) => {
     work.append(el("div", { class: "split2" },
       el("div", { class: "main-col" },
         rowBox, narrow ? paletteBox : null,
-        el("div", { class: "bar" }, el("span", { class: "count" }, files.length + " " + L({ zh: "個檔案", en: "files" })), el("span", { class: "grow" }), lastBtn, addBtn, clearBtn),
+        el("div", { class: "bar" }, el("span", { class: "count" }, files.length + " " + L({ zh: "個檔案", en: files.length === 1 ? "file" : "files" })), el("span", { class: "grow" }), lastBtn, addBtn, clearBtn),
         table, results),
       el("div", { class: "side note-paper" },
         narrow ? null : el("div", { class: "side-title" }, icon("rename", 16), L({ zh: "積木", en: "Blocks" })), narrow ? null : paletteBox,

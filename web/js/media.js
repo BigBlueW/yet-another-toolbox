@@ -165,7 +165,7 @@ M("imgresize").mount = simpleTool(M("imgresize"), {
     { key: "long", type: "number", label: { zh: "最長邊", en: "Longest side" }, min: 0, unit: "px", zero: { zh: "不限", en: "No limit" }, show: o => isShapeMode(o) && !(ratioPreset(o.ratio) || {}).px && (!(ratioPreset(o.ratio) || {}).mm || +o.dpi === 0) },
     { key: "fill", type: "select", label: { zh: "對不上時", en: "If it does not fit" }, choices: [["crop", { zh: "裁切", en: "Crop" }], ["pad", { zh: "補邊", en: "Pad" }], ["stretch", { zh: "拉伸", en: "Stretch" }]], show: isShapeMode },
     { key: "pad", type: "select", label: { zh: "補邊顏色", en: "Padding" }, choices: [["white", { zh: "白", en: "White" }], ["black", { zh: "黑", en: "Black" }], ["clear", { zh: "透明", en: "Clear" }], ["custom", { zh: "自選", en: "Pick" }]], show: o => isShapeMode(o) && o.fill === "pad" },
-    { key: "padColor", type: "color", label: { zh: "顏色", en: "Colour" }, show: o => isShapeMode(o) && o.fill === "pad" && o.pad === "custom" },
+    { key: "padColor", type: "color", label: { zh: "顏色", en: "Color" }, show: o => isShapeMode(o) && o.fill === "pad" && o.pad === "custom" },
     { key: "autoRot", type: "check", label: { zh: "橫直跟著圖片", en: "Match each image's orientation" }, show: o => isShapeMode(o) && o.ratio !== "1:1" },
     { key: "width", type: "number", label: { zh: "最大寬度", en: "Max width" }, min: 0, unit: "px", zero: { zh: "不限", en: "No limit" }, show: o => o.mode === "fit" },
     { key: "height", type: "number", label: { zh: "最大高度", en: "Max height" }, min: 0, unit: "px", zero: { zh: "不限", en: "No limit" }, show: o => o.mode === "fit" },
@@ -370,7 +370,7 @@ async function removeBackground(file, o) {
   const g = c.getContext("2d");
   g.drawImage(bmp, 0, 0);
   const img = g.getImageData(0, 0, W, H), d = img.data;
-  // background colour: the most common colour on the border, in steps of 16
+  // background color: the most common color on the border, in steps of 16
   let bg;
   if (o.mode === "pick") {
     const h = o.color.replace("#", "");
@@ -427,8 +427,8 @@ M("bgremove").mount = simpleTool(M("bgremove"), {
   accept: "image/*", multiple: true, stageIcon: "wand", runLabel: { zh: "去背", en: "Remove" },
   defaults: { mode: "auto", color: "#ffffff", tolerance: 12, soft: 8, edgeOnly: true },
   schema: [
-    { key: "mode", type: "select", label: { zh: "背景顏色", en: "Background colour" }, choices: [["auto", { zh: "自動", en: "Auto" }], ["pick", { zh: "自己選", en: "Pick" }]] },
-    { key: "color", type: "color", label: { zh: "顏色", en: "Colour" }, show: o => o.mode === "pick" },
+    { key: "mode", type: "select", label: { zh: "背景顏色", en: "Background color" }, choices: [["auto", { zh: "自動", en: "Auto" }], ["pick", { zh: "自己選", en: "Pick" }]] },
+    { key: "color", type: "color", label: { zh: "顏色", en: "Color" }, show: o => o.mode === "pick" },
     { key: "tolerance", type: "spectrum", label: { zh: "容許差異", en: "Tolerance" }, min: 0, max: 100, marks: [10, 25, 50], ends: [{ zh: "去掉較少", en: "Removes less" }, { zh: "去掉較多", en: "Removes more" }] },
     { key: "soft", type: "number", label: { zh: "邊緣柔化", en: "Soft edge" }, min: 0, max: 60 },
     { key: "edgeOnly", type: "check", label: { zh: "只去掉跟邊緣相連的背景", en: "Only background touching the edges" } },

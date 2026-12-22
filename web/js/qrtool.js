@@ -1,4 +1,4 @@
-// QR code: make one (colours, size, a picture in the middle) or read one (from an image or the camera).
+// QR code: make one (colors, size, a picture in the middle) or read one (from an image or the camera).
 // Everything happens in the page, so it works the same in the web version.
 
 const QR_TOOL = { id: "qr", icon: "qr", accept: "-", title: { zh: "QR code", en: "QR code" },
@@ -23,7 +23,7 @@ function qrMatrix(text, level) {
   } finally { qrcode.stringToBytes = old; }
 }
 
-/** Where the middle picture goes, in modules: its box and the pad behind it (both square, centred). */
+/** Where the middle picture goes, in modules: its box and the pad behind it (both square, centered). */
 function qrIconBox(n, frac) {
   const s = n + 2 * QR_QUIET, side = s * frac, pad = side * 0.12;
   return { s, side, pad, x: (s - side) / 2, y: (s - side) / 2 };
@@ -165,7 +165,7 @@ function makeView(area, cleanups) {
     { key: "pad", type: "check", label: { zh: "圖示底墊", en: "Icon background pad" } },
   ], opts, () => draw());
   iconOpts.append(iconPanel);
-  const iconBlock = el("div", { class: "opt" }, el("label", {}, L({ zh: "中間的圖示", en: "Centre icon" })), iconRow);
+  const iconBlock = el("div", { class: "opt" }, el("label", {}, L({ zh: "中間的圖示", en: "Center icon" })), iconRow);
   const dl = (ext) => () => {
     if (!svgOk) return;
     const o = { ...opts, icon: icon_ };

@@ -16,7 +16,7 @@ import threading
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WORKERS = os.path.join(ROOT, "workers")
-PROCS = {}  # job id -> running subprocess (for cancelling)
+PROCS = {}  # job id -> running subprocess (for canceling)
 STATE = {"installing": {}}  # component -> job id
 
 

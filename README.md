@@ -115,5 +115,5 @@ files when it stops.
 
 ## License
 
-MIT. Bundled libraries keep their own licences, next to each library in `web/vendor/`: pdf-lib, Vditor, Turndown,
+MIT. Bundled libraries keep their own licenses, next to each library in `web/vendor/`: pdf-lib, Vditor, Turndown,
 Trystero and qrcode-generator (MIT); pdf.js, Readability and jsQR (Apache 2.0).

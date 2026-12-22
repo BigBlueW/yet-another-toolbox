@@ -32,13 +32,13 @@ function toReal(page, dx, dy) {
   return { x: x + box.x, y: y + box.y, rotate: r };
 }
 
-/** Where to draw something of shown size w x h so that it is centred at shown point (cx, cy). */
-function centredAt(page, cx, cy, w, h) {
+/** Where to draw something of shown size w x h so that it is centered at shown point (cx, cy). */
+function centeredAt(page, cx, cy, w, h) {
   const p = toReal(page, cx, cy), a = p.rotate * Math.PI / 180;
   return { x: p.x - (w / 2 * Math.cos(a) - h / 2 * Math.sin(a)), y: p.y - (w / 2 * Math.sin(a) + h / 2 * Math.cos(a)), rotate: degrees(p.rotate) };
 }
 
-/** Draws an embedded page (its original rotation rot) to fit a box, centred. */
+/** Draws an embedded page (its original rotation rot) to fit a box, centered. */
 function drawFitted(out, emb, rot, x, y, w, h) {
   const dw = rot % 180 ? emb.height : emb.width, dh = rot % 180 ? emb.width : emb.height;
   const s = Math.min(w / dw, h / dh), left = x + (w - dw * s) / 2, bottom = y + (h - dh * s) / 2;
@@ -169,7 +169,7 @@ function simpleTool(tool, cfg) {
       drawOptions();
       drawAside();
       refreshPreview();
-      work.append(el("div", { class: "split2" }, el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "count" }, list.keys.length + " " + L({ zh: "個檔案", en: "files" })), el("span", { class: "grow" }), clearBtn), cfg.preview ? pvBox : null, grid, results), side));
+      work.append(el("div", { class: "split2" }, el("div", { class: "main-col" }, el("div", { class: "bar" }, el("span", { class: "count" }, list.keys.length + " " + L({ zh: "個檔案", en: list.keys.length === 1 ? "file" : "files" })), el("span", { class: "grow" }), clearBtn), cfg.preview ? pvBox : null, grid, results), side));
     };
     onCardMenu(list, e => {
       const sel = list.selected();
@@ -407,7 +407,7 @@ function workbench(tool) {
         view === "pages" && [btn("undo", null, () => history(-1), "icon"), btn("redo", null, () => history(1), "icon"),
           btn("zoomOut", null, () => setZoom(st.zoom - 30), "icon"), btn("zoomIn", null, () => setZoom(st.zoom + 30), "icon")]);
       [...$$(".btn.icon", tb), ...$$(".btn.icon", sub)].forEach((b, i) => { b.title = (tips[i] || [])[1] || ""; });
-      work.append(el("div", { class: "sticky" }, tb, sub), results, view === "pages" ? grid : fgrid);
+      work.append(el("div", { class: "stickbar" }, tb, sub), results, view === "pages" ? grid : fgrid);
       setZoom(st.zoom);
       if (view === "pages") list.render(); else { flist.render(); }
       updateStatus();
@@ -585,7 +585,7 @@ function splitter(tool) {
       work.innerHTML = "";
       if (!file) { work.append(dropStage({ accept: PDF, multiple: false, onFiles: load, iconName: "scissors" })); return; }
       work.append(
-        el("div", { class: "sticky" },
+        el("div", { class: "stickbar" },
           el("div", { class: "toolbar" },
             el("span", { class: "fileline", title: file.name }, icon("file", 16), file.name, " · ", t("pages", { n })), selCount,
             el("span", { class: "grow" }),
@@ -685,7 +685,7 @@ function cropper(tool) {
       const move = ev => {
         const dx = (ev.clientX - sx) / k, dy = (ev.clientY - sy) / k;
         if (h === "move") return setRect(x0 + dx, y0 + dy, w0, h0);
-        if (ev.shiftKey) { // Shift: keep the centre where it is, both sides move together
+        if (ev.shiftKey) { // Shift: keep the center where it is, both sides move together
           const cx = x0 + w0 / 2, cy = y0 + h0 / 2;
           let nw = w0, nh = h0;
           if (h.includes("e")) nw = w0 + 2 * dx;
@@ -959,7 +959,7 @@ async function buildNumbers(bytes, o) {
     const half = size * 0.36;   // the picture has room above and below the digits: the margin is measured to the digits
     const cx = pos[1] === "c" ? W / 2 : pos[1] === "r" ? W - m - w / 2 : m + w / 2;
     const cy = pos[0] === "b" ? m + half : H - m - half;
-    const p = centredAt(page, cx, cy, w, h);
+    const p = centeredAt(page, cx, cy, w, h);
     page.drawImage(img, { x: p.x, y: p.y, width: w, height: h, rotate: p.rotate });
   }
   return doc.save();
@@ -1033,7 +1033,7 @@ async function buildWatermark(bytes, o) {
       for (let y = sy / 2; y < H + sy / 2; y += sy) for (let x = sx / 2; x < W + sx / 2; x += sx) spots.push([x, y]);
     } else spots.push([W / 2, H / 2]);
     for (const [cx, cy] of spots) {
-      const p = centredAt(page, cx, cy, png.w, png.h);
+      const p = centeredAt(page, cx, cy, png.w, png.h);
       page.drawImage(img, { x: p.x, y: p.y, width: png.w, height: png.h, rotate: p.rotate, opacity });
     }
   }
@@ -1108,8 +1108,8 @@ T("pagenum").mount = previewTool(T("pagenum"), {
   defaults: { pos: "bc", format: "{n}", first: 1, start: 1, size: 11, margin: 10 }, suffix: "_numbered.pdf", build: buildNumbers, previewPages: 4, big: true,
   schema: [
     { key: "pos", type: "select", label: { zh: "位置", en: "Position" }, choices: [
-      ["bc", { zh: "下・中", en: "Bottom centre" }], ["br", { zh: "下・右", en: "Bottom right" }], ["bl", { zh: "下・左", en: "Bottom left" }],
-      ["tc", { zh: "上・中", en: "Top centre" }], ["tr", { zh: "上・右", en: "Top right" }], ["tl", { zh: "上・左", en: "Top left" }],
+      ["bc", { zh: "下・中", en: "Bottom center" }], ["br", { zh: "下・右", en: "Bottom right" }], ["bl", { zh: "下・左", en: "Bottom left" }],
+      ["tc", { zh: "上・中", en: "Top center" }], ["tr", { zh: "上・右", en: "Top right" }], ["tl", { zh: "上・左", en: "Top left" }],
       ["out", { zh: "外側（奇右偶左）", en: "Outside (odd right, even left)" }]] },
     { key: "format", type: "text", label: { zh: "格式", en: "Format" }, placeholder: "{n} / {total}",
       presets: () => [["{n}", "1"], ["- {n} -", "- 1 -"], ["{n} / {total}", "1 / 10"],
@@ -1129,7 +1129,7 @@ T("watermark").mount = previewTool(T("watermark"), {
     { key: "kind", type: "select", label: { zh: "浮水印", en: "Watermark" }, choices: [["text", { zh: "文字", en: "Text" }], ["image", { zh: "圖片", en: "Image" }]] },
     { key: "text", type: "text", label: { zh: "文字", en: "Text" }, show: o => o.kind !== "image" },
     { key: "size", type: "number", label: { zh: "大小", en: "Size" }, min: 6, max: 400, unit: "pt", show: o => o.kind !== "image" },
-    { key: "color", type: "color", label: { zh: "顏色", en: "Colour" }, show: o => o.kind !== "image" },
+    { key: "color", type: "color", label: { zh: "顏色", en: "Color" }, show: o => o.kind !== "image" },
     { key: "image", type: "file", accept: "image/*", label: { zh: "圖片", en: "Image" }, show: o => o.kind === "image" },
     { key: "width", type: "number", label: { zh: "寬度", en: "Width" }, min: 2, max: 100, unit: { zh: "% 頁寬", en: "% of page" }, show: o => o.kind === "image" },
     { key: "angle", type: "number", label: { zh: "角度", en: "Angle" }, min: -180, max: 180, unit: "°" },
